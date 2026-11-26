@@ -1,0 +1,12 @@
+{
+  "name": "Jotaro",
+  "characterPreset": "Jotaro",
+  "parameters": {},
+  "abilities": {},
+  "beforeAwake": {
+    "originalSpecialAmmo": 3
+  },
+  "afterAwake": {},
+  "beforeStart": {},
+  "afterStart": {}
+}

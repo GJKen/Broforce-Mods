@@ -1,0 +1,6 @@
+LocalBuild.json
+bin/
+obj/
+/Release/UMM/
+*.pdb
+*.cache

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <PropertyGroup>
+    <BroforceManagedPath>C:\Games\Broforce\Broforce_beta_Data\Managed</BroforceManagedPath>
+    <UnityModManagerPath>C:\YourProfile\UMM\Core</UnityModManagerPath>
+    <BroMakerLibPath>C:\YourProfile\UMM\Mods\BroMaker-BroMaker\BroMakerLib\BroMakerLib.dll</BroMakerLibPath>
+    <RocketLibPath>C:\YourProfile\UMM\Mods\RocketLib-RocketLib\RocketLib\RocketLib.dll</RocketLibPath>
+  </PropertyGroup>
+</Project>
