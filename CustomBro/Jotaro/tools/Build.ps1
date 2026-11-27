@@ -2,6 +2,7 @@
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+& (Join-Path $PSScriptRoot 'Export-Art.ps1')
 $propsPath = Join-Path $projectRoot 'LocalBroforcePath.props'
 if (-not (Test-Path -LiteralPath $propsPath)) {
     throw '请从 LocalBroforcePath.props.example 创建本机配置。'
@@ -32,8 +33,9 @@ $contentRoot = Join-Path $projectRoot '_Mod'
 $outputPath = Join-Path $contentRoot 'Jotaro.dll'
 $arguments = @('/nologo', '/target:library', '/optimize+', '/debug-', "/out:$outputPath")
 $arguments += $references | ForEach-Object { '/reference:' + $_ }
-$sourceFiles = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src') -Filter '*.cs' -File |
-    Sort-Object Name | Select-Object -ExpandProperty FullName)
+[xml]$project = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $projectRoot 'Jotaro.csproj')
+$sourceFiles = @($project.Project.ItemGroup.Compile | Where-Object { $null -ne $_ } |
+    ForEach-Object { Join-Path $projectRoot $_.Include })
 & $compiler $arguments $sourceFiles
 if ($LASTEXITCODE -ne 0) { throw ('编译失败，退出码：' + $LASTEXITCODE) }
 
@@ -45,8 +47,21 @@ if ($manifest.Assemblies[0] -ne 'Jotaro.dll' -or $hero.characterPreset -ne 'Jota
 $releaseRoot = Join-Path $projectRoot 'Release'
 $packageRoot = Join-Path $releaseRoot 'UMM\BroMaker_Storage\GJKen-Jotaro'
 New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
+$packageSounds = Join-Path $packageRoot 'sounds'
+New-Item -ItemType Directory -Force -Path $packageSounds | Out-Null
 Copy-Item -LiteralPath $outputPath, (Join-Path $contentRoot 'Jotaro.json'),
-    (Join-Path $contentRoot 'gz.jotaro.mod.json') -Destination $packageRoot -Force
+    (Join-Path $contentRoot 'gz.jotaro.mod.json'),
+    (Join-Path $contentRoot 'time-resume.wav'),
+    (Join-Path $contentRoot 'avatar.png'),
+    (Join-Path $contentRoot 'sprite-patch.png'),
+    (Join-Path $contentRoot 'sprite-punch-patch.png'),
+    (Join-Path $contentRoot 'sprite-slots.txt'),
+    (Join-Path $contentRoot 'gun-patch.png'),
+    (Join-Path $contentRoot 'special-time-stop.png') -Destination $packageRoot -Force
+Copy-Item -LiteralPath (Join-Path $contentRoot 'sounds\time-stop-cast-1.wav'),
+    (Join-Path $contentRoot 'sounds\time-stop-cast-2.wav'),
+    (Join-Path $contentRoot 'sounds\ora-hit-1.wav') -Destination $packageSounds -Force
+Remove-Item -LiteralPath (Join-Path $packageRoot 'time-stop.wav') -Force -ErrorAction SilentlyContinue
 $archive = Join-Path $releaseRoot 'Jotaro.zip'
 Compress-Archive -LiteralPath (Join-Path $releaseRoot 'UMM'), (Join-Path $releaseRoot 'README.md') -DestinationPath $archive -Force
 Write-Output ('编译与打包完成：' + $archive)

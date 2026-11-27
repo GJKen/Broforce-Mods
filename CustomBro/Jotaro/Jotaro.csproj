@@ -31,11 +31,25 @@
     <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(BroforceManagedPath)\UnityEngine.PhysicsModule.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="src\Jotaro.cs" />
-    <Compile Include="src\TimeStopController.cs" />
-    <Compile Include="src\TimeStopVisual.cs" />
+    <Compile Include="src\Character\Jotaro.cs" />
+    <Compile Include="src\Animation\JotaroAnimation.cs" />
+    <Compile Include="src\Animation\JotaroArtwork.cs" />
+    <Compile Include="src\TimeStop\TimeStopController.cs" />
+    <Compile Include="src\TimeStop\TimeStopState.cs" />
+    <Compile Include="src\TimeStop\Visuals\TimeStopVisual.cs" />
+    <Compile Include="src\TimeStop\Visuals\TimeStopWave.cs" />
     <None Include="_Mod\Jotaro.json" />
     <None Include="_Mod\gz.jotaro.mod.json" />
+    <None Include="_Mod\time-resume.wav" />
+    <None Include="_Mod\sounds\time-stop-cast-1.wav" />
+    <None Include="_Mod\sounds\time-stop-cast-2.wav" />
+    <None Include="_Mod\sounds\ora-hit-1.wav" />
+    <None Include="_Mod\avatar.png" />
+    <None Include="_Mod\sprite-patch.png" />
+    <None Include="_Mod\sprite-punch-patch.png" />
+    <None Include="_Mod\sprite-slots.txt" />
+    <None Include="_Mod\gun-patch.png" />
+    <None Include="_Mod\special-time-stop.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
