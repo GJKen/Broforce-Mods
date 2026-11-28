@@ -36,6 +36,7 @@ namespace CustomMapMultiplayer
         public static DiagnosticsBehaviour Create()
         {
             var gameObject = new GameObject("CustomMapMultiplayer");
+            gameObject.tag = "Unpausable";
             DontDestroyOnLoad(gameObject);
             var behaviour = gameObject.AddComponent<DiagnosticsBehaviour>();
             behaviour.Initialize();

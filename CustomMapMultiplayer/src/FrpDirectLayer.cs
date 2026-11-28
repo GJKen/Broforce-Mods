@@ -40,11 +40,12 @@ namespace CustomMapMultiplayer
         }
 
         public override bool IsOffline { get { return Room == null; } }
-        public override bool IsHost { get { return _transport.IsHost; } }
+        // Native offline gameplay has local host authority, regardless of the FRP role.
+        public override bool IsHost { get { return IsOffline || _transport.IsHost; } }
         public override bool IsOnlineRoomReady { get { return _roomReady; } }
         public override bool ReadyToFindLobby
         {
-            get { return !IsHost && _transport.IsHandshakeComplete; }
+            get { return !_transport.IsHost && _transport.IsHandshakeComplete; }
         }
         public override bool CanInviteFriends { get { return false; } }
         public override bool CanEditLobbyName { get { return true; } }
@@ -97,7 +98,7 @@ namespace CustomMapMultiplayer
 
         public override void CreateMatch()
         {
-            if (!IsHost)
+            if (!_transport.IsHost)
             {
                 DiagnosticLog.Warning(
                     "FRP_DIRECT client cannot create a room while configured as Client.");
@@ -124,8 +125,8 @@ namespace CustomMapMultiplayer
             queryCancelled = false;
             matchQueryHandled = false;
             DebugLobby.state = MatchMakingState.FindingMatch;
-            _roomQueryPending = !IsHost;
-            if (IsHost || !_transport.RequestRoomState())
+            _roomQueryPending = !_transport.IsHost;
+            if (_transport.IsHost || !_transport.RequestRoomState())
             {
                 matchQueryHandled = true;
                 OnReceiveLobbyListing(LobbyList);
@@ -145,7 +146,7 @@ namespace CustomMapMultiplayer
         {
             Plugin.ClearFrpDirectNotice();
             var frpRoom = room as FrpDirectRoomInfo;
-            if (IsHost || frpRoom == null || !_transport.IsHandshakeComplete)
+            if (_transport.IsHost || frpRoom == null || !_transport.IsHandshakeComplete)
             {
                 OnFailedToJoinGame();
                 return;
@@ -446,7 +447,7 @@ namespace CustomMapMultiplayer
         {
             GetOrCreateRemoteId(machineId).ProcessConnected();
             _departedRemoteMachineIds.Remove(machineId);
-            if (!IsHost && _roomQueryPending)
+            if (!_transport.IsHost && _roomQueryPending)
             {
                 _transport.RequestRoomState();
             }
