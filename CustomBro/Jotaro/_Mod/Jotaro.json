@@ -9,7 +9,7 @@
   "abilities": {},
   "beforeAwake": {
     "originalSpecialAmmo": 3,
-    "releaseEffectSpeed": 1.5
+    "releaseEffectSpeed": 1
   },
   "afterAwake": {},
   "beforeStart": {},

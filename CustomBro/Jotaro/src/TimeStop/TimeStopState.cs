@@ -44,11 +44,11 @@ namespace JotaroMod
             return false;
         }
 
-        internal bool BeginCast(int actor, float clipDuration)
+        internal bool BeginCast(int actor, float effectDuration)
         {
             if (!CanActivate(actor)) return false;
             pendingCaster = actor;
-            activationRemaining = clipDuration;
+            activationRemaining = effectDuration;
             Revision++;
             return true;
         }

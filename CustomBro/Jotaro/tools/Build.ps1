@@ -18,9 +18,9 @@ $references = @(
     [string]$settings.BroMakerLibPath,
     [string]$settings.RocketLibPath
 )
-foreach ($module in @('UnityEngine', 'UnityEngine.CoreModule', 'UnityEngine.AnimationModule',
+foreach ($module in @('UnityEngine', 'UnityEngine.CoreModule', 'UnityEngine.AssetBundleModule', 'UnityEngine.AnimationModule',
     'UnityEngine.AudioModule', 'UnityEngine.IMGUIModule', 'UnityEngine.ParticleSystemModule',
-    'UnityEngine.PhysicsModule')) {
+    'UnityEngine.ParticlesLegacyModule', 'UnityEngine.PhysicsModule')) {
     $references += Join-Path $managedPath ($module + '.dll')
 }
 foreach ($reference in $references) {
@@ -51,22 +51,35 @@ $packageSounds = Join-Path $packageRoot 'sounds'
 New-Item -ItemType Directory -Force -Path $packageSounds | Out-Null
 Copy-Item -LiteralPath $outputPath, (Join-Path $contentRoot 'Jotaro.json'),
     (Join-Path $contentRoot 'gz.jotaro.mod.json'),
-    (Join-Path $contentRoot 'time-resume.wav'),
     (Join-Path $contentRoot 'avatar.png'),
     (Join-Path $contentRoot 'sprite-patch.png'),
-    (Join-Path $contentRoot 'sprite-parts.txt'),
     (Join-Path $contentRoot 'sprite-slots.txt'),
+    (Join-Path $contentRoot 'sprite-parts.txt'),
     (Join-Path $contentRoot 'gun-patch.png'),
     (Join-Path $contentRoot 'special-time-stop.png'),
     (Join-Path $contentRoot 'star-platinum.png') -Destination $packageRoot -Force
-Copy-Item -LiteralPath (Join-Path $contentRoot 'sounds\time-stop-cast-1.wav'),
+Copy-Item -LiteralPath (Join-Path $contentRoot 'sounds\time-stop.wav'),
+    (Join-Path $contentRoot 'sounds\time-resume.wav'),
+    (Join-Path $contentRoot 'sounds\time-stop-cast-1.wav'),
     (Join-Path $contentRoot 'sounds\time-stop-cast-2.wav'),
     (Join-Path $contentRoot 'sounds\ora-hit-1.wav'),
     (Join-Path $contentRoot 'sounds\ora-barrage.wav'),
     (Join-Path $contentRoot 'sounds\spawn-1.wav'),
     (Join-Path $contentRoot 'sounds\spawn-2.wav'),
     (Join-Path $contentRoot 'sounds\spawn-3.wav') -Destination $packageSounds -Force
-Remove-Item -LiteralPath (Join-Path $packageRoot 'time-stop.wav') -Force -ErrorAction SilentlyContinue
+$packageShaders = Join-Path $packageRoot 'shaders'
+New-Item -ItemType Directory -Force -Path $packageShaders | Out-Null
+foreach ($shader in @('ScrollingTendrils2', 'CloudTendrils', 'Laserbeam')) {
+    Copy-Item -LiteralPath (Join-Path $contentRoot ('shaders\' + $shader + '.assetbundle')) -Destination $packageShaders -Force
+}
+foreach ($legacySound in @('time-stop.wav', 'time-resume.wav')) {
+    $legacyPath = Join-Path $packageRoot $legacySound
+    if (Test-Path -LiteralPath $legacyPath) { Remove-Item -LiteralPath $legacyPath -Force }
+}
+foreach ($legacyRoot in @($contentRoot, $packageRoot)) {
+    $legacyPunch = Join-Path $legacyRoot 'sprite-punch-patch.png'
+    if (Test-Path -LiteralPath $legacyPunch) { Remove-Item -LiteralPath $legacyPunch -Force }
+}
 $archive = Join-Path $releaseRoot 'Jotaro.zip'
 Compress-Archive -LiteralPath (Join-Path $releaseRoot 'UMM'), (Join-Path $releaseRoot 'README.md') -DestinationPath $archive -Force
 Write-Output ('编译与打包完成：' + $archive)

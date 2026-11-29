@@ -11,9 +11,10 @@ namespace JotaroMod
     [HeroPreset("Jotaro", HeroType.Nebro)]
     public partial class Jotaro : NebroM
     {
-        public float releaseEffectSpeed = 1.5f;
+        public float releaseEffectSpeed = 1f;
         private bool specialCommitted;
         private AudioClip[] activationClips;
+        private AudioClip activationEffectClip;
         private AudioClip releaseClip;
         private AudioClip hitVoiceClip;
         private AudioClip[] spawnVoiceClips;
@@ -68,7 +69,8 @@ namespace JotaroMod
                 ResourcesController.GetAudioClip(soundPath, "time-stop-cast-1.wav"),
                 ResourcesController.GetAudioClip(soundPath, "time-stop-cast-2.wav")
             };
-            releaseClip = ResourcesController.GetAudioClip(Info.path, "time-resume.wav");
+            releaseClip = ResourcesController.GetAudioClip(soundPath, "time-resume.wav");
+            activationEffectClip = ResourcesController.GetAudioClip(soundPath, "time-stop.wav");
             hitVoiceClip = ResourcesController.GetAudioClip(soundPath, "ora-hit-1.wav");
             spawnVoiceClips = new AudioClip[] {
                 ResourcesController.GetAudioClip(soundPath, "spawn-1.wav"),
@@ -386,7 +388,8 @@ namespace JotaroMod
             }
             if (activationClips == null || activationClips.Length != 2 ||
                 activationClips[0] == null || activationClips[0].length <= 0f ||
-                activationClips[1] == null || activationClips[1].length <= 0f)
+                activationClips[1] == null || activationClips[1].length <= 0f ||
+                activationEffectClip == null || activationEffectClip.length <= 0f)
             {
                 Debug.LogError("Jotaro: time-stop-cast audio sequence could not be loaded; ability was not consumed.");
                 return;
@@ -400,7 +403,7 @@ namespace JotaroMod
         public void StartTimeStopRPC()
         {
             if (!TimeStopController.CanActivate(this)) return;
-            TimeStopController.Begin(this, activationClips, releaseClip);
+            TimeStopController.Begin(this, activationClips, activationEffectClip, releaseClip);
         }
 
         // Releasing the key must not shorten the five-second ability.

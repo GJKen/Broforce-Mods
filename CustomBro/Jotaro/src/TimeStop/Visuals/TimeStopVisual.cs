@@ -431,12 +431,67 @@ namespace JotaroMod
 
         private void OnGUI()
         {
-            if (releaseTime >= 0f || activating || PauseController.pauseStatus != PauseStatus.UnPaused) return;
+            if (releaseTime >= 0f || activating) return;
+            PlayerHUD hud;
+            SpriteSM icon;
+            if (!TryGetCasterSkillIcon(out hud, out icon)) return;
+            Camera uiCamera = SortOfFollow.GetInstance() != null ?
+                SortOfFollow.GetInstance().UICamera : null;
+            Rect iconRect;
+            if (!TryGetIconScreenRect(icon, uiCamera, out iconRect)) return;
+            float fraction = Mathf.Clamp01(remaining / TimeStopState.Duration);
+            float lineWidth = iconRect.width * fraction;
+            if (lineWidth <= 0.5f) return;
+            float gap = Mathf.Max(2f, Mathf.Round(iconRect.height * 0.2f));
+            float thickness = Mathf.Max(1f, Mathf.Round(iconRect.height * 0.12f));
+            float lineX = hud.direction >= 0 ? iconRect.x : iconRect.xMax - lineWidth;
             Color previous = GUI.color;
-            GUI.color = new Color(0.86f, 0.78f, 1f, 0.95f);
-            GUI.Label(new Rect(Screen.width / 2f - 55f, 28f, 140f, 28f),
-                "TIME STOP  " + remaining.ToString("0.0") + "s");
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(Mathf.Round(lineX), Mathf.Round(iconRect.yMax + gap),
+                Mathf.Max(1f, Mathf.Round(lineWidth)), thickness), Texture2D.whiteTexture);
             GUI.color = previous;
+        }
+
+        private bool TryGetCasterSkillIcon(out PlayerHUD hud, out SpriteSM icon)
+        {
+            hud = null;
+            icon = null;
+            if (caster == null || HeroController.players == null) return false;
+            foreach (Player player in HeroController.players)
+            {
+                if (player == null || player.character == null || player.hud == null ||
+                    (player.character.transform != caster &&
+                    !caster.IsChildOf(player.character.transform))) continue;
+                hud = player.hud;
+                if (!hud.gameObject.activeInHierarchy || hud.grenadeIcons == null) return false;
+                // The last charge hides every icon; its slot still anchors the countdown.
+                foreach (SpriteSM candidate in hud.grenadeIcons)
+                    if (candidate != null)
+                    {
+                        icon = candidate;
+                        return true;
+                    }
+                return false;
+            }
+            return false;
+        }
+
+        private static bool TryGetIconScreenRect(SpriteSM icon, Camera uiCamera, out Rect rect)
+        {
+            rect = default(Rect);
+            if (uiCamera == null) return false;
+            MeshFilter mesh = icon.GetComponent<MeshFilter>();
+            if (mesh == null || mesh.sharedMesh == null) return false;
+            // HUD sprites lie in the UI camera's XY plane. Mesh bounds include
+            // the sprite anchor and BroMaker's SpecialIconOffset even when hidden.
+            Bounds bounds = mesh.sharedMesh.bounds;
+            Vector3 first = uiCamera.WorldToScreenPoint(icon.transform.TransformPoint(bounds.min));
+            Vector3 second = uiCamera.WorldToScreenPoint(icon.transform.TransformPoint(bounds.max));
+            if (first.z <= 0f || second.z <= 0f) return false;
+            rect = Rect.MinMaxRect(Mathf.Min(first.x, second.x),
+                Screen.height - Mathf.Max(first.y, second.y), Mathf.Max(first.x, second.x),
+                Screen.height - Mathf.Min(first.y, second.y));
+            return rect.width > 0f && rect.height > 0f;
         }
 
         private static Texture2D CreateLut(int mode)

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using BroMakerLib.Vanilla.Bros;
-using Effects;
 using HarmonyLib;
 using UnityEngine;
 
@@ -16,11 +15,14 @@ namespace JotaroMod
         private static readonly MethodInfo timeBroUseSpecial = typeof(TimeBroVanDamme).GetMethod(
             "UseSpecial", BindingFlags.Instance | BindingFlags.NonPublic);
         private readonly TimeStopState state = new TimeStopState();
+        private readonly DeferredFinishTriggers finishTriggers = new DeferredFinishTriggers();
+        private readonly FrozenLegacyParticles legacyParticles = new FrozenLegacyParticles();
         private readonly Dictionary<TestVanDammeAnim, Vector3> frozenPlayers = new Dictionary<TestVanDammeAnim, Vector3>();
         private float scanDelay;
         private int frozenRevision;
         private TimeStopVisual visual;
         private AudioSource activationAudio;
+        private AudioSource activationEffectAudio;
         private AudioClip[] activationClips;
         private int activationClipIndex;
         private bool audioPaused;
@@ -53,6 +55,7 @@ namespace JotaroMod
             if (harmony != null) return;
             harmony = new Harmony("gz.jotaro.time-stop");
             StandDamageProxy.Install(harmony);
+            FrozenDamageFrames.Install(harmony);
             foreach (Assembly assembly in new Assembly[] { typeof(Nebro).Assembly, typeof(NebroM).Assembly })
                 foreach (Type type in assembly.GetTypes())
                     if (typeof(MonoBehaviour).IsAssignableFrom(type)) PatchFrames(type);
@@ -68,7 +71,10 @@ namespace JotaroMod
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             {
                 if (!method.IsAbstract && !method.ContainsGenericParameters &&
-                    method.ReturnType == typeof(void) && method.GetParameters().Length == 0 &&
+                    // Shrapnel and grenades return bool from Update; skipping
+                    // those methods also pauses their movement and fuse timers.
+                    (method.ReturnType == typeof(void) || method.ReturnType == typeof(bool)) &&
+                    method.GetParameters().Length == 0 &&
                     (method.Name == "Update" || method.Name == "FixedUpdate" || method.Name == "LateUpdate") &&
                     patchedFrames.Add(method))
                     harmony.Patch(method, new HarmonyMethod(typeof(TimeStopController).GetMethod("AllowWorldFrame",
@@ -76,10 +82,9 @@ namespace JotaroMod
             }
         }
 
-        internal static void Begin(Jotaro caster, AudioClip[] clips, AudioClip releaseClip)
+        internal static void Begin(Jotaro caster, AudioClip[] clips, AudioClip effectClip, AudioClip releaseClip)
         {
-            float duration = 0f;
-            if (clips == null || clips.Length == 0)
+            if (clips == null || clips.Length == 0 || effectClip == null || effectClip.length <= 0f)
             {
                 Debug.LogError("Jotaro: missing activation audio on this peer.");
                 return;
@@ -91,7 +96,6 @@ namespace JotaroMod
                     Debug.LogError("Jotaro: incomplete activation audio sequence on this peer.");
                     return;
                 }
-                duration += clip.length;
             }
             if (current == null)
             {
@@ -103,8 +107,14 @@ namespace JotaroMod
                 current.activationAudio.spatialBlend = 0f;
                 current.activationAudio.dopplerLevel = 0f;
                 current.activationAudio.bypassEffects = true;
+                current.activationEffectAudio = clock.AddComponent<AudioSource>();
+                current.activationEffectAudio.playOnAwake = false;
+                current.activationEffectAudio.spatialBlend = 0f;
+                current.activationEffectAudio.dopplerLevel = 0f;
+                current.activationEffectAudio.bypassEffects = true;
             }
-            if (!current.state.BeginCast(caster.GetInstanceID(), duration)) return;
+            if (!current.state.BeginCast(caster.GetInstanceID(), TimeStopWave.EffectDuration)) return;
+            TimeStopShaderClock.Ensure();
             current.activationOwner = caster;
             current.activationClips = clips;
             current.activationClipIndex = 0;
@@ -113,11 +123,16 @@ namespace JotaroMod
             // The game's AudioListener already applies the master volume.
             current.activationAudio.volume = 1f;
             current.activationAudio.Play();
+            // The voice sequence and the world-stop effect have independent tracks.
+            current.activationEffectAudio.clip = effectClip;
+            current.activationEffectAudio.pitch = 1f;
+            current.activationEffectAudio.volume = 1f;
+            current.activationEffectAudio.Play();
             Vector3 origin = caster.transform.position + Vector3.up * 8f;
             if (current.visual == null)
-                current.visual = TimeStopVisual.Create(origin, duration, releaseClip,
+                current.visual = TimeStopVisual.Create(origin, TimeStopWave.EffectDuration, releaseClip,
                     caster.releaseEffectSpeed, caster.transform);
-            else current.visual.BeginCast(origin, duration, releaseClip,
+            else current.visual.BeginCast(origin, TimeStopWave.EffectDuration, releaseClip,
                 caster.releaseEffectSpeed, caster.transform);
             current.RefreshFrozenWorld();
         }
@@ -126,7 +141,12 @@ namespace JotaroMod
         {
             if (current == null) return;
             current.state.Remove(caster.GetInstanceID());
-            if (current.activationOwner == caster) current.activationAudio.Stop();
+            if (current.activationOwner == caster)
+            {
+                current.activationAudio.Stop();
+                current.activationEffectAudio.Stop();
+                current.activationClips = null;
+            }
             if (!current.state.Active) current.BeginRecovery();
             else current.RefreshFrozenWorld();
         }
@@ -137,8 +157,8 @@ namespace JotaroMod
             if (paused != audioPaused)
             {
                 audioPaused = paused;
-                if (paused) activationAudio.Pause();
-                else activationAudio.UnPause();
+                if (paused) { activationAudio.Pause(); activationEffectAudio.Pause(); }
+                else { activationAudio.UnPause(); activationEffectAudio.UnPause(); }
             }
             if (paused) return;
             if (state.IsRecovering)
@@ -157,7 +177,8 @@ namespace JotaroMod
                 if (activationOwner != null) state.Remove(activationOwner.GetInstanceID());
                 else { Finish(); return; }
             }
-            if (state.IsActivating && activationClips != null &&
+            // Voice playback continues after the one-second visual unlocks the caster.
+            if (activationClips != null &&
                 activationClipIndex + 1 < activationClips.Length && !activationAudio.isPlaying)
             {
                 activationClipIndex++;
@@ -216,30 +237,20 @@ namespace JotaroMod
         {
             if (current == null) return true;
             if (current.CanAct(__instance.transform)) return true;
-            return !IsWorld(__instance);
+            return !TimeStopWorld.Contains(__instance);
         }
 
         private bool CanAct(Transform target)
         {
             TestVanDammeAnim hero = target.GetComponentInParent<TestVanDammeAnim>();
+            // The flex reward's steerable teleport marker is a separate root,
+            // not a child of its bro. Let it share that bro's movement permit.
+            if (hero == null)
+            {
+                RemoteTeleportTarget teleport = target.GetComponentInParent<RemoteTeleportTarget>();
+                if (teleport != null) hero = teleport.bro;
+            }
             return hero != null && state.CanMove(hero.GetInstanceID());
-        }
-
-        private static bool IsWorld(MonoBehaviour component)
-        {
-            if (component is BroforceObject || component is IPoolableEffect || component is Map) return true;
-            if (component.GetComponentInParent<BroforceObject>() != null) return true;
-            string name = component.GetType().Name;
-            return name.StartsWith("Boss", StringComparison.Ordinal) ||
-                name.StartsWith("Mook", StringComparison.Ordinal) ||
-                name.StartsWith("Shrapnel", StringComparison.Ordinal) ||
-                name.StartsWith("Doodad", StringComparison.Ordinal) ||
-                name.StartsWith("Gib", StringComparison.Ordinal) ||
-                name.StartsWith("Tree", StringComparison.Ordinal) ||
-                name.StartsWith("Particle", StringComparison.Ordinal) ||
-                name.StartsWith("Animated", StringComparison.Ordinal) ||
-                name.StartsWith("Trigger", StringComparison.Ordinal) ||
-                name.StartsWith("Explosion", StringComparison.Ordinal);
         }
 
         private void LateUpdate()
@@ -250,6 +261,7 @@ namespace JotaroMod
                     player.Key.SetXY(player.Value.x, player.Value.y);
                     player.Key.transform.position = player.Value;
                 }
+            finishTriggers.Record(state);
         }
 
         private void RefreshFrozenWorld()
@@ -277,6 +289,8 @@ namespace JotaroMod
                     particles.Add(system);
                     system.Pause(false);
                 }
+            foreach (ParticleEmitter emitter in FindObjectsOfType<ParticleEmitter>())
+                if (!CanAct(emitter.transform)) legacyParticles.Capture(emitter);
             foreach (Animator animator in FindObjectsOfType<Animator>())
             {
                 if (CanAct(animator.transform) || animators.ContainsKey(animator)) continue;
@@ -309,6 +323,7 @@ namespace JotaroMod
             if (visual == null) { Finish(); return; }
             state.BeginRecovery();
             activationAudio.Stop();
+            activationEffectAudio.Stop();
             visual.Release();
             RefreshFrozenWorld();
         }
@@ -317,14 +332,17 @@ namespace JotaroMod
         {
             current = null;
             activationAudio.Stop();
+            activationEffectAudio.Stop();
             RestoreWorld();
             if (visual != null) visual.Release();
+            finishTriggers.Replay();
             Destroy(gameObject);
         }
 
         private void RestoreWorld()
         {
             frozenPlayers.Clear();
+            legacyParticles.Restore();
             foreach (ParticleSystem system in particles)
                 if (system != null && system.isPaused) system.Play(false);
             particles.Clear();
@@ -347,6 +365,8 @@ namespace JotaroMod
         private void OnDisable()
         {
             if (current == this) current = null;
+            FrozenDamageFrames.Reset();
+            finishTriggers.Clear();
             RestoreWorld();
             if (visual != null) visual.Release();
         }
