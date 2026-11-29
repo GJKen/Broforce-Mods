@@ -1,6 +1,6 @@
 {
   "Name": "Jotaro",
-  "Version": "0.1.33",
+  "Version": "0.1.83",
   "BroMakerVersion": "2.6.2",
   "Author": "GJKen",
   "CustomBros": ["Jotaro.json"],
