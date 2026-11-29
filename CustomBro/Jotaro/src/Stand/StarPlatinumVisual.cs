@@ -40,7 +40,6 @@ namespace JotaroMod
             mesh.RecalculateBounds();
             root.AddComponent<MeshFilter>().sharedMesh = mesh;
             renderer = root.AddComponent<MeshRenderer>();
-            renderer.enabled = false;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.sortingLayerID = bodyRenderer.sortingLayerID;
@@ -53,10 +52,10 @@ namespace JotaroMod
             material.mainTexture.wrapMode = TextureWrapMode.Clamp;
             renderer.sharedMaterial = material;
             offset = new Vector2(-10f * owner.Direction, 6f);
-            Step(0f, false, offset, owner.Direction, 0, -1);
+            Step(0f, false, offset, owner.Direction, 0, -1, false);
         }
 
-        internal void Step(float seconds, bool attacking, Vector2 destination, int facing, int punchFrame, int transitionCell)
+        internal void Step(float seconds, bool attacking, Vector2 destination, int facing, int punchFrame, int transitionCell, bool visible)
         {
             if (attacking != wasAttacking) animationTime = 0f;
             wasAttacking = attacking;
@@ -81,7 +80,8 @@ namespace JotaroMod
             int cell = transitionCell >= 0 ? transitionCell :
                 (attacking ? 8 + punchFrame : (int)(animationTime / 0.1f) % 6);
             SetCell(cell);
-            damageProxy.Refresh(renderer.enabled);
+            renderer.enabled = visible;
+            damageProxy.Refresh(visible);
         }
 
         internal void SetCell(int cell)
@@ -92,12 +92,6 @@ namespace JotaroMod
             float v = 1f - (cell / 16 + 1) / 4f;
             mesh.uv = new Vector2[] { new Vector2(u, v), new Vector2(u + 1f / 16f, v),
                 new Vector2(u, v + 0.25f), new Vector2(u + 1f / 16f, v + 0.25f) };
-        }
-
-        internal void SetVisible(bool visible)
-        {
-            renderer.enabled = visible;
-            damageProxy.Refresh(visible);
         }
 
         internal void Die(StandVisibilityState presence)

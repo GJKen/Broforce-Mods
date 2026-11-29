@@ -55,21 +55,17 @@ namespace JotaroMod
             TimeStopVisual visual = camera.gameObject.AddComponent<TimeStopVisual>();
             visual.effectCamera = camera;
             visual.playerCamera = CameraController.instance.groundCamera;
-            visual.screenMaterial = new Material(Shader.Find("Sprites/Default"));
-            visual.screenMaterial.hideFlags = HideFlags.HideAndDontSave;
+            visual.screenMaterial = CreateMaterial("Sprites/Default");
             // A camera image is RGB content, not a sprite opacity mask. Force
             // opaque texture alpha so framebuffer alpha cannot hide the warp.
             visual.screenMaterial.EnableKeyword("ETC1_EXTERNAL_ALPHA");
             visual.screenMaterial.SetTexture("_AlphaTex", Texture2D.whiteTexture);
             visual.screenMaterial.SetFloat("_EnableExternalAlpha", 1f);
             string suffix = QualitySettings.activeColorSpace == ColorSpace.Linear ? "Linear" : string.Empty;
-            visual.colorMaterial = new Material(Shader.Find("Hidden/Amplify Color/Base" + suffix));
-            visual.colorMaterial.hideFlags = HideFlags.HideAndDontSave;
+            visual.colorMaterial = CreateMaterial("Hidden/Amplify Color/Base" + suffix);
             visual.colorMaterial.EnableKeyword("AC_QUALITY_STANDARD");
-            visual.lutBlendMaterial = new Material(Shader.Find("Hidden/Amplify Color/BlendCache"));
-            visual.lutBlendMaterial.hideFlags = HideFlags.HideAndDontSave;
-            visual.playerMaterial = new Material(Shader.Find("Sprites/Default"));
-            visual.playerMaterial.hideFlags = HideFlags.HideAndDontSave;
+            visual.lutBlendMaterial = CreateMaterial("Hidden/Amplify Color/BlendCache");
+            visual.playerMaterial = CreateMaterial("Sprites/Default");
             visual.playerPass = new CommandBuffer();
             visual.playerPass.name = "Jotaro active player colors";
             // Capture heroes while the ground scene depth still exists. The
@@ -82,15 +78,16 @@ namespace JotaroMod
             visual.darkLut = CreateLut(3);
             // The controller is destroyed as soon as the world resumes. Own
             // this source on the visual so the complete outro remains audible.
-            visual.releaseAudio = camera.gameObject.AddComponent<AudioSource>();
-            visual.releaseAudio.playOnAwake = false;
-            visual.releaseAudio.spatialBlend = 0f;
-            visual.releaseAudio.dopplerLevel = 0f;
-            visual.releaseAudio.bypassEffects = true;
+            visual.releaseAudio = JotaroAudio.Create(camera.gameObject, true);
             visual.releaseAudio.volume = 1f;
             visual.releaseAudio.pitch = 1f;
             visual.BeginCast(position, duration, endClip, releaseSpeed, actor);
             return visual;
+        }
+
+        private static Material CreateMaterial(string shader)
+        {
+            return new Material(Shader.Find(shader)) { hideFlags = HideFlags.HideAndDontSave };
         }
 
         internal void BeginCast(Vector3 position, float duration, AudioClip endClip,
@@ -130,8 +127,7 @@ namespace JotaroMod
             if (releaseTime >= 0f && paused != releaseAudioPaused)
             {
                 releaseAudioPaused = paused;
-                if (paused) releaseAudio.Pause();
-                else releaseAudio.UnPause();
+                JotaroAudio.SetPaused(releaseAudio, paused);
             }
             if (paused) return;
             if (releaseTime >= 0f)
@@ -525,10 +521,8 @@ namespace JotaroMod
 
         private void OnDestroy()
         {
-            if (screenMaterial != null) Destroy(screenMaterial);
-            if (colorMaterial != null) Destroy(colorMaterial);
-            if (lutBlendMaterial != null) Destroy(lutBlendMaterial);
-            if (playerMaterial != null) Destroy(playerMaterial);
+            foreach (Material material in new Material[] { screenMaterial, colorMaterial, lutBlendMaterial, playerMaterial })
+                if (material != null) Destroy(material);
             foreach (Material capture in playerCaptureMaterials.Values) Destroy(capture);
             playerCaptureMaterials.Clear();
             if (playerPass != null)
@@ -542,11 +536,8 @@ namespace JotaroMod
                 playerColors.Release();
                 Destroy(playerColors);
             }
-            if (normalLut != null) Destroy(normalLut);
-            if (frozenLut != null) Destroy(frozenLut);
-            if (invertedLut != null) Destroy(invertedLut);
-            if (warmLut != null) Destroy(warmLut);
-            if (darkLut != null) Destroy(darkLut);
+            foreach (Texture2D lut in new Texture2D[] { normalLut, frozenLut, invertedLut, warmLut, darkLut })
+                if (lut != null) Destroy(lut);
             if (releaseAudio != null)
             {
                 releaseAudio.Stop();

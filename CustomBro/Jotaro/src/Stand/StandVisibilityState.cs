@@ -65,11 +65,5 @@ namespace JotaroMod
                 FadeOutDuration * (1f - TransitionTime / FadeInDuration) : 0f;
             Phase = StandPhase.Disappearing;
         }
-
-        internal void Hide()
-        {
-            Phase = StandPhase.Hidden;
-            TransitionTime = idleTime = 0f;
-        }
     }
 }

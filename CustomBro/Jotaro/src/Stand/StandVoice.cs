@@ -24,15 +24,9 @@ namespace JotaroMod
             StandVoice voice = root.AddComponent<StandVoice>();
             voice.owner = character;
             voice.hitClip = shortClip;
-            voice.barrageAudio = root.AddComponent<AudioSource>();
-            voice.hitAudio = root.AddComponent<AudioSource>();
-            voice.spawnAudio = root.AddComponent<AudioSource>();
-            foreach (AudioSource source in new AudioSource[] { voice.barrageAudio, voice.hitAudio, voice.spawnAudio })
-            {
-                source.playOnAwake = false;
-                source.spatialBlend = 0f;
-                source.dopplerLevel = 0f;
-            }
+            voice.barrageAudio = JotaroAudio.Create(root, false);
+            voice.hitAudio = JotaroAudio.Create(root, false);
+            voice.spawnAudio = JotaroAudio.Create(root, false);
             voice.barrageAudio.clip = ResourcesController.GetAudioClip(soundPath, "ora-barrage.wav");
             voice.barrageAudio.loop = true;
             voice.barrageAudio.volume = 0f;
@@ -67,8 +61,9 @@ namespace JotaroMod
             if (shouldPause != paused)
             {
                 paused = shouldPause;
-                if (paused) { barrageAudio.Pause(); hitAudio.Pause(); spawnAudio.Pause(); }
-                else { barrageAudio.UnPause(); hitAudio.UnPause(); spawnAudio.UnPause(); }
+                JotaroAudio.SetPaused(barrageAudio, paused);
+                JotaroAudio.SetPaused(hitAudio, paused);
+                JotaroAudio.SetPaused(spawnAudio, paused);
             }
             if (paused) return;
             if (!alive || !owner.isActiveAndEnabled) attacking = false;
@@ -77,10 +72,8 @@ namespace JotaroMod
             if (!attacking && barrageAudio.volume <= 0f) barrageAudio.Stop();
             if (attacking || released || !alive)
             {
-                hitAudio.volume = Mathf.MoveTowards(hitAudio.volume, 0f, seconds / 0.08f);
-                if (hitAudio.volume <= 0f) hitAudio.Stop();
-                spawnAudio.volume = Mathf.MoveTowards(spawnAudio.volume, 0f, seconds / 0.08f);
-                if (spawnAudio.volume <= 0f) spawnAudio.Stop();
+                JotaroAudio.FadeOut(hitAudio, seconds);
+                JotaroAudio.FadeOut(spawnAudio, seconds);
             }
             if (released && barrageAudio.volume <= 0f && !hitAudio.isPlaying && !spawnAudio.isPlaying)
                 Destroy(gameObject);

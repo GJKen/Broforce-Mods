@@ -11,7 +11,7 @@ namespace JotaroMod
     {
         private static TimeStopController current;
         private static Harmony harmony;
-        private static readonly HashSet<MethodBase> patchedFrames = new HashSet<MethodBase>();
+        private static readonly HashSet<Type> patchedTypes = new HashSet<Type>();
         private static readonly MethodInfo timeBroUseSpecial = typeof(TimeBroVanDamme).GetMethod(
             "UseSpecial", BindingFlags.Instance | BindingFlags.NonPublic);
         private readonly TimeStopState state = new TimeStopState();
@@ -67,6 +67,7 @@ namespace JotaroMod
 
         private static void PatchFrames(Type type)
         {
+            if (!patchedTypes.Add(type)) return;
             foreach (MethodInfo method in type.GetMethods(BindingFlags.Instance |
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             {
@@ -75,8 +76,7 @@ namespace JotaroMod
                     // those methods also pauses their movement and fuse timers.
                     (method.ReturnType == typeof(void) || method.ReturnType == typeof(bool)) &&
                     method.GetParameters().Length == 0 &&
-                    (method.Name == "Update" || method.Name == "FixedUpdate" || method.Name == "LateUpdate") &&
-                    patchedFrames.Add(method))
+                    (method.Name == "Update" || method.Name == "FixedUpdate" || method.Name == "LateUpdate"))
                     harmony.Patch(method, new HarmonyMethod(typeof(TimeStopController).GetMethod("AllowWorldFrame",
                         BindingFlags.Static | BindingFlags.NonPublic)), null, null, null);
             }
@@ -102,16 +102,8 @@ namespace JotaroMod
                 GameObject clock = new GameObject("Jotaro-TimeStop");
                 clock.tag = "Unpausable";
                 current = clock.AddComponent<TimeStopController>();
-                current.activationAudio = clock.AddComponent<AudioSource>();
-                current.activationAudio.playOnAwake = false;
-                current.activationAudio.spatialBlend = 0f;
-                current.activationAudio.dopplerLevel = 0f;
-                current.activationAudio.bypassEffects = true;
-                current.activationEffectAudio = clock.AddComponent<AudioSource>();
-                current.activationEffectAudio.playOnAwake = false;
-                current.activationEffectAudio.spatialBlend = 0f;
-                current.activationEffectAudio.dopplerLevel = 0f;
-                current.activationEffectAudio.bypassEffects = true;
+                current.activationAudio = JotaroAudio.Create(clock, true);
+                current.activationEffectAudio = JotaroAudio.Create(clock, true);
             }
             if (!current.state.BeginCast(caster.GetInstanceID(), TimeStopWave.EffectDuration)) return;
             TimeStopShaderClock.Ensure();
@@ -157,8 +149,8 @@ namespace JotaroMod
             if (paused != audioPaused)
             {
                 audioPaused = paused;
-                if (paused) { activationAudio.Pause(); activationEffectAudio.Pause(); }
-                else { activationAudio.UnPause(); activationEffectAudio.UnPause(); }
+                JotaroAudio.SetPaused(activationAudio, paused);
+                JotaroAudio.SetPaused(activationEffectAudio, paused);
             }
             if (paused) return;
             if (state.IsRecovering)

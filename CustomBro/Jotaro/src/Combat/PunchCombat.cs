@@ -42,22 +42,28 @@ namespace JotaroMod
                 if (!GameModeController.DoesPlayerNumDamage(owner.playerNum, target.Unit.playerNum)) return false;
                 target.Point = Closest(Body(target.Unit, false), origin);
             }
-            return (target.Point - origin).sqrMagnitude <= range * range && Visible(origin, target.Point, target.Unit, target.Route);
+            return (target.Point - origin).sqrMagnitude <= range * range && Visible(origin, target.Point, target.Unit, target.Route, null);
         }
 
-        internal static bool Visible(Vector2 origin, Vector2 point, Unit unit, CollisionDamageTarget receiver)
+        internal static bool Visible(Vector2 origin, Vector2 point, Unit unit, CollisionDamageTarget receiver, Doodad scenery)
         {
             Vector2 delta = point - origin;
-            if (delta.sqrMagnitude < .0001f) return true;
+            if (scenery == null && delta.sqrMagnitude < .0001f) return true;
             foreach (RaycastHit hit in Physics.RaycastAll(new Vector3(origin.x, origin.y, 0f),
                 new Vector3(delta.x, delta.y, 0f), Mathf.Max(0f, delta.magnitude - .01f), ContactLayers))
             {
                 Collider contact = hit.collider;
-                if (!CollisionDamageTarget.Active(contact) || contact.isTrigger) continue;
-                if (unit != null && contact.GetComponentInParent<Unit>() == unit) continue;
-                if (receiver != null && receiver.Owns(contact)) continue;
-                // Units and damage relays are targets, not terrain occluders.
-                if (contact.GetComponentInParent<Unit>() != null || contact.GetComponent<DamageRelay>() != null) continue;
+                // Scenery ignores other damage receivers; unit targeting still
+                // treats independent boss contacts as occluders.
+                if (scenery != null)
+                {
+                    if (contact.transform.IsChildOf(scenery.transform) || contact.gameObject == scenery.gameObject ||
+                        contact.isTrigger || IsReceiver(contact)) continue;
+                }
+                else if (!CollisionDamageTarget.Active(contact) || contact.isTrigger ||
+                    (unit != null && contact.GetComponentInParent<Unit>() == unit) ||
+                    (receiver != null && receiver.Owns(contact)) ||
+                    contact.GetComponentInParent<Unit>() != null || contact.GetComponent<DamageRelay>() != null) continue;
                 return false;
             }
             return true;
@@ -91,7 +97,7 @@ namespace JotaroMod
                 Vector2 point;
                 if (unit == owner || !route.CanDamage(owner.playerNum, type) ||
                     !ContactPoint(contact.bounds, center, xr, yr, origin, range, out point) ||
-                    !Visible(origin, point, unit, route)) continue;
+                    !Visible(origin, point, unit, route, null)) continue;
                 result.Add(new PunchTarget { Unit = unit, Route = route, Point = point });
             }
             if (Map.units != null)
@@ -101,7 +107,7 @@ namespace JotaroMod
                     if (unit == null || unit == owner || routed.Contains(unit) || unit.invulnerable ||
                         !unit.gameObject.activeInHierarchy || !GameModeController.DoesPlayerNumDamage(owner.playerNum, unit.playerNum) ||
                         !ContactPoint(Body(unit, nativeBodies), center, xr, yr, origin, range, out point) ||
-                        !Visible(origin, point, unit, null)) continue;
+                        !Visible(origin, point, unit, null, null)) continue;
                     result.Add(new PunchTarget { Unit = unit, Point = point });
                 }
             return result;
@@ -185,17 +191,7 @@ namespace JotaroMod
                 if (target == null || target is SawBlade || hits.Contains(target) ||
                     (owner.playerNum >= 0 ? target.immuneToHeroDamage : !target.CanBeDamagedByMooks) ||
                     !target.IsPointInRange(center.x, center.y, range)) continue;
-                Vector2 point = new Vector2(target.centerX, target.centerY);
-                Vector2 delta = point - origin;
-                bool blocked = false;
-                foreach (RaycastHit wall in Physics.RaycastAll(new Vector3(origin.x, origin.y, 0f),
-                    new Vector3(delta.x, delta.y, 0f), Mathf.Max(0f, delta.magnitude - .01f), ContactLayers))
-                {
-                    if (wall.collider.transform.IsChildOf(target.transform) || wall.collider.gameObject == target.gameObject ||
-                        wall.collider.isTrigger || IsReceiver(wall.collider)) continue;
-                    blocked = true; break;
-                }
-                if (blocked) continue;
+                if (!Visible(origin, new Vector2(target.centerX, target.centerY), null, null, target)) continue;
                 bool accepted = false;
                 target.DamageOptional(new DamageObject(damage, type, forceX, forceY, center.x, center.y, owner), ref accepted);
                 if (accepted) { hits.Add(target); hit = true; }

@@ -34,6 +34,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="src\Character\Jotaro.cs" />
+    <Compile Include="src\Character\JotaroAudio.cs" />
     <Compile Include="src\Character\JotaroKnockback.cs" />
     <Compile Include="src\Combat\CollisionDamageTarget.cs" />
     <Compile Include="src\Combat\PunchCombat.cs" />

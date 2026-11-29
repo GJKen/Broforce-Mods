@@ -70,13 +70,5 @@ namespace JotaroMod
         {
             return dx * dx + dy * dy <= Range * Range;
         }
-
-        internal static bool PreferTarget(int health, float distance, int currentHealth, float currentDistance)
-        {
-            bool living = health > 0;
-            bool currentLiving = currentHealth > 0;
-            if (living != currentLiving) return living;
-            return distance < currentDistance;
-        }
     }
 }

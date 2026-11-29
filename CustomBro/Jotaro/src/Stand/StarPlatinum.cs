@@ -39,27 +39,26 @@ namespace JotaroMod
         {
             if (owner.health <= 0 || owner.actionState == ActionState.Dead) { Die(); return; }
             if (dying) return;
-            if (!owner.IsMine)
+            bool local = owner.IsMine;
+            bool summon = false;
+            if (local)
             {
-                presence.AdvanceTransition(seconds);
-                bool attack = remoteAttack && allowed && held && presence.Ready;
-                state.Animate(seconds, attack);
-                SuppressNativeAttack = allowed && held && (remoteAttack || presence.Phase == StandPhase.Appearing);
-                owner.SetStandBarrage(attack, SuppressNativeAttack);
-                visual.SetVisible(presence.Visible);
-                visual.Step(seconds, attack, attack ? remoteOffset : new Vector2(-owner.Direction * 10f, 6f),
-                    attack ? remoteFacing : owner.Direction, state.AnimationFrame, presence.AnimationCell);
-                return;
+                summon = state.UpdateHold(seconds, held, allowed);
+                presence.Advance(seconds, summon, held && allowed);
             }
-            bool summon = state.UpdateHold(seconds, held, allowed);
-            presence.Advance(seconds, summon, held && allowed);
-            bool hitDue = state.Animate(seconds, summon && presence.Ready);
-            SuppressNativeAttack = summon;
+            else presence.AdvanceTransition(seconds);
+            bool hitDue = state.Animate(seconds, presence.Ready && (local ? summon : remoteAttack && allowed && held));
+            SuppressNativeAttack = local ? summon :
+                allowed && held && (remoteAttack || presence.Phase == StandPhase.Appearing);
             owner.SetStandBarrage(state.Attacking, SuppressNativeAttack);
-            visual.SetVisible(presence.Visible);
             Vector2 destination = new Vector2(-owner.Direction * 10f, 6f);
             int facing = owner.Direction;
-            if (state.Attacking)
+            if (!local && state.Attacking)
+            {
+                destination = remoteOffset;
+                facing = remoteFacing;
+            }
+            else if (state.Attacking)
             {
                 searchRemaining -= seconds;
                 // Reconsider a dead target every frame so a newly arrived live
@@ -85,8 +84,9 @@ namespace JotaroMod
                         destination = new Vector2(wall.point.x, wall.point.y) - Origin - FistOffset(facing);
                 }
             }
-            else target = null;
-            visual.Step(seconds, state.Attacking, destination, facing, state.AnimationFrame, presence.AnimationCell);
+            else if (local) target = null;
+            visual.Step(seconds, state.Attacking, destination, facing, state.AnimationFrame, presence.AnimationCell, presence.Visible);
+            if (!local) return;
             if (hitDue) Hit(facing);
             sendRemaining -= seconds;
             if (state.Attacking != publishedAttack || presence.Phase != publishedPhase ||
@@ -133,11 +133,7 @@ namespace JotaroMod
             if (groundContact && groundHit.distance + 6f < reach.magnitude) return;
             if (PunchCombat.DamageDoodads(owner, Origin, fist, 6f, StandAttackState.HitDamage,
                 DamageType.Melee, facing * 80f, 20f, hitObjects))
-            {
                 hit = true;
-                hitX = fist.x;
-                hitY = fist.y;
-            }
             // Keep the native ground/fragile-object route so doors and barriers
             // receive the same DamageObject as a normal punch.
             if (groundContact && groundHit.collider.GetComponentInParent<Unit>() == null &&

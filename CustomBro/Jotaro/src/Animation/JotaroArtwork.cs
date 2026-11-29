@@ -39,9 +39,7 @@ namespace JotaroMod
             Normal = ComposeBody(normal.mainTexture, bodyParts, parts, false);
             Punch = ComposeBody(punch.mainTexture, bodyParts, parts, true);
             UnityEngine.Object.Destroy(bodyParts);
-            int[] gunCells = new int[20];
-            for (int index = 0; index < gunCells.Length; index++) gunCells[index] = index + 1;
-            Gun = Compose(path, gun.mainTexture, "gun-patch.png", gunCells);
+            Gun = ComposeGun(path, gun.mainTexture);
         }
 
         private static Texture2D ComposeBody(Texture original, Texture2D atlas, BodyFrame[] frames, bool punching)
@@ -74,13 +72,13 @@ namespace JotaroMod
             return texture;
         }
 
-        private static Texture2D Compose(string path, Texture original, string patch, int[] cells)
+        private static Texture2D ComposeGun(string path, Texture original)
         {
             Texture2D texture = ReadTexture(original);
-            Texture2D replacement = ReadTexture(ResourcesController.GetTexture(path, patch));
+            Texture2D replacement = ReadTexture(ResourcesController.GetTexture(path, "gun-patch.png"));
             Color32[] pixels = texture.GetPixels32();
             Color32[] source = replacement.GetPixels32();
-            foreach (int cell in cells)
+            for (int cell = 1; cell <= 20; cell++)
             {
                 // PNG cells count from the top; Unity pixel arrays start below.
                 int x = (cell % 32) * 32;
@@ -93,21 +91,18 @@ namespace JotaroMod
                     Array.Copy(source, sourceOffset, pixels, offset, 32);
                 }
             }
-            if (patch == "gun-patch.png")
+            ComposeRestingArms(pixels, source, texture.width, texture.height, 21, 0);
+            for (int phase = 0; phase < 8; phase++)
+                ComposeRestingArms(pixels, source, texture.width, texture.height, 32 + phase, 32 + phase);
+            for (int phase = 0; phase < 12; phase++)
             {
-                ComposeRestingArms(pixels, source, texture.width, texture.height, 21, 0);
-                for (int phase = 0; phase < 8; phase++)
-                    ComposeRestingArms(pixels, source, texture.width, texture.height, 32 + phase, 32 + phase);
-                for (int phase = 0; phase < 12; phase++)
-                {
-                    ComposeRestingArms(pixels, source, texture.width, texture.height, 64 + phase, 0);
-                    ComposeRestingArms(pixels, source, texture.width, texture.height, 80 + phase, 0);
-                    ComposeRestingArms(pixels, source, texture.width, texture.height, 112 + phase, 0);
-                }
+                ComposeRestingArms(pixels, source, texture.width, texture.height, 64 + phase, 0);
+                ComposeRestingArms(pixels, source, texture.width, texture.height, 80 + phase, 0);
+                ComposeRestingArms(pixels, source, texture.width, texture.height, 112 + phase, 0);
             }
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
-            texture.name = "Jotaro " + patch;
+            texture.name = "Jotaro gun-patch.png";
             texture.hideFlags = HideFlags.HideAndDontSave;
             UnityEngine.Object.Destroy(replacement);
             return texture;

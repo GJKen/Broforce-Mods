@@ -196,7 +196,7 @@ namespace JotaroMod
             if (Physics.Raycast(new Vector3(X - facing * 2f, Y + waistHeight, 0f), Vector3.right * facing,
                 out fragile, 28f, fragileLayer) && fragile.collider.GetComponent<Parachute>() == null &&
                 !PunchCombat.IsReceiver(fragile.collider) &&
-                PunchCombat.Visible(origin, new Vector2(fragile.point.x, fragile.point.y), null, null))
+                PunchCombat.Visible(origin, new Vector2(fragile.point.x, fragile.point.y), null, null, null))
             {
                 EffectsController.CreateProjectilePuff(fragile.point.x, fragile.point.y);
                 MapController.Damage_Networked(this, fragile.collider.gameObject, 1,
@@ -343,14 +343,17 @@ namespace JotaroMod
 
         protected override void PressSpecial()
         {
-            if (!TimeStopController.CanActivate(this)) return;
-            if (SpecialAmmo <= 0)
-            {
-                HeroController.FlashSpecialAmmo(playerNum);
-                return;
-            }
+            if (!CanStartTimeStop()) return;
             specialCommitted = false;
             base.PressSpecial();
+        }
+
+        private bool CanStartTimeStop()
+        {
+            if (!TimeStopController.CanActivate(this)) return false;
+            if (SpecialAmmo > 0) return true;
+            HeroController.FlashSpecialAmmo(playerNum);
+            return false;
         }
 
         protected override void AnimateSpecial()
@@ -380,12 +383,7 @@ namespace JotaroMod
 
         internal void TryActivateTimeStop()
         {
-            if (!IsMine || !TimeStopController.CanActivate(this)) return;
-            if (SpecialAmmo <= 0)
-            {
-                HeroController.FlashSpecialAmmo(playerNum);
-                return;
-            }
+            if (!IsMine || !CanStartTimeStop()) return;
             if (activationClips == null || activationClips.Length != 2 ||
                 activationClips[0] == null || activationClips[0].length <= 0f ||
                 activationClips[1] == null || activationClips[1].length <= 0f ||
@@ -430,24 +428,19 @@ namespace JotaroMod
             if (stand != null) stand.Destroy();
             TimeStopController.EndOwnedBy(this);
             base.OnDestroy();
-            if (artworkMaterials != null)
-                foreach (Material artwork in artworkMaterials)
-                {
-                    float remainingLife = GetGibLifetime(artwork);
-                    UnityEngine.Object.Destroy(artwork, remainingLife > 0f ? remainingLife + 0.25f : 0f);
-                }
-        }
-
-        private static float GetGibLifetime(Material artwork)
-        {
-            float remainingLife = 0f;
-            foreach (Gib gib in UnityEngine.Object.FindObjectsOfType<Gib>())
+            if (artworkMaterials == null) return;
+            Gib[] gibs = UnityEngine.Object.FindObjectsOfType<Gib>();
+            foreach (Material artwork in artworkMaterials)
             {
-                Renderer gibRenderer = gib.GetComponent<Renderer>();
-                if (gibRenderer != null && gibRenderer.sharedMaterial == artwork)
-                    remainingLife = Mathf.Max(remainingLife, gib.life);
+                float remainingLife = 0f;
+                foreach (Gib gib in gibs)
+                {
+                    Renderer gibRenderer = gib.GetComponent<Renderer>();
+                    if (gibRenderer != null && gibRenderer.sharedMaterial == artwork)
+                        remainingLife = Mathf.Max(remainingLife, gib.life);
+                }
+                UnityEngine.Object.Destroy(artwork, remainingLife > 0f ? remainingLife + 0.25f : 0f);
             }
-            return remainingLife;
         }
     }
 }
