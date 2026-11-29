@@ -2,6 +2,7 @@ namespace JotaroMod
 {
     internal static class TimeStopWave
     {
+        internal const float EffectDuration = 1f;
         internal const float DeformationStrength = 0.75f;
         internal const float ChargeEnd = 0.18f;
         internal const float RimHalfWidth = 0.006f;

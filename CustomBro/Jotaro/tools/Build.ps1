@@ -57,10 +57,15 @@ Copy-Item -LiteralPath $outputPath, (Join-Path $contentRoot 'Jotaro.json'),
     (Join-Path $contentRoot 'sprite-parts.txt'),
     (Join-Path $contentRoot 'sprite-slots.txt'),
     (Join-Path $contentRoot 'gun-patch.png'),
-    (Join-Path $contentRoot 'special-time-stop.png') -Destination $packageRoot -Force
+    (Join-Path $contentRoot 'special-time-stop.png'),
+    (Join-Path $contentRoot 'star-platinum.png') -Destination $packageRoot -Force
 Copy-Item -LiteralPath (Join-Path $contentRoot 'sounds\time-stop-cast-1.wav'),
     (Join-Path $contentRoot 'sounds\time-stop-cast-2.wav'),
-    (Join-Path $contentRoot 'sounds\ora-hit-1.wav') -Destination $packageSounds -Force
+    (Join-Path $contentRoot 'sounds\ora-hit-1.wav'),
+    (Join-Path $contentRoot 'sounds\ora-barrage.wav'),
+    (Join-Path $contentRoot 'sounds\spawn-1.wav'),
+    (Join-Path $contentRoot 'sounds\spawn-2.wav'),
+    (Join-Path $contentRoot 'sounds\spawn-3.wav') -Destination $packageSounds -Force
 Remove-Item -LiteralPath (Join-Path $packageRoot 'time-stop.wav') -Force -ErrorAction SilentlyContinue
 $archive = Join-Path $releaseRoot 'Jotaro.zip'
 Compress-Archive -LiteralPath (Join-Path $releaseRoot 'UMM'), (Join-Path $releaseRoot 'README.md') -DestinationPath $archive -Force

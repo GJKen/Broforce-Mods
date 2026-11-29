@@ -1,4 +1,5 @@
 using System.IO;
+using System.Collections.Generic;
 using BroMakerLib;
 using BroMakerLib.Vanilla.Bros;
 using Networking;
@@ -8,16 +9,23 @@ namespace JotaroMod
 {
     // NebroM keeps Neo's native fists, movement and BroMaker setup.
     [HeroPreset("Jotaro", HeroType.Nebro)]
-    public class Jotaro : NebroM
+    public partial class Jotaro : NebroM
     {
         public float releaseEffectSpeed = 1.5f;
         private bool specialCommitted;
         private AudioClip[] activationClips;
         private AudioClip releaseClip;
         private AudioClip hitVoiceClip;
-        private float hitVoiceCooldown;
+        private AudioClip[] spawnVoiceClips;
+        private int spawnVoiceIndex = -1;
+        private bool spawnVoicePlayed;
         private static readonly System.Random voiceRandom = new System.Random();
         private Material[] artworkMaterials;
+        private StarPlatinum stand;
+        private StandVoice voice;
+        private bool standBarrage;
+        private readonly HashSet<object> punchHits = new HashSet<object>();
+        private readonly HashSet<object> knifeHits = new HashSet<object>();
 
         protected override void Awake()
         {
@@ -62,6 +70,29 @@ namespace JotaroMod
             };
             releaseClip = ResourcesController.GetAudioClip(Info.path, "time-resume.wav");
             hitVoiceClip = ResourcesController.GetAudioClip(soundPath, "ora-hit-1.wav");
+            spawnVoiceClips = new AudioClip[] {
+                ResourcesController.GetAudioClip(soundPath, "spawn-1.wav"),
+                ResourcesController.GetAudioClip(soundPath, "spawn-2.wav"),
+                ResourcesController.GetAudioClip(soundPath, "spawn-3.wav")
+            };
+            voice = StandVoice.Create(this, hitVoiceClip, soundPath);
+            stand = new StarPlatinum(this, gunSprite.meshRender);
+            if (IsMine && health > 0)
+                global::Networking.Networking.RPC<int>(PID.TargetAll,
+                    new RpcSignature<int>(PlaySpawnVoiceRPC), voiceRandom.Next(spawnVoiceClips.Length), false);
+            else if (spawnVoiceIndex >= 0)
+                PlaySpawnVoiceRPC(spawnVoiceIndex);
+        }
+
+        [AllowedRPC]
+        public void PlaySpawnVoiceRPC(int clipIndex)
+        {
+            if (spawnVoicePlayed || clipIndex < 0 || clipIndex >= 3) return;
+            // A remote spawn RPC can arrive before this instance's Start.
+            spawnVoiceIndex = clipIndex;
+            if (voice == null) return;
+            spawnVoicePlayed = true;
+            voice.PlaySpawn(spawnVoiceClips[clipIndex]);
         }
 
         private void ApplyArtwork()
@@ -102,7 +133,9 @@ namespace JotaroMod
         protected override void Update()
         {
             base.Update();
-            hitVoiceCooldown = Mathf.Max(0f, hitVoiceCooldown - t);
+            if (stand != null && PauseController.pauseStatus == PauseStatus.UnPaused &&
+                Time.timeScale > 0f && TimeStopController.CanMove(this))
+                stand.Step(t, fire, health > 0 && !usingSpecial && !doingMelee && !IsIncapacitated());
             // RunFiring can replace the arm frame after RunGun. Pair the final
             // visible pose without changing native punch timing or damage.
             if (t > 0f && health > 0 && !doingMelee &&
@@ -110,37 +143,149 @@ namespace JotaroMod
                 SyncBodyAndArms();
         }
 
+        protected override void UseFire()
+        {
+            if (stand != null && stand.SuppressNativeAttack) return;
+            base.UseFire();
+        }
+
+        internal void PublishStandPose(bool attacking, int phase, float elapsed, Vector2 offset, int facing)
+        {
+            global::Networking.Networking.RPC<bool, int, float, Vector2, int>(PID.TargetOthers,
+                new RpcSignature<bool, int, float, Vector2, int>(StandPoseRPC), attacking, phase, elapsed, offset, facing, false);
+        }
+
+        [AllowedRPC]
+        public void StandPoseRPC(bool attacking, int phase, float elapsed, Vector2 offset, int facing)
+        {
+            if (stand != null) stand.ReceivePose(attacking, phase, elapsed, offset, facing);
+        }
+
+        internal void SetStandBarrage(bool active, bool suppressNativeAttack)
+        {
+            standBarrage = suppressNativeAttack;
+            voice.SetBarrage(active);
+            if (!suppressNativeAttack) return;
+            // Suppressing UseFire alone leaves the preceding native punch alive.
+            gunFrame = 0;
+            gunCounter = 0f;
+            hasHitWithSlice = false;
+            hasHitWithWall = false;
+            SetGunFrame();
+            if (!hasBeenCoverInAcid)
+                GetComponent<Renderer>().sharedMaterial = materialNormal;
+        }
+
         protected override void FireWeapon(float x, float y, float xSpeed, float ySpeed)
         {
-            int previousPunch = punchingIndex;
-            base.FireWeapon(x, y, xSpeed, ySpeed);
-            // Zipline fire starts a dash without resolving a new punch.
-            if (punchingIndex != previousPunch && (hasHitWithSlice || hasHitWithWall))
-                TryPlayHitVoice();
+            // Keep Neo's zipline detach/dash and normal punch presentation.
+            if (attachedToZipline != null) { base.FireWeapon(x, y, xSpeed, ySpeed); return; }
+            Map.HurtWildLife(x + transform.localScale.x * 13f, y + 5f, 12f);
+            gunFrame = 1;
+            punchingIndex++;
+            gunCounter = 0f;
+            SetGunFrame();
+            hasHitWithSlice = hasHitWithWall = false;
+            if (!IsMine) return;
+            punchHits.Clear();
+            float facing = Mathf.Sign(transform.localScale.x);
+            Vector2 origin = new Vector2(X, Y + 8f);
+            RaycastHit fragile;
+            if (Physics.Raycast(new Vector3(X - facing * 2f, Y + waistHeight, 0f), Vector3.right * facing,
+                out fragile, 28f, fragileLayer) && fragile.collider.GetComponent<Parachute>() == null &&
+                !PunchCombat.IsReceiver(fragile.collider) &&
+                PunchCombat.Visible(origin, new Vector2(fragile.point.x, fragile.point.y), null, null))
+            {
+                EffectsController.CreateProjectilePuff(fragile.point.x, fragile.point.y);
+                MapController.Damage_Networked(this, fragile.collider.gameObject, 1,
+                    breakDoorsOpen ? DamageType.Crush : DamageType.Melee, xI, yI, fragile.point.x, fragile.point.y);
+                punchHits.Add(fragile.collider.gameObject);
+            }
+            RaycastHit wall;
+            int layers = groundLayer | (1 << LayerMask.NameToLayer("FLUI"));
+            bool wallContact = Physics.Raycast(new Vector3(x - facing * 12f, y + 5.5f, 0f),
+                Vector3.right * facing, out wall, 19f, layers) ||
+                Physics.Raycast(new Vector3(x - facing * 12f, y + 10.5f, 0f),
+                    Vector3.right * facing, out wall, 19f, layers);
+            // Receivers use the shared punch pass, never an extra 9-point
+            // terrain hit before their normal 5-point melee hit.
+            if (wallContact && !wall.collider.isTrigger && !PunchCombat.IsReceiver(wall.collider))
+            {
+                MakeEffects(wall.point.x + facing * 4f, wall.point.y);
+                if (!punchHits.Contains(wall.collider.gameObject))
+                    MapController.Damage_Networked(this, wall.collider.gameObject, 9, DamageType.Bullet,
+                        xI + facing * 200f, 0f, x, y);
+                hasHitWithWall = true;
+                Map.DisturbWildLife(x, y, 80f, playerNum);
+            }
+            hasHitWithSlice = PunchCombat.Hit(this, origin, new Vector2(x, y),
+                hasHitWithWall ? 6f : 12f, hasHitWithWall ? 6f : 9f, float.MaxValue,
+                5, DamageType.Melee, facing * 520f, 460f, false, punchHits, !hasHitWithWall);
+            if (hasHitWithSlice || hasHitWithWall) TryPlayHitVoice();
+        }
+
+        protected override void StartKnifeMelee()
+        {
+            knifeHits.Clear();
+            base.StartKnifeMelee();
         }
 
         protected override void PerformKnifeMeleeAttack(bool shouldTryHitTerrain, bool playMissSound)
         {
+            if (!IsMine) return;
             bool hadHit = meleeHasHit;
-            base.PerformKnifeMeleeAttack(shouldTryHitTerrain, playMissSound);
-            if (!hadHit && meleeHasHit)
-                TryPlayHitVoice();
+            Vector2 origin = new Vector2(X, Y + 8f);
+            PunchCombat.DamageDoodads(this, origin, new Vector2(X + Direction * 4f, Y),
+                6f, 3, DamageType.Knifed, 0f, 0f, knifeHits);
+            RaycastHit door;
+            if (Physics.Raycast(new Vector3(X - 6f * transform.localScale.x, Y + waistHeight, 0f),
+                new Vector3(transform.localScale.x, 1f, 1f), out door, 30f, fragileLayer) &&
+                !PunchCombat.IsReceiver(door.collider) && !knifeHits.Contains(door.collider.gameObject) &&
+                (door.collider.GetComponentInParent<Doodad>() == null ||
+                    !knifeHits.Contains(door.collider.GetComponentInParent<Doodad>())))
+            {
+                KickDoors(24f);
+                knifeHits.Add(door.collider.gameObject);
+                Doodad opened = door.collider.GetComponentInParent<Doodad>();
+                if (opened != null) knifeHits.Add(opened);
+            }
+            if (!hadHit && PunchCombat.Hit(this, origin, new Vector2(X + transform.localScale.x * 8f, Y + 8f),
+                14f, 24f, float.MaxValue, 4, DamageType.Knifed, transform.localScale.x * 200f, 500f, true, knifeHits, false))
+            {
+                sound.PlaySoundEffectAt(soundHolder.meleeHitSound, 1f, transform.position, 1f, true, false, false, 0f);
+                meleeHasHit = true;
+            }
+            else if (!hadHit && playMissSound)
+                sound.PlaySoundEffectAt(soundHolder.missSounds, .3f, transform.position, 1f, true, false, false, 0f);
+            meleeChosenUnit = null;
+            if (shouldTryHitTerrain && TryMeleeTerrain(0, 2)) meleeHasHit = true;
+            TriggerBroMeleeEvent();
+            if (!hadHit && meleeHasHit) TryPlayHitVoice();
+        }
+
+        protected override bool TryMeleeTerrain(int offset, int meleeDamage)
+        {
+            RaycastHit contact;
+            if (!IsMine || !Physics.Raycast(new Vector3(X - transform.localScale.x * 4f, Y + 4f, 0f),
+                Vector3.right * transform.localScale.x, out contact, 16 + offset, groundLayer) ||
+                PunchCombat.IsReceiver(contact.collider) || contact.collider.isTrigger ||
+                knifeHits.Contains(contact.collider.gameObject) ||
+                (contact.collider.GetComponentInParent<Doodad>() != null &&
+                    knifeHits.Contains(contact.collider.GetComponentInParent<Doodad>()))) return false;
+            return base.TryMeleeTerrain(offset, meleeDamage);
         }
 
         private void TryPlayHitVoice()
         {
-            if (!IsMine || hitVoiceClip == null || hitVoiceCooldown > 0f ||
+            if (!IsMine || standBarrage || hitVoiceClip == null ||
                 voiceRandom.NextDouble() >= 0.45) return;
-            hitVoiceCooldown = 0.9f;
             global::Networking.Networking.RPC(PID.TargetAll, new RpcSignature(PlayHitVoiceRPC), false);
         }
 
         [AllowedRPC]
         public void PlayHitVoiceRPC()
         {
-            // Voice is separate from the native impact sound in the same frame.
-            Sound.GetInstance().PlayAudioClip(hitVoiceClip, transform.position, 1f,
-                1f, true, false, 0f, false, false);
+            if (voice != null && !standBarrage) voice.PlayHit();
         }
 
         private void SyncBodyAndArms()
@@ -263,12 +408,23 @@ namespace JotaroMod
 
         public override void Death(float xI, float yI, DamageObject damage)
         {
+            if (voice != null) voice.SetBarrage(false);
+            if (stand != null) stand.Die();
             TimeStopController.EndOwnedBy(this);
             base.Death(xI, yI, damage);
         }
 
+        protected override void Gib(DamageType damageType, float xI, float yI)
+        {
+            // Detach the fade before native gibbing destroys the hero hierarchy.
+            if (stand != null) stand.Die();
+            base.Gib(damageType, xI, yI);
+        }
+
         protected override void OnDestroy()
         {
+            if (voice != null) voice.Release();
+            if (stand != null) stand.Destroy();
             TimeStopController.EndOwnedBy(this);
             base.OnDestroy();
             if (artworkMaterials != null)

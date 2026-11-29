@@ -52,6 +52,7 @@ namespace JotaroMod
         {
             if (harmony != null) return;
             harmony = new Harmony("gz.jotaro.time-stop");
+            StandDamageProxy.Install(harmony);
             foreach (Assembly assembly in new Assembly[] { typeof(Nebro).Assembly, typeof(NebroM).Assembly })
                 foreach (Type type in assembly.GetTypes())
                     if (typeof(MonoBehaviour).IsAssignableFrom(type)) PatchFrames(type);

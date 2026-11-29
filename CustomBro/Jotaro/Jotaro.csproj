@@ -32,6 +32,17 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="src\Character\Jotaro.cs" />
+    <Compile Include="src\Character\JotaroKnockback.cs" />
+    <Compile Include="src\Combat\CollisionDamageTarget.cs" />
+    <Compile Include="src\Combat\PunchCombat.cs" />
+    <Compile Include="src\Stand\StandAttackState.cs" />
+    <Compile Include="src\Stand\StandVisibilityState.cs" />
+    <Compile Include="src\Stand\StandDamageProxy.cs" />
+    <Compile Include="src\Stand\StandDeathFade.cs" />
+    <Compile Include="src\Stand\StarPlatinum.cs" />
+    <Compile Include="src\Stand\StarPlatinumVisual.cs" />
+    <Compile Include="src\Stand\StandVoice.cs" />
+    <Compile Include="src\Stand\StandVoiceEnvelope.cs" />
     <Compile Include="src\Animation\JotaroAnimation.cs" />
     <Compile Include="src\Animation\JotaroArtwork.cs" />
     <Compile Include="src\TimeStop\TimeStopController.cs" />
@@ -50,6 +61,11 @@
     <None Include="_Mod\sprite-slots.txt" />
     <None Include="_Mod\gun-patch.png" />
     <None Include="_Mod\special-time-stop.png" />
+    <None Include="_Mod\sounds\ora-barrage.wav" />
+    <None Include="_Mod\sounds\spawn-1.wav" />
+    <None Include="_Mod\sounds\spawn-2.wav" />
+    <None Include="_Mod\sounds\spawn-3.wav" />
+    <None Include="_Mod\star-platinum.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
