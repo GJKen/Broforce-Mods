@@ -30,6 +30,7 @@ namespace JotaroMod
                 fireRate = preset.fireRate;
                 useNewFrames = preset.useNewFrames;
                 useDashFrames = preset.useDashFrames;
+                doRollOnLand = true;
                 canChimneyFlip = preset.canChimneyFlip;
                 // These completed source rows replace the legacy pose reuse.
                 useNewDuckingFrames = true;
@@ -44,31 +45,16 @@ namespace JotaroMod
                 // Neo has no artwork in the ladder transition row.
                 useLadderClimbingTransition = false;
                 TimeStopController.InstallPatches();
+                // Helicopter transport disables the hero before Start can run.
+                // Install the artwork now, following Aquabro's early refresh.
+                ApplyArtwork();
             }
         }
 
         protected override void Start()
         {
             base.Start();
-            JotaroArtwork.Load(Info.path, materialNormal, materialArmless, gunSprite.meshRender.sharedMaterial);
-            // Cache pixels only; retain Neo's normal/armless shaders and native
-            // flash lifecycle. Materials belong to this character instance.
-            artworkMaterials = new Material[] { new Material(materialNormal),
-                new Material(materialArmless), new Material(gunSprite.meshRender.sharedMaterial) };
-            materialNormal = artworkMaterials[0];
-            materialArmless = artworkMaterials[1];
-            materialNormal.mainTexture = JotaroArtwork.Normal;
-            materialArmless.mainTexture = JotaroArtwork.Punch;
-            materialNormal.SetColor("_TintColor", Color.gray);
-            material = materialNormal;
-            defaultMaterial = materialNormal;
-            GetComponent<Renderer>().sharedMaterial = materialNormal;
-            gunMaterial = artworkMaterials[2];
-            gunMaterial.mainTexture = JotaroArtwork.Gun;
-            gunMaterial.SetColor("_TintColor", Color.gray);
-            gunSprite.meshRender.sharedMaterial = gunMaterial;
-            RefreshTexture(sprite);
-            RefreshTexture(gunSprite);
+            ApplyArtwork();
             string soundPath = Path.Combine(Info.path, "sounds");
             activationClips = new AudioClip[] {
                 ResourcesController.GetAudioClip(soundPath, "time-stop-cast-1.wav"),
@@ -76,6 +62,34 @@ namespace JotaroMod
             };
             releaseClip = ResourcesController.GetAudioClip(Info.path, "time-resume.wav");
             hitVoiceClip = ResourcesController.GetAudioClip(soundPath, "ora-hit-1.wav");
+        }
+
+        private void ApplyArtwork()
+        {
+            if (artworkMaterials == null)
+            {
+                // Nebro assigns materialNormal in Start; the renderer already
+                // has its normal material after the BroMaker Awake completes.
+                Material normal = GetComponent<Renderer>().sharedMaterial;
+                JotaroArtwork.Load(Info.path, normal, materialArmless, gunSprite.meshRender.sharedMaterial);
+                // Retain native shaders and the per-character flash lifecycle.
+                artworkMaterials = new Material[] { new Material(normal),
+                    new Material(materialArmless), new Material(gunSprite.meshRender.sharedMaterial) };
+                artworkMaterials[0].mainTexture = JotaroArtwork.Normal;
+                artworkMaterials[1].mainTexture = JotaroArtwork.Punch;
+                artworkMaterials[2].mainTexture = JotaroArtwork.Gun;
+                artworkMaterials[0].SetColor("_TintColor", Color.gray);
+                artworkMaterials[2].SetColor("_TintColor", Color.gray);
+            }
+            materialNormal = artworkMaterials[0];
+            materialArmless = artworkMaterials[1];
+            material = materialNormal;
+            defaultMaterial = materialNormal;
+            gunMaterial = artworkMaterials[2];
+            gunSprite.meshRender.sharedMaterial = gunMaterial;
+            // Refresh again after base.Start, reusing the same owned materials.
+            RefreshTexture(sprite);
+            RefreshTexture(gunSprite);
         }
 
         private static void RefreshTexture(SpriteSM target)
@@ -134,7 +148,7 @@ namespace JotaroMod
             Vector2 pixel = sprite.lowerLeftPixel;
             int body = (Mathf.RoundToInt(pixel.y / spritePixelHeight) - 1) * 32 +
                 Mathf.RoundToInt(pixel.x / spritePixelWidth);
-            if (JotaroAnimation.HasTraversalArms(body))
+            if (JotaroAnimation.HasTraversalArms(body, gunFrame))
             {
                 DeactivateGun();
                 if (!hasBeenCoverInAcid)
@@ -159,6 +173,9 @@ namespace JotaroMod
 
             int arms = gunFrame > 0 ?
                 JotaroAnimation.PunchArms(body, gunFrame, punchingIndex) : restingArms;
+            if (gunFrame == 0 && body >= 64 && body <= 75)
+                arms = JotaroAnimation.RestingJumpArms(body,
+                    Mathf.RoundToInt(gunSprite.transform.localPosition.y));
             // Bypass logical ladder/hanging state: it can lag behind the body
             // when leaving a ledge or the top of a ladder.
             gunSprite.SetLowerLeftPixel((arms % 32) * gunSpritePixelWidth,

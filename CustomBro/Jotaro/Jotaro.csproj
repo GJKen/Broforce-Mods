@@ -46,7 +46,7 @@
     <None Include="_Mod\sounds\ora-hit-1.wav" />
     <None Include="_Mod\avatar.png" />
     <None Include="_Mod\sprite-patch.png" />
-    <None Include="_Mod\sprite-punch-patch.png" />
+    <None Include="_Mod\sprite-parts.txt" />
     <None Include="_Mod\sprite-slots.txt" />
     <None Include="_Mod\gun-patch.png" />
     <None Include="_Mod\special-time-stop.png" />

@@ -54,7 +54,7 @@ Copy-Item -LiteralPath $outputPath, (Join-Path $contentRoot 'Jotaro.json'),
     (Join-Path $contentRoot 'time-resume.wav'),
     (Join-Path $contentRoot 'avatar.png'),
     (Join-Path $contentRoot 'sprite-patch.png'),
-    (Join-Path $contentRoot 'sprite-punch-patch.png'),
+    (Join-Path $contentRoot 'sprite-parts.txt'),
     (Join-Path $contentRoot 'sprite-slots.txt'),
     (Join-Path $contentRoot 'gun-patch.png'),
     (Join-Path $contentRoot 'special-time-stop.png') -Destination $packageRoot -Force
