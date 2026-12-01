@@ -165,7 +165,7 @@
 
 ## 构建、关闭游戏与部署
 
-最终安装包统一位于 [Release](Release/README.md)：`Release/Aquabro.zip`，解压后的安装目录为 `Release/UMM/BroMaker_Storage/Aquabro/`，包含角色 DLL、JSON 和全部 PNG。`obj/` 是 MSBuild 中间文件，`bin/` 是编译／测试工作目录，均不用于安装。
+最终安装包统一位于 [Release](Release/README.md)：`Release/Aquabro.zip`，解压后的安装目录为 `Release/UMM/BroMaker_Storage/GJKen-Aquabro/`，包含角色 DLL、JSON 和全部 PNG。旧版安装目录 `BroMaker_Storage/Aquabro/` 升级前先重命名为 `GJKen-Aquabro/`，再覆盖安装。`obj/` 是 MSBuild 中间文件，`bin/` 是编译／测试工作目录，均不用于安装。
 
 首次复制 `LocalBuild.example.json` 为 `LocalBuild.json`，设置 Aseprite、依赖和部署目录，再执行：
 

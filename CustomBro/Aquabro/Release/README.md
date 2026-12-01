@@ -2,13 +2,15 @@
 
 需要先安装 Unity Mod Manager、RocketLib 和 BroMaker 2.6.2 或更高版本。
 
-安装前关闭 Broforce。将包内 `UMM/BroMaker_Storage/Aquabro` 文件夹复制到当前游戏配置的 `UMM/BroMaker_Storage/` 下，覆盖已有的 `Aquabro` 文件夹。普通安装也可将同一个角色文件夹放入 BroMaker 实际使用的 `BroMaker_Storage/`。
+安装前关闭 Broforce。将包内 `UMM/BroMaker_Storage/GJKen-Aquabro` 文件夹复制到当前游戏配置的 `UMM/BroMaker_Storage/` 下，覆盖已有的 `GJKen-Aquabro` 文件夹。普通安装也可将同一个角色文件夹放入 BroMaker 实际使用的 `BroMaker_Storage/`。
+
+从旧版升级时，先将 `BroMaker_Storage/Aquabro` 重命名为 `GJKen-Aquabro`，再覆盖安装。角色作者为 GJKen。
 
 最终应为：
 
 ```text
 BroMaker_Storage/
-└─ Aquabro/
+└─ GJKen-Aquabro/
    ├─ Aquabro.dll
    ├─ Aquabro.json
    ├─ gz.aquabro.mod.json
