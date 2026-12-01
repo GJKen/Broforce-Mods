@@ -6,34 +6,38 @@ This is a Unity Mod Manager + Harmony bug-fix plugin for the Steam version of Br
 
 ## Current Fixes
 
-The current version is `0.5.0` and contains five fixes:
+The current version is `0.6.0` and contains six fixes:
 
 - Prevents the same `DoodadCrate` from recursively entering `ActuallyCollapse` before the previous call has finished. This fixes infinite recursion, rapidly increasing explosion effects, severe frame drops, and `StackOverflowException` when adjacent explosive ammunition crates trigger one another.
 - Clears a previous room's paused RPC stream and queued messages when joining a new lobby from MainMenu. This prevents an unfinished Workshop load from blocking the next official-map join, independently of CustomMapMultiplayer.
 - Fixes the original null-target exception when a snake/facehugger detaches, allowing victim cleanup to finish instead of repeating death and blood each frame. Offline A/B and controlled FRP tests on both peers passed. The initial cause of the lost target reference remains unconfirmed; see the [issue record](issues/ISSUES-2026-11-14-蛇脱离空目标导致反复出血.md).
 - Fixes alien egg and AlienEggListener deregistration after Map teardown clears their collections, preserving egg base destruction and listener registration-flag cleanup. Other wildlife and non-null collections retain native behavior. See the [issue record](issues/ISSUES-2026-11-18-AlienEgg换关清理空引用.md) for fix boundaries and version-specific validation.
 - Defers sandstorm initialization while map data is temporarily absent during scene transitions, preventing a null reference and partial setup. Native initialization resumes when data is ready, preserving behavior on both storm and non-storm maps. See the [issue record](issues/ISSUES-2026-11-21-沙尘暴切图初始化空引用.md) for the cause, multiplayer impact, and validation.
+- Ends Bro Caesar's lingering gun spin loop with the native wind-down sound when the special loses the release edge. Offline and online user verification is pending; see the [issue record](issues/ISSUES-2026-11-30-BroCaesar技能后枪管循环声残留.md).
 
 | Item | Current value |
 | --- | --- |
-| Version | `0.5.0` |
+| Version | `0.6.0` |
 | Static build | Passed |
-| In-game retest | Sandstorm passed offline/two-peer targeted checks, native Steam join/reloads, and assisted two-peer tests covering both levels of the official storm campaign in segments. See the [validation summary](docs/DEVELOPMENT.md#验证范围与复测要求) for each fix's tested scope and remaining scenarios |
+| In-game retest | The new Bro Caesar audio fix awaits user verification. See the [validation summary](docs/DEVELOPMENT.md#验证范围与复测要求) for historical coverage and remaining scenarios of earlier fixes |
 
 The first collapse still runs the complete original logic, including the explosion, area damage, normal chain reaction, drops, and network RPCs. The patch only skips nested re-entry while the same instance has not finished exiting.
 
 ## Fix Toggles
 
+The settings panel follows the system language automatically: Chinese systems use Chinese text, and other languages use English. No manual language selection is needed.
+
 The UMM Mod enabled state is the outermost switch. The plugin panel has two additional levels of persistent settings:
 
-- `Enable all bug fixes`: The plugin-level master switch. When disabled, all fixes are unloaded immediately while each individual toggle selection is retained.
+- `Enable all bug fixes`: Enables or disables every individual fix below. When an individual toggle changes, this control reflects whether all fixes are enabled.
 - `Prevent recursive explosive-ammo crate collapse`: The individual toggle for the explosive ammunition crate recursion fix.
 - `Clear a stalled previous room's network stream when joining`: The individual toggle for clearing a stalled stream at the new-lobby boundary.
 - `Fix snake/facehugger detach errors and repeated bleeding`: The individual toggle for the null-target detach fix.
 - `Fix alien egg cleanup after the map is unloaded`: The individual toggle for alien egg cleanup during map teardown.
 - `Wait for map data before sandstorm setup`: The individual toggle for sandstorm initialization during scene transitions.
+- `Stop Bro Caesar's gun loop after the special`: The individual toggle for Bro Caesar's lingering gun spin loop.
 
-All plugin-level toggles are enabled by default. Each fix requires UMM, the master switch, and its individual switch to be enabled. Setting changes apply immediately.
+All plugin-level toggles are enabled by default. Each fix requires UMM and its individual switch to be enabled. Setting changes apply immediately.
 
 ## Installation
 
@@ -43,7 +47,7 @@ Close Broforce and confirm that its process has exited before placing `BroforceB
 <UMM>\Mods\GJKen-BroforceBugFix\
 ```
 
-Restart the game and confirm that `Broforce Bug Fix 0.5.0` is enabled in UMM. The lobby fix is required on the affected joining machine. All participants should use the same version for the crate, alien egg, and sandstorm fixes.
+Restart the game and confirm that `Broforce Bug Fix 0.6.0` is enabled in UMM. The lobby fix is required on the affected joining machine. All participants should use the same version for the crate, alien egg, sandstorm, and Bro Caesar audio fixes.
 
 ## Build
 

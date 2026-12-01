@@ -32,6 +32,10 @@
       <HintPath>$(UnityModManagerPath)\UnityModManager.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(BroforceManagedPath)\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="0Harmony">
       <HintPath>$(UnityModManagerPath)\0Harmony.dll</HintPath>
       <Private>false</Private>

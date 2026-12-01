@@ -36,6 +36,8 @@ namespace BroforceBugFix
                     exception);
             }
 
+            Settings.EnableAllFixes = AreAllFixesEnabled(Settings);
+
             Log("Broforce Bug Fix loaded.");
             return true;
         }
@@ -83,27 +85,35 @@ namespace BroforceBugFix
                 return;
             }
 
-            var changed = DrawToggle(ref Settings.EnableAllFixes,
-                "Enable all bug fixes");
-            GUILayout.Space(6f);
-            GUILayout.Label("Individual fixes");
-            changed |= DrawToggle(ref Settings.EnableDoodadCrateReentryFix,
-                "Prevent recursive explosive-ammo crate collapse");
-            changed |= DrawToggle(ref Settings.EnableLobbyJoinStreamFix,
-                "Clear a stalled previous room's network stream when joining");
-            changed |= DrawToggle(ref Settings.EnableFaceHuggerDetachFix,
-                "Fix snake/facehugger detach errors and repeated bleeding");
-            changed |= DrawToggle(ref Settings.EnableAlienEggCleanupFix,
-                "Fix alien egg cleanup after the map is unloaded");
-            changed |= DrawToggle(ref Settings.EnableSandstormSetupFix,
-                "Wait for map data before sandstorm setup");
+            var chinese = Application.systemLanguage.ToString().StartsWith(
+                "Chinese", StringComparison.OrdinalIgnoreCase);
+            var allFixesChanged = DrawToggle(ref Settings.EnableAllFixes,
+                chinese ? "启用全部修复" : "Enable all bug fixes");
+            if (allFixesChanged)
+            {
+                SetAllFixes(Settings, Settings.EnableAllFixes);
+            }
 
-            var doodadCrateActive = _modEnabled &&
-                                    Settings.EnableAllFixes &&
-                                    Settings.EnableDoodadCrateReentryFix;
-            GUILayout.Label(
-                "Explosive-ammo crate fix: " +
-                (doodadCrateActive ? "active" : "inactive"));
+            GUILayout.Space(6f);
+            GUILayout.Label(chinese ? "独立修复" : "Individual fixes");
+            var changed = allFixesChanged;
+            changed |= DrawToggle(ref Settings.EnableDoodadCrateReentryFix,
+                chinese ? "防止爆炸弹药箱递归坍塌" : "Prevent recursive explosive-ammo crate collapse");
+            changed |= DrawToggle(ref Settings.EnableLobbyJoinStreamFix,
+                chinese ? "加入房间时清理上次残留的网络消息" : "Clear a stalled previous room's network stream when joining");
+            changed |= DrawToggle(ref Settings.EnableFaceHuggerDetachFix,
+                chinese ? "修复蛇/抱脸虫脱离错误及反复出血" : "Fix snake/facehugger detach errors and repeated bleeding");
+            changed |= DrawToggle(ref Settings.EnableAlienEggCleanupFix,
+                chinese ? "修复换关时异形卵清理错误" : "Fix alien egg cleanup after the map is unloaded");
+            changed |= DrawToggle(ref Settings.EnableSandstormSetupFix,
+                chinese ? "沙尘暴初始化等待地图数据就绪" : "Wait for map data before sandstorm setup");
+            changed |= DrawToggle(ref Settings.EnableBroCeasarAudioFix,
+                chinese ? "修复 Bro Caesar 技能后枪管循环声残留" : "Stop Bro Caesar's gun loop after the special");
+
+            if (changed && !allFixesChanged)
+            {
+                Settings.EnableAllFixes = AreAllFixesEnabled(Settings);
+            }
 
             if (changed)
             {
@@ -130,7 +140,7 @@ namespace BroforceBugFix
         private static void ApplyConfiguredFixes()
         {
             var settings = Settings;
-            var enabled = _modEnabled && settings != null && settings.EnableAllFixes;
+            var enabled = _modEnabled && settings != null;
             if (enabled && settings.EnableDoodadCrateReentryFix)
                 DoodadCrateReentryFix.Apply();
             else
@@ -155,6 +165,31 @@ namespace BroforceBugFix
                 SandstormSetupFix.Apply();
             else
                 SandstormSetupFix.Remove();
+
+            if (enabled && settings.EnableBroCeasarAudioFix)
+                BroCeasarAudioFix.Apply();
+            else
+                BroCeasarAudioFix.Remove();
+        }
+
+        private static void SetAllFixes(BugFixSettings settings, bool enabled)
+        {
+            settings.EnableDoodadCrateReentryFix = enabled;
+            settings.EnableLobbyJoinStreamFix = enabled;
+            settings.EnableFaceHuggerDetachFix = enabled;
+            settings.EnableAlienEggCleanupFix = enabled;
+            settings.EnableSandstormSetupFix = enabled;
+            settings.EnableBroCeasarAudioFix = enabled;
+        }
+
+        private static bool AreAllFixesEnabled(BugFixSettings settings)
+        {
+            return settings.EnableDoodadCrateReentryFix &&
+                   settings.EnableLobbyJoinStreamFix &&
+                   settings.EnableFaceHuggerDetachFix &&
+                   settings.EnableAlienEggCleanupFix &&
+                   settings.EnableSandstormSetupFix &&
+                   settings.EnableBroCeasarAudioFix;
         }
 
         private static void SaveSettings(UnityModManager.ModEntry modEntry)

@@ -40,6 +40,7 @@ $references = @(
     (Join-Path $broforceManagedPath 'UnityEngine.dll'),
     (Join-Path $broforceManagedPath 'UnityEngine.CoreModule.dll'),
     (Join-Path $broforceManagedPath 'UnityEngine.IMGUIModule.dll'),
+    (Join-Path $broforceManagedPath 'UnityEngine.AudioModule.dll'),
     (Join-Path $unityModManagerPath 'UnityModManager.dll'),
     (Join-Path $unityModManagerPath '0Harmony.dll'),
     (Join-Path $broforceManagedPath 'Assembly-CSharp.dll')

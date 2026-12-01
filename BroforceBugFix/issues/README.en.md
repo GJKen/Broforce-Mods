@@ -8,6 +8,7 @@ The fix version identifies the corresponding historical milestone. See the [proj
 
 | Issue | Status | Fix version |
 | --- | --- | --- |
+| [Bro Caesar gun loop persists after the special](ISSUES-2026-11-30-BroCaesar技能后枪管循环声残留.md) | Moved into the general bug-fix plugin and deployed to both peers; offline and online user verification pending | `0.6.0` |
 | [Sandstorm null reference during scene transitions](ISSUES-2026-11-21-沙尘暴切图初始化空引用.md) | Deployed on both peers; targeted checks, native join/reloads, storm synchronization across both official levels, native level transitions, and the ending passed assisted tests in segments | `0.5.0` |
 | [AlienEgg null-list cleanup during scene teardown](ISSUES-2026-11-18-AlienEgg换关清理空引用.md) | `0.4.1` handles the Listener exception remaining in `0.4.0`; deployed on both peers; controlled checks and offline/Steam native reloads passed | `0.4.1` |
 | [Null-target snake detach causes repeated bleeding](ISSUES-2026-11-14-蛇脱离空目标导致反复出血.md) | Deployed; offline A/B and controlled FRP checks passed on both peers; initial reference-loss trigger remains unconfirmed | `0.3.0` |
