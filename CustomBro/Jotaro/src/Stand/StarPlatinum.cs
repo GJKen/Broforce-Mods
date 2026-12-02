@@ -45,10 +45,11 @@ namespace JotaroMod
                 presence.Advance(seconds, summon, held && allowed);
             }
             else presence.AdvanceTransition(seconds);
-            bool hitDue = state.Animate(seconds, presence.Ready && (local ? summon : remoteAttack && allowed && held));
+            bool barrageRequested = presence.Ready && (local ? summon : remoteAttack && allowed && held);
             SuppressNativeAttack = local ? summon :
                 allowed && held && (remoteAttack || presence.Phase == StandPhase.Appearing);
-            owner.SetStandBarrage(state.Attacking, SuppressNativeAttack);
+            bool audible = owner.SetStandBarrage(barrageRequested, SuppressNativeAttack);
+            bool hitDue = state.Animate(seconds, barrageRequested && audible);
             Vector2 destination = new Vector2(-owner.Direction * 10f, 6f);
             int facing = owner.Direction;
             if (!local && state.Attacking)
@@ -88,13 +89,14 @@ namespace JotaroMod
             if (!local) return;
             if (hitDue) Hit(facing);
             sendRemaining -= seconds;
-            if (state.Attacking != publishedAttack || presence.Phase != publishedPhase ||
+            if (barrageRequested != publishedAttack || presence.Phase != publishedPhase ||
                 (presence.Visible && sendRemaining <= 0f))
             {
-                publishedAttack = state.Attacking;
+                publishedAttack = barrageRequested;
                 publishedPhase = presence.Phase;
                 sendRemaining = 0.1f;
-                owner.PublishStandPose(state.Attacking, (int)presence.Phase, presence.TransitionTime,
+                // Peers keep their audio loop alive through the same quiet tail.
+                owner.PublishStandPose(barrageRequested, (int)presence.Phase, presence.TransitionTime,
                     Vector2.ClampMagnitude(destination, StandAttackState.PoseLimit), facing);
             }
         }

@@ -10,6 +10,7 @@ namespace JotaroMod
         private AudioSource hitAudio;
         private AudioSource spawnAudio;
         private AudioClip hitClip;
+        private StandBarrageTiming barrageTiming;
         private readonly StandVoiceEnvelope envelope = new StandVoiceEnvelope();
         private bool attacking;
         private bool paused;
@@ -28,15 +29,26 @@ namespace JotaroMod
             voice.hitAudio = JotaroAudio.Create(root, false);
             voice.spawnAudio = JotaroAudio.Create(root, false);
             voice.barrageAudio.clip = ResourcesController.GetAudioClip(soundPath, "ora-barrage.wav");
+            AudioClip clip = voice.barrageAudio.clip;
+            if (clip != null)
+            {
+                float[] samples = new float[clip.samples * clip.channels];
+                if (clip.GetData(samples, 0)) voice.barrageTiming = new StandBarrageTiming(samples, clip.channels, clip.frequency);
+                else Debug.LogError("Jotaro: could not read ora-barrage.wav samples for punch timing.");
+            }
             voice.barrageAudio.loop = true;
             voice.barrageAudio.volume = 0f;
             return voice;
         }
 
-        internal void SetBarrage(bool active)
+        internal bool SetBarrage(bool active)
         {
             attacking = active && !released;
             if (attacking && !barrageAudio.isPlaying && !paused) barrageAudio.Play();
+            // Keep the loop running through its quiet tail; only the punches
+            // pause. Otherwise a stopped attack would restart the voice here.
+            return attacking && !paused && barrageTiming != null &&
+                barrageTiming.CanAttack(barrageAudio.timeSamples, barrageAudio.isPlaying);
         }
 
         internal void PlayHit()

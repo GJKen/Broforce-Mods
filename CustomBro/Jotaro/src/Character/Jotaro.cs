@@ -189,11 +189,11 @@ namespace JotaroMod
             Map.DamageProjectile(projectile, damage, DamageType.Melee, forceX, forceY, 0f, projectile.playerNum);
         }
 
-        internal void SetStandBarrage(bool active, bool suppressNativeAttack)
+        internal bool SetStandBarrage(bool active, bool suppressNativeAttack)
         {
             standBarrage = suppressNativeAttack;
-            voice.SetBarrage(active);
-            if (!suppressNativeAttack) return;
+            bool audible = voice.SetBarrage(active);
+            if (!suppressNativeAttack) return audible;
             ziplineAttack.Cancel();
             // Suppressing UseFire alone leaves the preceding native punch alive.
             gunFrame = 0;
@@ -203,6 +203,7 @@ namespace JotaroMod
             SetGunFrame();
             if (!hasBeenCoverInAcid)
                 GetComponent<Renderer>().sharedMaterial = materialNormal;
+            return audible;
         }
 
         protected override void FireWeapon(float x, float y, float xSpeed, float ySpeed)

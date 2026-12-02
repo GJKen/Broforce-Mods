@@ -15,9 +15,12 @@ namespace JotaroMod
         private readonly StandDamageProxy damageProxy;
         private bool dying;
         private Vector2 offset;
+        private Vector2 previousOwnerPosition;
         private float animationTime;
+        private float movementTime;
         private int previousCell = -1;
         private bool wasAttacking;
+        private bool wasMoving;
 
         internal Vector2 Offset { get { return offset; } }
 
@@ -52,11 +55,18 @@ namespace JotaroMod
             material.mainTexture.wrapMode = TextureWrapMode.Clamp;
             renderer.sharedMaterial = material;
             offset = new Vector2(-10f * owner.Direction, 6f);
+            previousOwnerPosition = new Vector2(owner.X, owner.Y);
             Step(0f, false, offset, owner.Direction, 0, -1, false);
         }
 
         internal void Step(float seconds, bool attacking, Vector2 destination, int facing, int punchFrame, int transitionCell, bool visible)
         {
+            Vector2 ownerPosition = new Vector2(owner.X, owner.Y);
+            bool moving = (ownerPosition - previousOwnerPosition).sqrMagnitude > 0.0001f;
+            previousOwnerPosition = ownerPosition;
+            bool advancing = moving && !attacking && transitionCell < 0 && visible;
+            movementTime = advancing && wasMoving ? movementTime + seconds : 0f;
+            wasMoving = advancing;
             if (attacking != wasAttacking) animationTime = 0f;
             wasAttacking = attacking;
             animationTime += seconds;
@@ -78,7 +88,8 @@ namespace JotaroMod
             material.color = new Color(1f, 1f, 1f, attacking ? 1f : 0.8f);
             // The attack state owns both the visible pose and its hit event.
             int cell = transitionCell >= 0 ? transitionCell :
-                (attacking ? 8 + punchFrame : (int)(animationTime / 0.1f) % 6);
+                (attacking ? 8 + punchFrame : advancing ?
+                    19 + (int)(movementTime / 0.1f) % 6 : (int)(animationTime / 0.1f) % 6);
             SetCell(cell);
             renderer.enabled = visible;
             damageProxy.Refresh(visible);
