@@ -1,10 +1,16 @@
 {
   "name": "Jotaro",
   "characterPreset": "Jotaro",
+  "cutscene": {
+    "heading": "Jotaro",
+    "subtitle1": "Yare Yare DAZE",
+    "playCutsceneOnFirstSpawn": false
+  },
   "parameters": {
     "Avatar": "avatar.png",
     "SpecialIcons": "special-time-stop.png",
-    "SpecialIconOffset": { "x": 3, "y": 0 }
+    "SpecialIconOffset": { "x": 16, "y": 0 },
+    "SpecialIconSpacing": 5
   },
   "abilities": {},
   "beforeAwake": {

@@ -31,6 +31,7 @@
     <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(BroforceManagedPath)\UnityEngine.ParticleSystemModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.ParticlesLegacyModule"><HintPath>$(BroforceManagedPath)\UnityEngine.ParticlesLegacyModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(BroforceManagedPath)\UnityEngine.PhysicsModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(BroforceManagedPath)\UnityEngine.TextRenderingModule.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="src\Character\Jotaro.cs" />
@@ -45,6 +46,7 @@
     <Compile Include="src\Stand\StandDamageProxy.cs" />
     <Compile Include="src\Stand\StandDeathFade.cs" />
     <Compile Include="src\Stand\StarPlatinum.cs" />
+    <Compile Include="src\Stand\StandPortrait.cs" />
     <Compile Include="src\Stand\StarPlatinumVisual.cs" />
     <Compile Include="src\Stand\StandVoice.cs" />
     <Compile Include="src\Stand\StandBarrageTiming.cs" />

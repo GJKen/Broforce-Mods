@@ -9,6 +9,7 @@ namespace JotaroMod
         private readonly StandAttackState state = new StandAttackState();
         private readonly StandVisibilityState presence = new StandVisibilityState();
         private readonly StarPlatinumVisual visual;
+        private readonly StandPortrait portrait;
         private readonly HashSet<object> hitObjects = new HashSet<object>();
         private PunchTarget target;
         private float searchRemaining;
@@ -25,6 +26,8 @@ namespace JotaroMod
         {
             owner = character;
             visual = new StarPlatinumVisual(owner, arms);
+            portrait = owner.Portrait;
+            portrait.Refresh(false, false);
         }
 
         private Vector2 Origin { get { return new Vector2(owner.X, owner.Y + 8f); } }
@@ -86,6 +89,7 @@ namespace JotaroMod
             }
             else if (local) target = null;
             visual.Step(seconds, state.Attacking, destination, facing, state.AnimationFrame, presence.AnimationCell, presence.Visible);
+            portrait.Refresh(presence.Visible, state.Attacking);
             if (!local) return;
             if (hitDue) Hit(facing);
             sendRemaining -= seconds;
@@ -173,6 +177,7 @@ namespace JotaroMod
         internal void Destroy()
         {
             if (owner.health <= 0 || owner.actionState == ActionState.Dead) Die();
+            portrait.Release();
             visual.Destroy();
         }
 
@@ -183,6 +188,7 @@ namespace JotaroMod
             state.Advance(0f, false, false);
             SuppressNativeAttack = remoteAttack = false;
             owner.SetStandBarrage(false, false);
+            portrait.Refresh(false, false);
             visual.Die(presence);
         }
     }

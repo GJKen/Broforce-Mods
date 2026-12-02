@@ -20,7 +20,7 @@ $references = @(
 )
 foreach ($module in @('UnityEngine', 'UnityEngine.CoreModule', 'UnityEngine.AssetBundleModule', 'UnityEngine.AnimationModule',
     'UnityEngine.AudioModule', 'UnityEngine.IMGUIModule', 'UnityEngine.ParticleSystemModule',
-    'UnityEngine.ParticlesLegacyModule', 'UnityEngine.PhysicsModule')) {
+    'UnityEngine.ParticlesLegacyModule', 'UnityEngine.PhysicsModule', 'UnityEngine.TextRenderingModule')) {
     $references += Join-Path $managedPath ($module + '.dll')
 }
 foreach ($reference in $references) {

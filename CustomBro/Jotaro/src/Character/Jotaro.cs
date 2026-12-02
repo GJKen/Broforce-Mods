@@ -25,6 +25,7 @@ namespace JotaroMod
         private static readonly System.Random voiceRandom = new System.Random();
         private Material[] artworkMaterials;
         private StarPlatinum stand;
+        internal StandPortrait Portrait { get; private set; }
         private StandVoice voice;
         private bool standBarrage;
         private readonly ZiplineAttackState ziplineAttack = new ZiplineAttackState();
@@ -61,6 +62,8 @@ namespace JotaroMod
                 // Helicopter transport disables the hero before Start can run.
                 // Install the artwork now, following Aquabro's early refresh.
                 ApplyArtwork();
+                Portrait = gameObject.AddComponent<StandPortrait>();
+                Portrait.Initialize(this);
             }
         }
 
