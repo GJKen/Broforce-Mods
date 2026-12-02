@@ -21,6 +21,11 @@ namespace TestMod
         public bool EnableFrameRateLimit;
         public int TargetFrameRate;
         public bool DisableVSync;
+        public bool EnableSmallerHud;
+        public int HudScaleLevel;
+        public int HudOffsetX;
+        public int HudOffsetY;
+        public PlayerHudSettings[] PlayerHuds;
 
         public TestModSettings()
         {
@@ -39,6 +44,16 @@ namespace TestMod
             EnableFrameRateLimit = false;
             TargetFrameRate = 60;
             DisableVSync = true;
+            EnableSmallerHud = false;
+            HudScaleLevel = 5;
         }
+    }
+
+    public sealed class PlayerHudSettings
+    {
+        public float ScaleLevel = 5f;
+        public int OffsetX;
+        public int OffsetY;
+        public int LayoutDirection;
     }
 }

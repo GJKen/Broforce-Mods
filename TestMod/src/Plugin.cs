@@ -304,6 +304,8 @@ namespace TestMod
                 _behaviour.gameObject.AddComponent<FrameRateDisplay>();
                 _frameRateController = new FrameRateController();
                 _frameRateController.ApplySettings();
+                _smallerHudController = new SmallerHudController();
+                _smallerHudController.ApplySettings();
             }
         }
 
@@ -313,6 +315,11 @@ namespace TestMod
             StopPlayerCheats();
             if (_speedController != null) SendGameSpeedCommand(SpeedCommand.Enable, 0f);
             ResetGameSpeedNetwork();
+            if (_smallerHudController != null)
+            {
+                _smallerHudController.Release();
+                _smallerHudController = null;
+            }
             if (_frameRateController != null)
             {
                 _frameRateController.Release();
@@ -341,8 +348,35 @@ namespace TestMod
             if (Settings.SettingsPanel != "speed" && Settings.SettingsPanel != "enemies" &&
                 Settings.SettingsPanel != "camera" && Settings.SettingsPanel != "resolution" &&
                 Settings.SettingsPanel != "fps" && Settings.SettingsPanel != "language" &&
-                Settings.SettingsPanel != "cheats")
+                Settings.SettingsPanel != "cheats" && Settings.SettingsPanel != "hud")
                 Settings.SettingsPanel = "speed";
+            Settings.HudScaleLevel = Mathf.Clamp(Settings.HudScaleLevel, 0, 10);
+            Settings.HudOffsetX = Mathf.Clamp(Settings.HudOffsetX, -200, 200);
+            Settings.HudOffsetY = Mathf.Clamp(Settings.HudOffsetY, -200, 200);
+            var playerHuds = Settings.PlayerHuds;
+            if (playerHuds == null || playerHuds.Length != 4)
+            {
+                Settings.PlayerHuds = new PlayerHudSettings[4];
+                if (playerHuds != null)
+                    Array.Copy(playerHuds, Settings.PlayerHuds, System.Math.Min(playerHuds.Length, 4));
+            }
+            for (var playerNumber = 0; playerNumber < 4; playerNumber++)
+            {
+                if (Settings.PlayerHuds[playerNumber] == null)
+                    Settings.PlayerHuds[playerNumber] = new PlayerHudSettings
+                    {
+                        ScaleLevel = Settings.HudScaleLevel,
+                        OffsetX = Settings.HudOffsetX,
+                        OffsetY = Settings.HudOffsetY
+                    };
+                var hud = Settings.PlayerHuds[playerNumber];
+                if (float.IsNaN(hud.ScaleLevel) || float.IsInfinity(hud.ScaleLevel))
+                    hud.ScaleLevel = 5f;
+                hud.ScaleLevel = Mathf.Clamp(hud.ScaleLevel, 0f, 10f);
+                hud.OffsetX = Mathf.Clamp(hud.OffsetX, -10000, 10000);
+                hud.OffsetY = Mathf.Clamp(hud.OffsetY, -10000, 10000);
+                hud.LayoutDirection = Mathf.Clamp(hud.LayoutDirection, -1, 1);
+            }
             if (float.IsNaN(Settings.GameSpeed) || float.IsInfinity(Settings.GameSpeed))
                 Settings.GameSpeed = 1f;
             Settings.GameSpeed = Mathf.Clamp(Settings.GameSpeed, 0.01f, 4f);

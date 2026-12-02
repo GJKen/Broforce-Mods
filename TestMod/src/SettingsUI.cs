@@ -9,8 +9,10 @@ namespace TestMod
         private static SettingsUiStyles _uiStyles;
         private static List<Resolution> _availableResolutions;
         private static Vector2 _resolutionScroll;
+        private static Vector2 _hudScroll;
         private static string _targetFrameRateText;
         private static int _cheatPlayerNumber;
+        private static int _hudPlayerNumber;
         private static readonly float[] SpeedPresets = { 0.1f, 0.25f, 0.5f, 1f, 2f, 4f };
         private static readonly int[] FrameRatePresets = { 30, 60, 120, 144, 240, -1 };
 
@@ -29,6 +31,7 @@ namespace TestMod
             DrawNavigation(modEntry, "camera", chinese ? "镜头跟随" : "Camera Follow");
             DrawNavigation(modEntry, "resolution", chinese ? "分辨率" : "Resolution");
             DrawNavigation(modEntry, "fps", chinese ? "帧率设置" : "Frame Rate Settings");
+            DrawNavigation(modEntry, "hud", chinese ? "HUD调整" : "HUD Settings");
             DrawNavigation(modEntry, "language", chinese ? "语言设置" : "Language");
             GUILayout.FlexibleSpace();
             GUILayout.EndVertical();
@@ -41,6 +44,7 @@ namespace TestMod
                 case "camera": DrawCameraSettings(modEntry, chinese); break;
                 case "resolution": DrawResolutionSettings(chinese); break;
                 case "fps": DrawFrameRateSettings(modEntry, chinese); break;
+                case "hud": DrawSmallerHudSettings(chinese); break;
                 case "language": DrawLanguageSettings(modEntry, chinese); break;
                 default: DrawGameSpeed(modEntry, chinese); break;
             }
@@ -386,6 +390,91 @@ namespace TestMod
                     (Application.targetFrameRate == -1 ? (chinese ? "不限制" : "Unlimited") :
                         Application.targetFrameRate + " FPS") + "; VSync=" + QualitySettings.vSyncCount, _uiStyles.Label);
             GUILayout.EndVertical();
+        }
+
+        private static void DrawSmallerHudSettings(bool chinese)
+        {
+            _hudScroll = GUILayout.BeginScrollView(_hudScroll, GUILayout.ExpandWidth(true), GUILayout.Height(460f));
+            DrawPageHeading(chinese ? "HUD调整" : "HUD Settings",
+                chinese ? "选择 P1～P4，分别调整每名玩家 HUD 的大小和位置。" :
+                "Select P1–P4 to adjust each player's HUD size and position independently.");
+            BeginSettingsSection(chinese ? "玩家 HUD 大小与位置" : "Player HUD size and position");
+            var enabled = GUILayout.Toggle(Settings.EnableSmallerHud,
+                chinese ? "启用 HUD 调整" : "Enable HUD adjustment", _uiStyles.Toggle);
+            if (enabled != Settings.EnableSmallerHud) SetSmallerHudEnabled(enabled);
+            GUILayout.BeginHorizontal();
+            for (var playerNumber = 0; playerNumber < 4; playerNumber++)
+                if (GUILayout.Button("P" + (playerNumber + 1), _hudPlayerNumber == playerNumber ?
+                    _uiStyles.SelectedButton : _uiStyles.Button, GUILayout.ExpandWidth(true)))
+                    _hudPlayerNumber = playerNumber;
+            GUILayout.EndHorizontal();
+            var hud = Settings.PlayerHuds[_hudPlayerNumber];
+            GUILayout.Label((chinese ? "当前调整：P" : "Editing: P") + (_hudPlayerNumber + 1), _uiStyles.Label);
+            GUILayout.Space(5f);
+            var percent = Mathf.RoundToInt(hud.ScaleLevel * 10f);
+            GUILayout.Label((chinese ? "缩放比例：" : "Scale: ") + percent + "%",
+                _uiStyles.SectionTitle);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("−", _uiStyles.Button, GUILayout.Width(40f)))
+                SetHudScaleLevel(Mathf.Max(0, percent - 1) / 10f);
+            if (GUILayout.Button("+", _uiStyles.Button, GUILayout.Width(40f)))
+                SetHudScaleLevel(Mathf.Min(100, percent + 1) / 10f);
+            percent = Mathf.RoundToInt(hud.ScaleLevel * 10f);
+            var newPercent = Mathf.RoundToInt(GUILayout.HorizontalSlider(percent, 0f, 100f));
+            if (newPercent != percent) SetHudScaleLevel(newPercent / 10f);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(5f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(chinese ? "默认 50%" : "Default 50%", _uiStyles.Button)) SetHudScaleLevel(5);
+            if (GUILayout.Button(chinese ? "原尺寸 100%" : "Full size 100%", _uiStyles.Button)) SetHudScaleLevel(10);
+            GUILayout.EndHorizontal();
+            GUILayout.Label(chinese ? "范围 0%～100%，滑块和 − / + 按钮每次调整 1%；0% 隐藏玩家 HUD。" :
+                "Range: 0%–100% in 1% steps using the slider or − / + buttons; 0% hides player HUDs.",
+                _uiStyles.Help);
+            GUILayout.Space(8f);
+            GUILayout.Label(chinese ? "排列方向" : "Layout direction", _uiStyles.SectionTitle);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(chinese ? "原版" : "Original", hud.LayoutDirection == 0 ? _uiStyles.SelectedButton : _uiStyles.Button))
+                SetHudLayoutDirection(_hudPlayerNumber, 0);
+            if (GUILayout.Button(chinese ? "向右展开（P1式）" : "Expand right (P1)", hud.LayoutDirection == 1 ? _uiStyles.SelectedButton : _uiStyles.Button))
+                SetHudLayoutDirection(_hudPlayerNumber, 1);
+            if (GUILayout.Button(chinese ? "向左展开（P2式）" : "Expand left (P2)", hud.LayoutDirection == -1 ? _uiStyles.SelectedButton : _uiStyles.Button))
+                SetHudLayoutDirection(_hudPlayerNumber, -1);
+            GUILayout.EndHorizontal();
+            var range = GetHudOffsetRange();
+            GUILayout.Label((chinese ? "左右位置：" : "Horizontal offset: ") + hud.OffsetX,
+                _uiStyles.SectionTitle);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("←", _uiStyles.Button, GUILayout.Width(40f)))
+                SetHudOffset(Mathf.Max(-10000, hud.OffsetX - 1), hud.OffsetY);
+            if (GUILayout.Button("→", _uiStyles.Button, GUILayout.Width(40f)))
+                SetHudOffset(Mathf.Min(10000, hud.OffsetX + 1), hud.OffsetY);
+            var horizontal = Mathf.RoundToInt(GUILayout.HorizontalSlider(hud.OffsetX,
+                -Mathf.Max(range.x, Mathf.Abs(hud.OffsetX)), Mathf.Max(range.x, Mathf.Abs(hud.OffsetX))));
+            if (horizontal != hud.OffsetX) SetHudOffset(horizontal, hud.OffsetY);
+            GUILayout.EndHorizontal();
+            GUILayout.Label((chinese ? "上下位置：" : "Vertical offset: ") + hud.OffsetY,
+                _uiStyles.SectionTitle);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("↓", _uiStyles.Button, GUILayout.Width(40f)))
+                SetHudOffset(hud.OffsetX, Mathf.Max(-10000, hud.OffsetY - 1));
+            if (GUILayout.Button("↑", _uiStyles.Button, GUILayout.Width(40f)))
+                SetHudOffset(hud.OffsetX, Mathf.Min(10000, hud.OffsetY + 1));
+            var vertical = Mathf.RoundToInt(GUILayout.HorizontalSlider(hud.OffsetY,
+                -Mathf.Max(range.y, Mathf.Abs(hud.OffsetY)), Mathf.Max(range.y, Mathf.Abs(hud.OffsetY))));
+            if (vertical != hud.OffsetY) SetHudOffset(hud.OffsetX, vertical);
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button(chinese ? "重置位置" : "Reset position", _uiStyles.Button)) SetHudOffset(0, 0);
+            GUILayout.Label(chinese ? "可跨越整个画面，并移到画面外；0 为原位，箭头每次微调 1 单位。左右负值向左、正值向右，上下负值向下、正值向上。排列方向同时调整文字对齐、头像和图标布局。只影响选中的玩家。" :
+                "Move across the whole screen or beyond its edges; 0 keeps the original position. Arrows adjust by 1 unit. Negative X moves left, positive X right; negative Y down, positive Y up. Layout direction adjusts text alignment, portraits and icons for the selected player.",
+                _uiStyles.Help);
+            GUILayout.Label(chinese ? "启用后立即生效，切关及新加入的玩家也会应用。关闭功能后恢复原大小和位置。" :
+                "Applies immediately and to new levels and players. Turning it off restores the original size and position.",
+                _uiStyles.Help);
+            GUILayout.Label(chinese ? "仅调整本机显示，不影响队友画面。设置会保存。" :
+                "Only affects this computer's display. Settings are saved.", _uiStyles.Help);
+            GUILayout.EndVertical();
+            GUILayout.EndScrollView();
         }
 
         private static void DrawResolutionSettings(bool chinese)

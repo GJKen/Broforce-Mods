@@ -59,6 +59,7 @@
     <Compile Include="src\FrameRateDisplay.cs" />
     <Compile Include="src\FrameRateController.cs" />
     <Compile Include="src\SettingsUI.cs" />
+    <Compile Include="src\SmallerHud.cs" />
     <Compile Include="src\CameraFollowPatch.cs" />
     <Compile Include="src\CameraCompatibility.cs" />
   </ItemGroup>
