@@ -3,6 +3,8 @@ using UnityEngine;
 
 namespace JotaroMod
 {
+    // Broforce still uses legacy emitters; retain their freeze/restore behavior.
+#pragma warning disable 0618
     internal sealed class FrozenLegacyParticles
     {
         private readonly HashSet<ParticleEmitter> emitters = new HashSet<ParticleEmitter>();
@@ -23,4 +25,5 @@ namespace JotaroMod
             emitters.Clear();
         }
     }
+#pragma warning restore 0618
 }

@@ -18,7 +18,8 @@ namespace JotaroMod
         private readonly DeferredFinishTriggers finishTriggers = new DeferredFinishTriggers();
         private readonly FrozenLegacyParticles legacyParticles = new FrozenLegacyParticles();
         private readonly Dictionary<TestVanDammeAnim, Vector3> frozenPlayers = new Dictionary<TestVanDammeAnim, Vector3>();
-        private float scanDelay;
+        private float scanAt;
+        private int scanIndex;
         private int frozenRevision;
         private TimeStopVisual visual;
         private AudioSource activationAudio;
@@ -39,6 +40,7 @@ namespace JotaroMod
         }
 
         public static bool Active { get { return current != null; } }
+        internal static int LastWorldScanFrame { get; private set; }
 
         internal static bool CanMove(TestVanDammeAnim actor)
         {
@@ -169,7 +171,11 @@ namespace JotaroMod
                 JotaroAudio.SetPaused(activationAudio, paused);
                 JotaroAudio.SetPaused(activationEffectAudio, paused);
             }
-            if (paused) return;
+            if (paused)
+            {
+                scanAt = Time.unscaledTime + 0.05f;
+                return;
+            }
             if (PollSpecials()) return;
             if (state.IsRecovering)
             {
@@ -198,11 +204,13 @@ namespace JotaroMod
             state.Advance(Time.unscaledDeltaTime);
             if (!state.Active) { BeginRecovery(); return; }
             if (state.Revision != frozenRevision) RefreshFrozenWorld();
-            scanDelay -= Time.unscaledDeltaTime;
-            if (scanDelay <= 0f)
+            if (Time.unscaledTime >= scanAt)
             {
-                scanDelay = 0.25f;
-                CaptureWorld();
+                // Keep each category's 0.25s discovery interval, but never run
+                // all five global Unity queries in the same gameplay frame.
+                scanAt += 0.05f;
+                CaptureWorld(scanIndex);
+                scanIndex = (scanIndex + 1) % 5;
             }
             if (visual != null) visual.SetState(state.IsActivating, state.Remaining);
         }
@@ -255,6 +263,25 @@ namespace JotaroMod
 
         private bool CanAct(Transform target)
         {
+            if (state.IsActivating || state.IsRecovering) return false;
+            // Most callbacks belong to scenery, not a bro. Reject those with a
+            // hierarchy check before searching for components up every parent chain.
+            // Read the live player/marker references so reparenting and newly spawned
+            // teleport markers take effect immediately, without a stale owner cache.
+            bool actorChild = false;
+            foreach (Player player in HeroController.players)
+            {
+                if (player == null || player.character == null) continue;
+                TestVanDammeAnim actor = player.character;
+                RemoteTeleportTarget marker = actor.remoteProjectile as RemoteTeleportTarget;
+                if (target.IsChildOf(actor.transform) ||
+                    (marker != null && target.IsChildOf(marker.transform)))
+                {
+                    actorChild = true;
+                    break;
+                }
+            }
+            if (!actorChild) return false;
             TestVanDammeAnim hero = target.GetComponentInParent<TestVanDammeAnim>();
             // The flex reward's steerable teleport marker is a separate root,
             // not a child of its bro. Let it share that bro's movement permit.
@@ -281,11 +308,19 @@ namespace JotaroMod
         {
             RestoreWorld();
             CaptureWorld();
+            scanAt = Time.unscaledTime + 0.05f;
+            scanIndex = 0;
             frozenRevision = state.Revision;
         }
 
         private void CaptureWorld()
         {
+            CaptureWorld(-1);
+        }
+
+        private void CaptureWorld(int category)
+        {
+            LastWorldScanFrame = Time.frameCount;
             foreach (Player player in HeroController.players)
             {
                 if (player == null || player.character == null) continue;
@@ -296,20 +331,27 @@ namespace JotaroMod
                 if (!state.CanMove(hero.GetInstanceID()) && !frozenPlayers.ContainsKey(hero))
                     frozenPlayers.Add(hero, hero.transform.position);
             }
+            if (category < 0 || category == 0)
             foreach (ParticleSystem system in FindObjectsOfType<ParticleSystem>())
-                if (!CanAct(system.transform) && system.isPlaying)
+                if (system.isPlaying && !CanAct(system.transform))
                 {
                     particles.Add(system);
                     system.Pause(false);
                 }
+            // Broforce's legacy effects must remain part of the world freeze scan.
+#pragma warning disable 0618
+            if (category < 0 || category == 1)
             foreach (ParticleEmitter emitter in FindObjectsOfType<ParticleEmitter>())
-                if (!CanAct(emitter.transform)) legacyParticles.Capture(emitter);
+                if (emitter.enabled && !CanAct(emitter.transform)) legacyParticles.Capture(emitter);
+#pragma warning restore 0618
+            if (category < 0 || category == 2)
             foreach (Animator animator in FindObjectsOfType<Animator>())
             {
-                if (CanAct(animator.transform) || animators.ContainsKey(animator)) continue;
+                if (animators.ContainsKey(animator) || CanAct(animator.transform)) continue;
                 animators.Add(animator, animator.speed);
                 animator.speed = 0f;
             }
+            if (category < 0 || category == 3)
             foreach (Animation animation in FindObjectsOfType<Animation>())
             {
                 if (CanAct(animation.transform)) continue;
@@ -320,9 +362,10 @@ namespace JotaroMod
                     animationState.speed = 0f;
                 }
             }
+            if (category < 0 || category == 4)
             foreach (Rigidbody body in FindObjectsOfType<Rigidbody>())
             {
-                if (CanAct(body.transform) || body.isKinematic || bodies.ContainsKey(body)) continue;
+                if (body.isKinematic || bodies.ContainsKey(body) || CanAct(body.transform)) continue;
                 BodyState bodyState = new BodyState();
                 bodyState.Velocity = body.velocity;
                 bodyState.AngularVelocity = body.angularVelocity;

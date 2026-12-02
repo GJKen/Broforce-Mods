@@ -4,8 +4,7 @@ using UnityEngine.Rendering;
 
 namespace JotaroMod
 {
-    // Rebuild the AE reference's ripple, mesh warp, radial blur and color stages
-    // with the game's existing sprite/color shaders; no Unity asset bundle needed.
+    // Combine the time-stop color stages with Nebro's native distortion ring.
     [ImageEffectTransformsToLDR]
     public sealed class TimeStopVisual : MonoBehaviour
     {
@@ -35,6 +34,9 @@ namespace JotaroMod
         private float releaseTime = -1f;
         private bool activating;
         private Vector3 origin;
+        private SpriteSM nativeDistortion;
+        private Renderer nativeDistortionRenderer;
+        private float nativeDistortionAlpha;
 
         internal bool RecoveryComplete { get { return releaseTime >= releaseDuration; } }
 
@@ -76,6 +78,15 @@ namespace JotaroMod
             visual.invertedLut = CreateLut(1);
             visual.warmLut = CreateLut(2);
             visual.darkLut = CreateLut(3);
+            // Own a separate instance, outside the effect pool. Its size and
+            // opacity follow our cast/recovery clock while world effects freeze.
+            DistortionGrow distortion = Instantiate(EffectsController.instance.distortionWobbleGrowPrefab,
+                position, Quaternion.identity);
+            distortion.name = "Jotaro native time-stop distortion";
+            distortion.enabled = false;
+            visual.nativeDistortion = distortion.GetComponent<SpriteSM>();
+            visual.nativeDistortionRenderer = distortion.GetComponent<Renderer>();
+            visual.nativeDistortionAlpha = distortion.alphaM;
             // The controller is destroyed as soon as the world resumes. Own
             // this source on the visual so the complete outro remains audible.
             visual.releaseAudio = JotaroAudio.Create(camera.gameObject, true);
@@ -150,6 +161,7 @@ namespace JotaroMod
 
         private void LateUpdate()
         {
+            UpdateNativeDistortion();
             // Prepare the ground-camera pass before either camera renders.
             playerPass.Clear();
             if (playerColors == null || playerColors.width != effectCamera.pixelWidth ||
@@ -219,7 +231,7 @@ namespace JotaroMod
             if (!releasing && (!activating || phase >= 1f))
             {
                 Grade(source, destination, frozenLut, frozenLut, 0f);
-                RestorePlayerColors(destination, Vector2.zero, 1f, 0f, 0f, 0f);
+                RestorePlayerColors(destination);
                 return;
             }
             if ((releasing && phase >= 1f) || (!releasing && phase <= 0f))
@@ -235,41 +247,38 @@ namespace JotaroMod
             float radius = releasing ? TimeStopWave.RecoveryRadius(phase, farCorner.magnitude) :
                 TimeStopWave.Radius(TimeStopWave.Expansion(phase), farCorner.magnitude);
             float envelope = !releasing && phase < TimeStopWave.ChargeEnd ? 0f : Mathf.Sin(phase * Mathf.PI);
-            RenderTexture warped = RenderTexture.GetTemporary(source.width, source.height, 0, source.format);
             RenderTexture monochrome = null;
             try
             {
-                Warp(source, warped, center, aspect, radius, phase, envelope, screenMaterial, 7);
                 if (releasing)
                 {
                     // Restore color only outside the shrinking white rim. Keep
                     // the unswept disk monochrome, including its brief dimming.
-                    Graphics.Blit(warped, destination);
+                    Graphics.Blit(source, destination);
                     monochrome = RenderTexture.GetTemporary(source.width, source.height, 0, source.format);
-                    Grade(warped, monochrome, phase < 0.2f ? frozenLut : darkLut,
+                    Grade(source, monochrome, phase < 0.2f ? frozenLut : darkLut,
                         phase < 0.2f ? darkLut : frozenLut, phase < 0.2f ?
                         Mathf.SmoothStep(0f, 1f, phase / 0.2f) :
                         Mathf.SmoothStep(0f, 1f, (phase - 0.2f) / 0.8f));
                 }
                 else if (phase < TimeStopWave.ChargeEnd)
-                    Grade(warped, destination, normalLut, warmLut,
+                    Grade(source, destination, normalLut, warmLut,
                         Mathf.SmoothStep(0f, 1f, phase / 0.15f));
                 else if (radius - TimeStopWave.RimHalfWidth >= farCorner.magnitude)
-                    Grade(warped, destination, invertedLut, frozenLut,
+                    Grade(source, destination, invertedLut, frozenLut,
                         TimeStopWave.FrozenBlend(phase, farCorner.magnitude));
                 else
                 {
-                    Grade(warped, destination, warmLut, warmLut, 0f);
+                    Grade(source, destination, warmLut, warmLut, 0f);
                     monochrome = RenderTexture.GetTemporary(source.width, source.height, 0, source.format);
-                    Grade(warped, monochrome, invertedLut, invertedLut, 0f);
+                    Grade(source, monochrome, invertedLut, invertedLut, 0f);
                 }
                 if (releasing || phase >= TimeStopWave.ChargeEnd)
-                    DrawWavefront(monochrome, destination, center, aspect, radius, phase, envelope);
+                    DrawWavefront(monochrome, destination, center, aspect, radius, envelope);
             }
             finally
             {
                 if (monochrome != null) RenderTexture.ReleaseTemporary(monochrome);
-                RenderTexture.ReleaseTemporary(warped);
             }
         }
 
@@ -300,33 +309,43 @@ namespace JotaroMod
             }
         }
 
-        private void Warp(RenderTexture source, RenderTexture destination, Vector2 center,
-            float aspect, float radius, float phase, float envelope, Material material, int samples)
+        private void UpdateNativeDistortion()
         {
-            material.mainTexture = source;
+            bool releasing = releaseTime >= 0f;
+            float phase = releasing ? Mathf.Clamp01(releaseTime / releaseDuration) :
+                (activationDuration > 0f ? Mathf.Clamp01(elapsed / activationDuration) : 1f);
+            nativeDistortionRenderer.enabled = (releasing || activating) && phase > 0f && phase < 1f &&
+                (releasing || phase >= TimeStopWave.ChargeEnd);
+            if (!nativeDistortionRenderer.enabled) return;
+            Vector3 viewport = effectCamera.WorldToViewportPoint(origin);
+            Vector2 farCorner = new Vector2(Mathf.Max(viewport.x, 1f - viewport.x) * effectCamera.aspect,
+                Mathf.Max(viewport.y, 1f - viewport.y));
+            float radius = releasing ? TimeStopWave.RecoveryRadius(phase, farCorner.magnitude) :
+                TimeStopWave.Radius(TimeStopWave.Expansion(phase), farCorner.magnitude);
+            float diameter = radius * effectCamera.orthographicSize * 4f;
+            nativeDistortion.transform.position = new Vector3(origin.x, origin.y, 0f);
+            nativeDistortion.SetSize(diameter, diameter);
+            nativeDistortion.SetColor(new Color(1f, 1f, 1f, Mathf.Sin(phase * Mathf.PI) * nativeDistortionAlpha));
+        }
+
+        private void RestorePlayerColors(RenderTexture destination)
+        {
+            if (!hasColoredPlayers) return;
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = destination;
             GL.PushMatrix();
             try
             {
                 GL.LoadOrtho();
-                // Average seven samples only in the narrow band at the rim.
-                int rows = envelope > 0f ? 36 : 1;
-                int columns = envelope > 0f ? 64 : 1;
-                for (int sample = 0; sample < samples; sample++)
-                {
-                    material.SetPass(0);
-                    GL.Begin(GL.QUADS);
-                    for (int row = 0; row < rows; row++)
-                        for (int column = 0; column < columns; column++)
-                        {
-                            Vertex((float)column / columns, (float)row / rows, center, aspect, radius, phase, envelope, sample, source);
-                            Vertex((float)(column + 1) / columns, (float)row / rows, center, aspect, radius, phase, envelope, sample, source);
-                            Vertex((float)(column + 1) / columns, (float)(row + 1) / rows, center, aspect, radius, phase, envelope, sample, source);
-                            Vertex((float)column / columns, (float)(row + 1) / rows, center, aspect, radius, phase, envelope, sample, source);
-                        }
-                    GL.End();
-                }
+                playerMaterial.mainTexture = playerColors;
+                playerMaterial.SetPass(0);
+                GL.Begin(GL.QUADS);
+                GL.Color(Color.white);
+                DiskVertex(0f, 0f, playerColors);
+                DiskVertex(1f, 0f, playerColors);
+                DiskVertex(1f, 1f, playerColors);
+                DiskVertex(0f, 1f, playerColors);
+                GL.End();
             }
             finally
             {
@@ -335,39 +354,8 @@ namespace JotaroMod
             }
         }
 
-        private void RestorePlayerColors(RenderTexture destination, Vector2 center,
-            float aspect, float radius, float phase, float envelope)
-        {
-            if (hasColoredPlayers)
-                Warp(playerColors, destination, center, aspect, radius, phase, envelope,
-                    playerMaterial, envelope > 0f ? 7 : 1);
-        }
-
-        private void Vertex(float x, float y, Vector2 center, float aspect, float radius,
-            float phase, float envelope, int sample, RenderTexture source)
-        {
-            Vector2 direction = new Vector2((x - center.x) * aspect, y - center.y);
-            float distance = direction.magnitude;
-            float band = (distance - radius) / TimeStopWave.WarpBandHalfWidth;
-            float ring = TimeStopWave.BandWeight(distance, radius);
-            float wave = Mathf.Sin(band * 3f - phase * 16f) * ring * envelope * 0.02f;
-            Vector2 normal = direction / Mathf.Max(distance, 0.001f);
-            float bulge = Mathf.Sin(phase * Mathf.PI * 2f) * ring * envelope * 0.012f;
-            float twist = ring * envelope * 0.012f;
-            float blur = sample / 6f * TimeStopWave.BlurSpan * ring * envelope * distance;
-            float strength = TimeStopWave.DeformationStrength;
-            Vector2 offset = normal * ((wave + bulge) * strength - blur);
-            offset += new Vector2(-normal.y, normal.x) * (twist * strength);
-            float u = Mathf.Clamp01(x + offset.x / aspect);
-            float v = Mathf.Clamp01(y + offset.y);
-            if (source.texelSize.y < 0f) v = 1f - v;
-            GL.Color(new Color(1f, 1f, 1f, 1f / (sample + 1)));
-            GL.TexCoord2(u, v);
-            GL.Vertex3(x, y, 0f);
-        }
-
         private void DrawWavefront(RenderTexture monochrome, RenderTexture destination,
-            Vector2 center, float aspect, float radius, float phase, float envelope)
+            Vector2 center, float aspect, float radius, float envelope)
         {
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = destination;
@@ -375,8 +363,8 @@ namespace JotaroMod
             try
             {
                 GL.LoadOrtho();
-                // Grade the already warped scene, then clip it at the exact
-                // circle used by the white rim. The color edge cannot warp away.
+                // Clip the color transition at the white rim. The game's
+                // distortion camera handles the native ring separately.
                 if (monochrome != null)
                 {
                     screenMaterial.mainTexture = monochrome;
@@ -395,12 +383,12 @@ namespace JotaroMod
                     }
                     GL.End();
                 }
-                RestorePlayerColors(destination, center, aspect, radius, phase, envelope);
+                RestorePlayerColors(destination);
                 // Keep both white ripples outside color grading.
                 screenMaterial.mainTexture = Texture2D.whiteTexture;
                 screenMaterial.SetPass(0);
                 DrawRipple(center, aspect, radius, envelope * 0.85f);
-                DrawRipple(center, aspect, radius * 0.78f, envelope * 0.3f);
+                DrawRipple(center, aspect, radius * TimeStopWave.SecondaryRadiusScale, envelope * 0.3f);
             }
             finally
             {
@@ -529,6 +517,7 @@ namespace JotaroMod
 
         private void OnDestroy()
         {
+            if (nativeDistortion != null) Destroy(nativeDistortion.gameObject);
             foreach (Material material in new Material[] { screenMaterial, colorMaterial, lutBlendMaterial, playerMaterial })
                 if (material != null) Destroy(material);
             foreach (Material capture in playerCaptureMaterials.Values) Destroy(capture);

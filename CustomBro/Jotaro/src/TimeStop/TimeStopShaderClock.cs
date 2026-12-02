@@ -29,12 +29,12 @@ namespace JotaroMod
             clock = new WorldShaderTime(Time.timeSinceLevelLoad);
             if (shaders.Count != 0) return;
             string directory = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "shaders");
-            foreach (string name in new string[] { "ScrollingTendrils2", "CloudTendrils", "Laserbeam" })
+            foreach (string name in new string[] { "ScrollingTendrils2", "CloudTendrils", "Laserbeam", "PixelExplosion" })
             {
                 AssetBundle bundle = AssetBundle.LoadFromFile(Path.Combine(directory, name + ".assetbundle"));
                 Shader shader = bundle.LoadAllAssets<Shader>()[0];
                 shader.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                shaders.Add("Custom/" + name, shader);
+                shaders.Add((name == "PixelExplosion" ? "Unlit/" : "Custom/") + name, shader);
                 bundle.Unload(false);
             }
         }
@@ -50,7 +50,11 @@ namespace JotaroMod
             float time = clock.Value;
             Shader.SetGlobalVector("_JNow", new Vector4(time / 20f, time, time * 2f, time * 3f));
             // Include materials loaded after casting (boss phases/new effects).
-            if (Time.realtimeSinceStartup >= scanAt)
+            // Existing replacements keep their continuous clock after recovery.
+            // Discover new materials during a stop and at the next cast, without
+            // doing full resource searches in normal gameplay or on a world-scan frame.
+            if (TimeStopController.Active && Time.realtimeSinceStartup >= scanAt &&
+                TimeStopController.LastWorldScanFrame != Time.frameCount)
             {
                 RefreshMaterials();
                 scanAt = Time.realtimeSinceStartup + 0.25f;
