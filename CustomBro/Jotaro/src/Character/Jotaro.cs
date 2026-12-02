@@ -171,6 +171,24 @@ namespace JotaroMod
             if (stand != null) stand.ReceivePose(attacking, phase, elapsed, offset, facing);
         }
 
+        internal void HitStandProjectile(Projectile projectile, int damage, float forceX, float forceY)
+        {
+            global::Networking.Networking.RPC<Projectile, int, float, float>(PID.TargetAll,
+                new RpcSignature<Projectile, int, float, float>(StandHitProjectileRPC), projectile, damage, forceX, forceY, false);
+        }
+
+        [AllowedRPC]
+        public void StandHitProjectileRPC(Projectile projectile, int damage, float forceX, float forceY)
+        {
+            if (projectile == null || projectile.destroyed || projectile.health <= 0 ||
+                !projectile.gameObject.activeInHierarchy || !projectile.isDamageable ||
+                !GameModeController.DoesPlayerNumDamage(playerNum, projectile.playerNum)) return;
+            // Zero delay lets native Death run during time stop, without waiting for Invoke.
+            // Rocket.Damage assigns this number before exploding. Keep its
+            // original team so shooting it down cannot make its blast friendly.
+            Map.DamageProjectile(projectile, damage, DamageType.Melee, forceX, forceY, 0f, projectile.playerNum);
+        }
+
         internal void SetStandBarrage(bool active, bool suppressNativeAttack)
         {
             standBarrage = suppressNativeAttack;
@@ -231,7 +249,7 @@ namespace JotaroMod
             }
             hasHitWithSlice = PunchCombat.Hit(this, origin, new Vector2(x, y),
                 hasHitWithWall ? 6f : 12f, hasHitWithWall ? 6f : 9f, float.MaxValue,
-                5, DamageType.Melee, facing * 520f, 460f, false, punchHits, !hasHitWithWall);
+                5, DamageType.Melee, facing * 520f, 460f, false, punchHits, !hasHitWithWall, false, false, false);
             if (hasHitWithSlice || hasHitWithWall) TryPlayHitVoice();
         }
 
@@ -262,7 +280,7 @@ namespace JotaroMod
                 if (opened != null) knifeHits.Add(opened);
             }
             if (!hadHit && PunchCombat.Hit(this, origin, new Vector2(X + transform.localScale.x * 8f, Y + 8f),
-                14f, 24f, float.MaxValue, 4, DamageType.Knifed, transform.localScale.x * 200f, 500f, true, knifeHits, false))
+                14f, 24f, float.MaxValue, 4, DamageType.Knifed, transform.localScale.x * 200f, 500f, true, knifeHits, false, false, false, false))
             {
                 sound.PlaySoundEffectAt(soundHolder.meleeHitSound, 1f, transform.position, 1f, true, false, false, 0f);
                 meleeHasHit = true;
@@ -486,6 +504,24 @@ namespace JotaroMod
 
         // Releasing the key must not shorten the five-second ability.
         protected override void ReleaseSpecial() { }
+
+        public override void StartPilotingUnit(Unit pilottedUnit)
+        {
+            EndMookPickup();
+            if (stand != null)
+            {
+                stand.DismissForVehicle();
+                stand = null;
+            }
+            base.StartPilotingUnit(pilottedUnit);
+        }
+
+        public override void DischargePilotingUnit(float newX, float newY, float xI, float yI, bool stunPilot)
+        {
+            base.DischargePilotingUnit(newX, newY, xI, yI, stunPilot);
+            if (stand == null && voice != null)
+                stand = new StarPlatinum(this, gunSprite.meshRender);
+        }
 
         public override void Death(float xI, float yI, DamageObject damage)
         {

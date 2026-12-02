@@ -30,9 +30,7 @@ namespace JotaroMod
         private Vector2 Origin { get { return new Vector2(owner.X, owner.Y + 8f); } }
         private PunchTarget FindTarget()
         {
-            return PunchCombat.Nearest(PunchCombat.Targets(owner, Origin, Origin,
-                StandAttackState.Range, StandAttackState.Range, StandAttackState.Range,
-                DamageType.Melee, false), Origin);
+            return PunchCombat.StandTarget(owner, Origin, StandAttackState.Range, TimeStopController.Active);
         }
 
         internal void Step(float seconds, bool held, bool allowed)
@@ -64,7 +62,8 @@ namespace JotaroMod
                 // Reconsider a dead target every frame so a newly arrived live
                 // enemy takes priority immediately, including after a kill.
                 if (searchRemaining <= 0f || (target != null &&
-                    (!target.Living || !PunchCombat.Aim(owner, target, Origin, StandAttackState.Range))))
+                    (!target.Living || !PunchCombat.CanChase(target, TimeStopController.Active) ||
+                    !PunchCombat.Aim(owner, target, Origin, StandAttackState.Range))))
                 {
                     target = FindTarget();
                     searchRemaining = 0.1f;
@@ -115,7 +114,7 @@ namespace JotaroMod
             hitObjects.Clear();
             bool hit = PunchCombat.Hit(owner, Origin, fist, StandAttackState.HitRadius, StandAttackState.HitRadius,
                 StandAttackState.Range, StandAttackState.HitDamage, DamageType.Melee,
-                facing * 520f, 460f, false, hitObjects, true);
+                facing * 520f, 460f, false, hitObjects, true, true, true, true);
             float hitX = fist.x;
             float hitY = fist.y;
             RaycastHit groundHit = default(RaycastHit);
@@ -129,14 +128,15 @@ namespace JotaroMod
                         contact.collider.GetComponentInParent<Doodad>() != null) continue;
                     if (!groundContact || contact.distance < groundHit.distance) { groundHit = contact; groundContact = true; }
                 }
-            // Do not let environmental hits continue beyond the first wall.
-            if (groundContact && groundHit.distance + 6f < reach.magnitude) return;
-            if (PunchCombat.DamageDoodads(owner, Origin, fist, 6f, StandAttackState.HitDamage,
+            // Scenery keeps its terrain checks; a wall must not suppress the
+            // hit feedback for enemies already struck by the stand's fist.
+            bool sceneryBlocked = groundContact && groundHit.distance + 6f < reach.magnitude;
+            if (!sceneryBlocked && PunchCombat.DamageDoodads(owner, Origin, fist, 6f, StandAttackState.HitDamage,
                 DamageType.Melee, facing * 80f, 20f, hitObjects))
                 hit = true;
             // Keep the native ground/fragile-object route so doors and barriers
             // receive the same DamageObject as a normal punch.
-            if (groundContact && groundHit.collider.GetComponentInParent<Unit>() == null &&
+            if (!sceneryBlocked && groundContact && groundHit.collider.GetComponentInParent<Unit>() == null &&
                 groundHit.collider.GetComponentInParent<Doodad>() == null &&
                 (new Vector2(groundHit.point.x, groundHit.point.y) - fist).sqrMagnitude <= 100f)
             {
@@ -146,17 +146,26 @@ namespace JotaroMod
                 hitX = groundHit.point.x;
                 hitY = groundHit.point.y;
             }
-            Map.HurtWildLife(fist.x, fist.y, 6f);
+            if (!sceneryBlocked) Map.HurtWildLife(fist.x, fist.y, 6f);
             if (hit) EffectsController.CreateWhiteFlashPopSmall(hitX, hitY);
         }
 
         internal void ReceivePose(bool attacking, int phase, float elapsed, Vector2 offset, int facing)
         {
-            if (dying) return;
+            if (dying || owner.GetPilottedUnit() != null) return;
             presence.Receive((StandPhase)phase, elapsed);
             remoteAttack = attacking;
             remoteOffset = Vector2.ClampMagnitude(offset, StandAttackState.PoseLimit);
             remoteFacing = facing < 0 ? -1 : 1;
+        }
+
+        internal void DismissForVehicle()
+        {
+            // Reuse the detached death fade: the pilot's Update stops in the
+            // vehicle, while the existing visual finishes its dismissal.
+            Die();
+            if (owner.IsMine)
+                owner.PublishStandPose(false, (int)presence.Phase, presence.TransitionTime, visual.Offset, owner.Direction);
         }
 
         internal void Destroy()

@@ -115,7 +115,7 @@ namespace JotaroMod
             if (!open || !Active(Contact) || receiver == null || !receiver.activeInHierarchy) return false;
             foreach (DamageRelay relay in relays) if (!RelayOpen(relay)) return false;
             Unit unit = UnitTarget;
-            if (unit != null) return !unit.invulnerable && unit.gameObject.activeInHierarchy &&
+            if (unit != null) return !unit.destroyed && !unit.invulnerable && unit.gameObject.activeInHierarchy &&
                 GameModeController.DoesPlayerNumDamage(playerNum, unit.playerNum);
             SawBlade saw = Key as SawBlade;
             if (saw != null) return !saw.hidden && (!saw.IsDetached() || saw.invulnerabilityTime < 0f) &&
