@@ -11,7 +11,7 @@ from pathlib import Path
 import UnityPy
 from UnityPy.helpers.CompressionHelper import compress_lz4, decompress_lz4
 
-NAMES = ("ScrollingTendrils2", "CloudTendrils", "Laserbeam")
+NAMES = ("ScrollingTendrils2", "CloudTendrils", "Laserbeam", "PixelExplosion")
 RENAMES = {"UnityPerCamera": "JotaroPerClock", "_Time": "_JNow"}
 
 
@@ -26,7 +26,7 @@ def build(source, output):
             if shader.type.name != "Shader":
                 continue
             tree = shader.read_typetree()
-            name = tree["m_ParsedForm"]["m_Name"].removeprefix("Custom/")
+            name = tree["m_ParsedForm"]["m_Name"].rsplit("/", 1)[-1]
             if name not in pending:
                 continue
             tree["m_ParsedForm"]["m_Name"] = "Jotaro/" + name

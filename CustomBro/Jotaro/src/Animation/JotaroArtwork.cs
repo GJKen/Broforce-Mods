@@ -12,6 +12,7 @@ namespace JotaroMod
         internal static Texture2D Normal;
         internal static Texture2D Punch;
         internal static Texture2D Gun;
+        internal static readonly Vector2[] CarryOffsets = new Vector2[40];
 
         private sealed class BodyFrame
         {
@@ -78,27 +79,45 @@ namespace JotaroMod
             Texture2D replacement = ReadTexture(ResourcesController.GetTexture(path, "gun-patch.png"));
             Color32[] pixels = texture.GetPixels32();
             Color32[] source = replacement.GetPixels32();
-            for (int cell = 1; cell <= 20; cell++)
+            foreach (string line in File.ReadAllLines(Path.Combine(path, "gun-parts.txt")))
             {
+                string[] values = line.Split(',');
+                int cell = int.Parse(values[0]);
+                int sourceCell = int.Parse(values[1]);
+                // A fifth field overlays a collar mask on the given native arm pose.
+                int nativeCell = values.Length > 4 ? int.Parse(values[4]) : -1;
+                if (cell >= 96 && cell <= 111)
+                    CarryOffsets[cell - 96] = new Vector2(int.Parse(values[2]), int.Parse(values[3]));
+                else if (cell >= 22 && cell <= 29)
+                    CarryOffsets[16 + cell - 22] = new Vector2(int.Parse(values[2]), int.Parse(values[3]));
+                else if (cell >= 56 && cell <= 63)
+                    CarryOffsets[24 + cell - 56] = new Vector2(int.Parse(values[2]), int.Parse(values[3]));
+                else if (cell >= 76 && cell <= 79)
+                    CarryOffsets[32 + cell - 76] = new Vector2(int.Parse(values[2]), int.Parse(values[3]));
+                else if (cell >= 92 && cell <= 95)
+                    CarryOffsets[36 + cell - 92] = new Vector2(int.Parse(values[2]), int.Parse(values[3]));
                 // PNG cells count from the top; Unity pixel arrays start below.
                 int x = (cell % 32) * 32;
                 int y = texture.height - (cell / 32 + 1) * 32;
-                int sourceY = replacement.height - (cell / 32 + 1) * 32;
+                int sourceX = sourceCell % 32 * 32;
+                int sourceY = replacement.height - (sourceCell / 32 + 1) * 32;
                 for (int row = 0; row < 32; row++)
                 {
                     int offset = (y + row) * texture.width + x;
-                    int sourceOffset = (sourceY + row) * replacement.width + x;
-                    Array.Copy(source, sourceOffset, pixels, offset, 32);
+                    int sourceOffset = (sourceY + row) * replacement.width + sourceX;
+                    if (nativeCell < 0)
+                        Array.Copy(source, sourceOffset, pixels, offset, 32);
+                    else
+                    {
+                        int originalOffset = (texture.height - (nativeCell / 32 + 1) * 32 + row) *
+                            texture.width + nativeCell % 32 * 32;
+                        for (int column = 0; column < 32; column++)
+                        {
+                            Color32 overlay = source[sourceOffset + column];
+                            pixels[offset + column] = overlay.a > 0 ? overlay : pixels[originalOffset + column];
+                        }
+                    }
                 }
-            }
-            ComposeRestingArms(pixels, source, texture.width, texture.height, 21, 0);
-            for (int phase = 0; phase < 8; phase++)
-                ComposeRestingArms(pixels, source, texture.width, texture.height, 32 + phase, 32 + phase);
-            for (int phase = 0; phase < 12; phase++)
-            {
-                ComposeRestingArms(pixels, source, texture.width, texture.height, 64 + phase, 0);
-                ComposeRestingArms(pixels, source, texture.width, texture.height, 80 + phase, 0);
-                ComposeRestingArms(pixels, source, texture.width, texture.height, 112 + phase, 0);
             }
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
@@ -106,21 +125,6 @@ namespace JotaroMod
             texture.hideFlags = HideFlags.HideAndDontSave;
             UnityEngine.Object.Destroy(replacement);
             return texture;
-        }
-
-        private static void ComposeRestingArms(Color32[] pixels, Color32[] masks,
-            int width, int height, int cell, int nativeCell)
-        {
-            for (int row = 0; row < 32; row++)
-            {
-                int original = (height - (nativeCell / 32 + 1) * 32 + row) * width + (nativeCell % 32) * 32;
-                int destination = (height - (cell / 32 + 1) * 32 + row) * width + (cell % 32) * 32;
-                for (int column = 0; column < 32; column++)
-                {
-                    Color32 chain = masks[destination + column];
-                    pixels[destination + column] = chain.a > 0 ? chain : pixels[original + column];
-                }
-            }
         }
 
         private static Texture2D ReadTexture(Texture source)

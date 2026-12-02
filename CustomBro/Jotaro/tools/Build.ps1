@@ -47,19 +47,24 @@ if ($manifest.Assemblies[0] -ne 'Jotaro.dll' -or $hero.characterPreset -ne 'Jota
 $releaseRoot = Join-Path $projectRoot 'Release'
 $packageRoot = Join-Path $releaseRoot 'UMM\BroMaker_Storage\GJKen-Jotaro'
 New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
+$obsoleteSlots = Join-Path $packageRoot 'sprite-slots.txt'
+if (Test-Path -LiteralPath $obsoleteSlots) { Remove-Item -LiteralPath $obsoleteSlots -Force }
 $packageSounds = Join-Path $packageRoot 'sounds'
 New-Item -ItemType Directory -Force -Path $packageSounds | Out-Null
 Copy-Item -LiteralPath $outputPath, (Join-Path $contentRoot 'Jotaro.json'),
     (Join-Path $contentRoot 'gz.jotaro.mod.json'),
     (Join-Path $contentRoot 'avatar.png'),
+    (Join-Path $contentRoot 'stand-avatar.png'),
     (Join-Path $contentRoot 'sprite-patch.png'),
-    (Join-Path $contentRoot 'sprite-slots.txt'),
     (Join-Path $contentRoot 'sprite-parts.txt'),
     (Join-Path $contentRoot 'gun-patch.png'),
+    (Join-Path $contentRoot 'gun-parts.txt'),
+    (Join-Path $contentRoot 'mook-pickup.txt'),
     (Join-Path $contentRoot 'special-time-stop.png'),
     (Join-Path $contentRoot 'star-platinum.png') -Destination $packageRoot -Force
 Copy-Item -LiteralPath (Join-Path $contentRoot 'sounds\time-stop.wav'),
     (Join-Path $contentRoot 'sounds\time-resume.wav'),
+    (Join-Path $contentRoot 'sounds\time-stop-cancel.wav'),
     (Join-Path $contentRoot 'sounds\time-stop-cast-1.wav'),
     (Join-Path $contentRoot 'sounds\time-stop-cast-2.wav'),
     (Join-Path $contentRoot 'sounds\ora-hit-1.wav'),
@@ -69,7 +74,7 @@ Copy-Item -LiteralPath (Join-Path $contentRoot 'sounds\time-stop.wav'),
     (Join-Path $contentRoot 'sounds\spawn-3.wav') -Destination $packageSounds -Force
 $packageShaders = Join-Path $packageRoot 'shaders'
 New-Item -ItemType Directory -Force -Path $packageShaders | Out-Null
-foreach ($shader in @('ScrollingTendrils2', 'CloudTendrils', 'Laserbeam')) {
+foreach ($shader in @('ScrollingTendrils2', 'CloudTendrils', 'Laserbeam', 'PixelExplosion')) {
     Copy-Item -LiteralPath (Join-Path $contentRoot ('shaders\' + $shader + '.assetbundle')) -Destination $packageShaders -Force
 }
 foreach ($legacySound in @('time-stop.wav', 'time-resume.wav')) {
@@ -77,6 +82,8 @@ foreach ($legacySound in @('time-stop.wav', 'time-resume.wav')) {
     if (Test-Path -LiteralPath $legacyPath) { Remove-Item -LiteralPath $legacyPath -Force }
 }
 foreach ($legacyRoot in @($contentRoot, $packageRoot)) {
+    $legacyPickup = Join-Path $legacyRoot 'mook-pickup.png'
+    if (Test-Path -LiteralPath $legacyPickup) { Remove-Item -LiteralPath $legacyPickup -Force }
     $legacyPunch = Join-Path $legacyRoot 'sprite-punch-patch.png'
     if (Test-Path -LiteralPath $legacyPunch) { Remove-Item -LiteralPath $legacyPunch -Force }
 }

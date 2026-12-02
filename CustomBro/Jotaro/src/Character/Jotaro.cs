@@ -44,6 +44,7 @@ namespace JotaroMod
                 // These completed source rows replace the legacy pose reuse.
                 useNewDuckingFrames = true;
                 useNewThrowingFrames = true;
+                useNewHighFivingFrames = true;
                 useNewKnifingFrames = true;
                 useNewKnifeClimbingFrames = true;
                 useNewLedgeGrappleFrames = true;

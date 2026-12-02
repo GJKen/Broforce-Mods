@@ -17,4 +17,8 @@ $process = Start-Process -FilePath $AsepritePath -ArgumentList $arguments -Windo
 Get-Content -Encoding UTF8 -LiteralPath $stdout, $stderr | Write-Output
 Remove-Item -LiteralPath $stdout, $stderr
 if ($process.ExitCode -ne 0) { throw ('Aseprite export failed: ' + $process.ExitCode) }
+$obsoleteSlots = Join-Path $outputPath 'sprite-slots.txt'
+if (Test-Path -LiteralPath $obsoleteSlots) { Remove-Item -LiteralPath $obsoleteSlots -Force }
+$obsoletePickup = Join-Path $outputPath 'mook-pickup.png'
+if (Test-Path -LiteralPath $obsoletePickup) { Remove-Item -LiteralPath $obsoletePickup -Force }
 Write-Output 'Aseprite source artwork exported.'

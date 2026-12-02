@@ -61,6 +61,7 @@
     <None Include="_Mod\Jotaro.json" />
     <None Include="_Mod\gz.jotaro.mod.json" />
     <None Include="_Mod\sounds\time-resume.wav" />
+    <None Include="_Mod\sounds\time-stop-cancel.wav" />
     <None Include="_Mod\sounds\time-stop.wav" />
     <None Include="_Mod\sounds\time-stop-cast-1.wav" />
     <None Include="_Mod\sounds\time-stop-cast-2.wav" />
@@ -70,10 +71,12 @@
     <None Include="_Mod\sounds\spawn-2.wav" />
     <None Include="_Mod\sounds\spawn-3.wav" />
     <None Include="_Mod\avatar.png" />
+    <None Include="_Mod\stand-avatar.png" />
     <None Include="_Mod\sprite-patch.png" />
-    <None Include="_Mod\sprite-slots.txt" />
     <None Include="_Mod\sprite-parts.txt" />
     <None Include="_Mod\gun-patch.png" />
+    <None Include="_Mod\gun-parts.txt" />
+    <None Include="_Mod\mook-pickup.txt" />
     <None Include="_Mod\special-time-stop.png" />
     <None Include="_Mod\star-platinum.png" />
     <None Include="_Mod\shaders\ScrollingTendrils2.assetbundle" />
