@@ -259,9 +259,9 @@ assert(iconSprite.width==16 and iconSprite.height==16 and #iconSprite.frames==1,
 local icon=Image(16,16,ColorMode.RGB)
 icon:drawSprite(iconSprite,1)
 icon:saveAs(app.fs.joinPath(output,'special-time-stop.png'))
-icon:saveAs(app.fs.joinPath(source,'05_贴图','special-time-stop.png'))
+icon:saveAs(app.fs.joinPath(source,'04_贴图','special-time-stop.png'))
 iconSprite:close()
-local standSource=app.fs.joinPath(source,'06_替身_白金之星')
+local standSource=app.fs.joinPath(source,'05_替身_白金之星')
 local stand=Image(512,128,ColorMode.RGB)
 local idle=assert(app.open(app.fs.joinPath(standSource,'白金之星_全身待机.aseprite')))
 assert(idle.width==32 and idle.height==32 and #idle.frames==6)
@@ -300,7 +300,7 @@ for _,item in ipairs({{name='白金之星_渐入.aseprite',row=2}, {name='白金
  transition:close()
 end
 stand:saveAs(app.fs.joinPath(output,'star-platinum.png'))
-local intro=assert(app.open(app.fs.joinPath(source,'05_贴图','jotaro_登场立绘.aseprite')))
+local intro=assert(app.open(app.fs.joinPath(source,'04_贴图','jotaro_登场立绘.aseprite')))
 assert(intro.width==192 and intro.height==224 and #intro.frames==1,
  'Expected one layered 192x224 intro portrait frame')
 for _,part in ipairs({{'承太郎_前景','intro-portrait.png'},{'白金之星_后景','intro-stand.png'}}) do

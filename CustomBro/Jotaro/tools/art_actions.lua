@@ -9,7 +9,7 @@ return {
     {file='01_动作主稿/jotaro_待机.aseprite',cells={0},atlasRow=5,tags={{'待机',1,1}}},
     {file='01_动作主稿/jotaro_死亡.aseprite',cells=cells(4,5),atlasRow=4,tags={
       {'空中死亡',1,1},{'倒地死亡',2,2}}},
-    {file='04_死亡碎块/jotaro_死亡碎块.aseprite',cells=cells(10,10),atlasRow=5,tags={
+    {file='03_死亡碎块/jotaro_死亡碎块.aseprite',cells=cells(10,10),atlasRow=5,tags={
       {'死亡碎块_槽位10',1,1}}},
     {file='01_动作主稿/jotaro_抓边与爬墙.aseprite',frameCount=21,frames={21},atlasAfter=76,cells={15},tags={
       {'被吊起_定格',21,21}}},
@@ -67,15 +67,8 @@ return {
     {'蹲姿出拳_第一拳',11,15},{'蹲姿出拳_第二拳',16,20}}},
   zipline={file='02_攻击动作/jotaro_绳索单手攻击.aseprite',
     cells=cells(48,53)},
-  avatar={file='05_贴图/jotaro_头像.aseprite',tags={
+  avatar={file='04_贴图/jotaro_头像.aseprite',tags={
     {'普通',1,1},{'微笑',2,2},{'喊叫',3,3},{'死亡',4,4}}},
-  standAvatar={file='05_贴图/白金之星_头像.aseprite',tags={{'正常',1,1},{'攻击',2,2}}},
-  icon={file='05_贴图/jotaro_时停次数图标.aseprite',tags={{'时停次数图标',1,1}}},
-  -- Historical one-time tools only; drafts are absent from the build inputs.
-  draft={file='../archive/aseprite-source_图层整理前/03_动作草稿/jotaro_翻滚_13帧草稿.aseprite',tags={
-    {'翻滚_完整13帧草稿',1,13},{'下蹲与收身',1,3},
-    {'抱团翻滚',4,9},{'起身收势',10,13}}},
-  crouchDraft={file='../archive/aseprite-source_图层整理前/03_动作草稿/jotaro_蹲行_8帧草稿.aseprite',tags={
-    {'蹲行循环',1,8},{'蹲行_前半周期',1,4},
-    {'蹲行_后半周期',5,8}}},
+  standAvatar={file='04_贴图/白金之星_头像.aseprite',tags={{'正常',1,1},{'攻击',2,2}}},
+  icon={file='04_贴图/jotaro_时停次数图标.aseprite',tags={{'时停次数图标',1,1}}},
 }

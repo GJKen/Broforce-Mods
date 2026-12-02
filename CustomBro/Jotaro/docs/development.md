@@ -1,80 +1,103 @@
-# Jotaro 开发指南
+# Jotaro 机制与开发指南
 
-[项目入口](../README.md) · [美术源稿](../aseprite-source/Readme.md) · [迭代记录](history.md)
+[角色玩法](../README.md) · [安装说明](../Release/README.md) · [正式素材](../aseprite-source/Readme.md)
 
-## 构建与打包
+## 目录与依赖
 
-在项目目录将 `LocalBroforcePath.props.example` 复制为 `LocalBroforcePath.props`，填写游戏 Managed、UMM、BroMaker 和 RocketLib 的本机路径；该配置不提交。
+| 位置 | 用途 |
+| --- | --- |
+| `src/Character/` | 尼奥模板、角色输入、语音、搬运和击退 |
+| `src/Combat/` | 本体与替身的受击代理、遮挡、去重及伤害提交 |
+| `src/Animation/` | 图集合成、身体与手臂配对、绳索、搬运及立绘 |
+| `src/Stand/` | 连打、追敌、显隐、语音、受伤回传及双头像 |
+| `src/TimeStop/` | 行动许可、世界冻结、材质时钟、伤害帧及过关触发 |
+| `src/TimeStop/Visuals/` | 白圈、原生扭曲、调色、保色和回收 |
+| `aseprite-source/` | 构建所需的正式分层源稿 |
+| `_Mod/` | 完整运行资源，共28个文件 |
+| `Release/` | 当前安装包与安装说明 |
+| `tools/` | 构建、素材导出、版本生成及着色器生成 |
 
-需要 .NET Framework 3.5 编译器及 Aseprite。构建默认调用 `D:\Program\Aseprite\Aseprite.exe`：
+需要.NET Framework 3.5编译器、Aseprite、BroMakerLib 2.6.2、RocketLib 2.4.4、Harmony及Unity Mod Manager。游戏程序集与框架DLL由本机安装提供，不随角色发布。
+
+## 构建与部署
+
+复制 `LocalBroforcePath.props.example` 为 `LocalBroforcePath.props`，填写游戏Managed、UMM Core、BroMakerLib和RocketLib路径。本机配置不提交。在项目目录执行：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 ```
 
-流程为导出现有正式源稿、按 `Jotaro.csproj` 的 `Compile` 清单编译、打包。输出 `_Mod/Jotaro.dll` 与 `Release/Jotaro.zip`，脚本自身不部署或控制游戏。单独导出可使用：
+流程为导出正式源稿、按 `Jotaro.csproj` 的文件清单编译，再打包为 `Release/Jotaro.zip`。脚本使用游戏自带的Unity模块，不重绘源稿，也不启动或部署游戏。DLL开启优化、关闭调试信息，文件对齐为512字节。
+
+单独导出素材时可以指定Aseprite路径：
 
 ```powershell
 .\tools\Export-Art.ps1 -AsepritePath '你的Aseprite.exe路径'
 ```
 
-部署前确认 Broforce 已退出，再直接复制整个 `_Mod/` 到当前游戏配置的 `UMM/BroMaker_Storage/GJKen-Jotaro/`。安装包内的22个运行文件见[安装清单](../Release/README.md#安装包内容)。只改说明时，同步 ZIP 内的发布说明即可。
+`_Mod/gz.jotaro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 生成本地 `bin/AssemblyInfo.g.cs`，普通构建与工程编译前均调用。1.0.0的程序集和文件版本为 `1.0.0.0`，产品版本为 `1.0.0`；生成文件不提交。
 
-## 源码与资源入口
+部署前终止Broforce并确认退出，直接复制整个 `_Mod/` 到当前游戏配置的 `UMM/BroMaker_Storage/GJKen-Jotaro/`。DLL、JSON、图像、映射、声音及着色器必须配套更新，见[安装清单](../Release/README.md#安装包内容)。只改文档不重建DLL或启动游戏；修改安装说明时同步ZIP中的README。
 
-角色继承 `NebroM`，保留尼奥的移动与动作框架。25个正式 C# 文件按下表组织，实际编译范围以工程清单为准。
+## 普通攻击、绳索与搬运
 
-| 目录 | 职责 |
+`Jotaro.FireWeapon()` 对敌人造成5点基础拳击伤害，普通地形使用独立的9点命中，避免Boss或载具额外吃到地形伤害。小刀对敌人使用4点 `Knifed` 伤害，对附近物件使用3点；地形近战走 `TryMeleeTerrain()`。本体攻击保留墙体遮挡、原生护甲和无敌规则。
+
+绳索攻击直接使用角色拳击，绕过尼奥的脱绳与空中冲刺。`ZiplineAttackState` 播放专用6帧，每帧0.033秒，总长0.198秒；重复起手不重置时钟。脱绳、近战、特殊技能、搬运或失能时结束。身体槽119～124保留抓绳手，空闲手使用私有手臂槽54；出拳读取48～53槽。
+
+`MookPickupInput` 在小刀与秀肌肉组合成立、角色具有时停行动许可且目标符合原生丢兵条件时抱起敌人。两键不限顺序。`MookPickupState` 按 `mook-pickup.txt` 的源稿帧长比例，将前6帧压缩到0.15秒，第7帧保持；敌人继续受世界时停冻结。
+
+搬运支持跑步、冲刺、蹲行和正面爬梯。再次按小刀、时停结束、失能、敌人死亡，以及贴墙下滑、爬墙、翻身、倒挂或滑索时解除搬运，再交回原生动作选帧。
+
+## 替身追击、伤害与载具
+
+`StandAttackState` 控制长按、追击及连打；`StandVisibilityState` 控制0.1秒渐入、5秒闲置和0.8秒渐隐。长按门槛0.25秒。搜敌范围57.6游戏单位，以本体为中心；目标优先活敌人，其次完整尸体。搜敌、缓存追击和拳头命中忽略门墙，拳头仍须真实接触目标且位于本体范围内。
+
+连打使用替身出拳源稿第3～13帧，每帧0.02秒，第3、6、9、12帧各结算2点基础伤害。角色掉帧时不补发跳过的多次命中。语音有效采样区间决定出拳请求，收手边界提前0.2秒。
+
+`PunchCombat` 遍历原生单位、受击代理及 `Map.damageableProjectiles`，保留阵营、范围、无敌、激活状态、完整尸体及按拳去重。已碎尸的 `destroyed` 对象立即退出搜敌与追击。导弹和锯齿只在时停中自动追击，结束时停立即取消缓存；正常时间拳头直接接触仍可命中。
+
+`StandHitProjectileRPC()` 调用 `Map.DamageProjectile()` 时传入弹体自身 `playerNum`，零延迟执行原版死亡和爆炸。`Rocket.Damage()` 会据此设置爆炸阵营，保留敌方编号才能沿原生范围规则伤害本体或替身。`StandDamageProxy` 将替身受伤转交本体，不创建独立网络生命，并保留本体无敌保护。
+
+死亡及进入载具时停止连打、注销受击代理，使用独立的 `StandDeathFade` 完成退场。`StartPilotingUnit()` 解除搬运并移交替身退场，驾驶员停用后动画仍可完成；`DischargePilotingUnit()` 创建新的隐藏替身。离车重新召唤尚未完成实机验收。
+
+## 时停与联机接口
+
+`TimeStopState` 默认1秒发动、5秒行动、1秒回收。施术者松开特殊键后在行动阶段再次按下，可进入共享回收，不再消耗次数；持续按住同一次施放键不会取消。
+
+`TimeStopWorld` 冻结世界更新、动画、旧粒子及已接入材质时钟，行动许可单独管理。`DisableWhenOffCamera` 仍可唤醒首次可见的Mook，让原生 `Start()` 完成贴地，后续角色和AI更新继续冻结。旧 `ParticleEmitter` 兼容调用仅在对应代码局部关闭CS0618提示。
+
+画面使用尼奥原生扭曲，保留双白圈、黑白变色及行动角色原色。白圈持续扩大到屏幕外，再完成调色收束；需开启游戏屏幕特效。`beforeAwake.releaseEffectSpeed` 控制回收画面速度，有效范围0.25～4，不改变5秒行动时长或音频播放速度。
+
+| 接口 | 作用 |
 | --- | --- |
-| `src/Character/` | 角色入口、动画接入、技能与 RPC、共用音频操作、时停中的爆炸击退处理 |
-| `src/Combat/` | 本体与替身共用的碰撞伤害、代理解析、遮挡和命中去重 |
-| `src/Animation/` | 身体与手臂配对、图集及出拳隐藏遮罩合成 |
-| `src/Stand/` | 长按计时、追敌、连打、受击转交、显隐与语音 |
-| `src/TimeStop/` | 行动许可、世界与粒子冻结、伤害帧维护、延后过关触发及材质时钟 |
-| `src/TimeStop/Visuals/` | 白圈、变形、调色、角色保色、倒计时与回收演出 |
+| `PublishStandPose()` → `StandPoseRPC()` | 同步替身显隐、连打请求、进度、偏移与朝向，伤害由拥有端提交 |
+| `StandHitProjectileRPC()` | 各端执行原生弹体伤害与爆炸 |
+| `StartTimeStopRPC()`、`EndTimeStopRPC()` | 统一时停行动许可和共享回收 |
+| `MookPickupInputRPC()`、`BeginMookPickupRPC()`、`EndMookPickupRPC()` | 同步组合键状态、目标及放下 |
 
-伤害与姿态由角色拥有端提交；替身受击区域不使用独立网络身份，转交真实角色的原版伤害入口。联机效果仍须实机验证。
+这些是实现入口，完整双端流程、晚加入和异常网络尚未完成系统验收。
 
-身体使用 `sprite-patch.png` 与 `sprite-parts.txt`；映射每行依次为原槽位、共用姿势槽位、完整身体变体槽位和128字节十六进制出拳隐藏遮罩。变体槽位为 `-1` 时复用普通姿势，遮罩按每帧从左到右、从上到下、每字节低位优先读取。独立手臂由 `gun-patch.png` 合成，替身使用单独的512×128图集。
+## 动画、头像与HUD
 
-运行音频统一放在 `sounds/`，使用 PCM WAV；时停音频为48 kHz双声道，欧拉及登场语音保留44.1 kHz单声道。BroMaker 音频加载不使用 MP3，普通构建不依赖外部原始参考素材。
+身体图集 `sprite-patch.png` 为704×352，231个逻辑身体槽共用196个姿态。`sprite-parts.txt` 每行包含原槽、共享姿态槽、完整身体变体及128字节出拳遮罩。手臂图集 `gun-patch.png` 为640×64，按20列紧凑保存40个去重格；`gun-parts.txt` 前4列是运行槽、共享格和敌人位移，可选第5列指定金链遮罩对应的原生手臂底图。共享格编号仍按32列逻辑行距换算。
 
-`shaders/` 中三个资源包提供可冻结的世界时钟，普通构建直接打包它们。需要重新生成时，安装 `UnityPy==1.25.4`，运行：
+双头像由独立 `StandPortrait` 组件维护，避免直升机入场延迟角色初始化。替身头像上排为正常与攻击，下排RGB为20%、alpha不变；完全隐藏时变暗。双头像间距24，生命数、玩家名和燃油条放到头像外侧；世界坐标与HUD变换处理不同父对象、缩放和左右镜像，换角色时恢复原位置。
+
+立绘源稿是192×224的单帧前后两层，分别导出 `intro-portrait.png` 与 `intro-stand.png`。`IntroPortrait` 在原生贴图绑定后复制本体材质并创建独立网格，0.35秒后用0.95秒平滑控制后景透明度与向左24源稿像素的位移。本体固定在前，后景排序号保持一致，世界Z固定为本体Z加0.001，避免入场倾斜让后景跑到前方。
+
+渐入将本体顶点alpha乘以进度，保留原版材质混合及退场淡出。跳过、播放结束或清理时仅释放自有对象、材质和网格。`HasHarmonyPatch=true` 使BroMaker加载程序集时安装钩子，未生成承太郎也可菜单回放；只对绑定Jotaro专用贴图的介绍生效。首次解锁生成自动播放，已有解锁记录不重置。
+
+## 着色器资源
+
+普通构建直接使用 `_Mod/shaders/` 中4个资源包。需要重新生成时，安装UnityPy 1.25.4并执行：
 
 ```powershell
-python .\tools\Build-WorldShaders.py '<游戏StreamingAssets目录>'
+python .\tools\Build-WorldShaders.py '游戏StreamingAssets目录'
 ```
 
-生成器修改输出资源的时钟绑定，不修改原游戏文件。美术制作脚本中的 `prepare_*`、`create_*`、`repair_*` 等是一次性工具，普通构建只导出已保存的正式源稿。
+生成器将原生着色器时钟绑定改为私有名称，并同步修改元数据和压缩程序中的等长标识，保留指令、属性及渲染状态。
 
-## 静态检查
+## 验证边界
 
-在项目目录按改动选择脚本，例如：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-StandDamage.ps1
-```
-
-| 脚本（位于 `tests/`） | 验证内容 |
-| --- | --- |
-| `Test-Animation.ps1` | 身体与独立手臂选帧、动作边界 |
-| `Test-Combat.ps1` | 原版代理、Boss部件、锯片、护甲、遮挡及去重 |
-| `Test-Knockback.ps1` | 时停各阶段的爆炸击退与原版伤害规则 |
-| `Test-Stand.ps1` | 长按、攻击范围、命中节奏、显隐及语音淡出 |
-| `Test-StandDamage.ps1` | 伤害转交、酸液池、无敌、独立死亡渐隐及清理 |
-| `Test-State.ps1` | 时停计时与行动权限 |
-| `Test-World.ps1` | 世界分类、旧版粒子、时钟及延后过关 |
-| `Test-FrozenDamage.ps1` | 冻结中的跨帧受伤、同帧去重与恢复 |
-| `Test-Visual.ps1` | 多视口白圈边界、变形范围与完整回收 |
-
-这些检查已在对应改动中通过；部分使用离线原生接口模型，不代替实机验证。普通文档整理无需重复编译或启动游戏。
-
-## 实机验证范围
-
-0.1.85 已在本机受控场景用原版子弹、手雷爆炸、旋转锯齿、酸液弹、酸液池及火焰逐项命中替身。本体与命中位置隔开52单位，各样本均触发本体死亡；替身随即移除受击区域，约0.8秒独立渐隐后无残留，暂停后可继续。酸液沿原版沾酸与融化流程死亡；池体使用符合原版接触条件的池面状态，未替换伤害判定。
-
-两轮精简还验证了长短按、召唤与闲置隐藏、连打语音淡出及重启；142次实时更新中每步只刷新一次受击区域且坐标正确。正常特殊键可发动时停，语音随暂停停止并恢复，原版子弹冻结后继续移动，画面调色、角色保色与回收清理正常。真实物理碰撞验证墙体、触发器、自身子碰撞体和独立 Boss 接收器的过滤差异；原版爆炸产生的6个尸块在本体销毁后保留材质，寿命结束回收后3份材质释放。最终有效样本未记录运行异常；多人联机未实测。
-
-此前还做过原版材质与独立时钟的 GPU 对照、运行时冻结与恢复检查；具体版本及当时的验收限制见[迭代记录](history.md)。这些记录不等于全部场景、Boss 或多人联机通过验收。第三方协程、自定义更新与原生碰撞触发仍需针对现场检查。
-
-普通修改默认静态验证；用户明确要求时再启动游戏。实测结束清理临时对象及补丁，默认关闭游戏，不额外保留截图、日志或证据目录。
+当前发行文件已完成编译打包、版本属性和完整文件一致性核对。既有静态检查及定向实机样本覆盖部分动画、立绘、导弹和伤害行为，不能视为完整玩法验收。完整关卡、Boss、双端联机、晚加入、异常网络及离车再召唤仍需实测；救援重复播放立绘的反馈尚未确认原因。
