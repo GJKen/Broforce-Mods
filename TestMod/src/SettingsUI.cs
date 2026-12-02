@@ -34,6 +34,9 @@ namespace TestMod
             DrawNavigation(modEntry, "hud", chinese ? "HUD调整" : "HUD Settings");
             DrawNavigation(modEntry, "language", chinese ? "语言设置" : "Language");
             GUILayout.FlexibleSpace();
+            if (GUILayout.Button(chinese ? "退出游戏" : "Quit Game", _uiStyles.SelectedNavigation,
+                GUILayout.ExpandWidth(true)))
+                Application.Quit();
             GUILayout.EndVertical();
             GUILayout.Space(8f);
             GUILayout.BeginVertical(_uiStyles.ContentPanel, GUILayout.ExpandWidth(true), GUILayout.MinHeight(500f));
