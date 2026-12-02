@@ -47,11 +47,11 @@ Connection timeout defaults to 5 seconds; ordinary commands use 7 seconds. Budge
 
 The transport no longer polls local processes to infer a game crash. Report TCP connection failures and command timeouts as observed; a remote disconnect alone does not establish a crash.
 
-## Connection Configuration and Authentication
+## Connection Configuration
 
 - `configure_connection` updates host/port/token and `connectTimeoutMs` (100–30000ms), testing with `ping` by default. Set `testConnection:false` to configure without connecting. `connection_status` neither connects nor returns the token. Its `connected` field describes TCP state; verify usability with `ping` or `reachable`. Changes last only for the current process.
-- Persistent configuration uses `UNITY_INSPECTOR_HOST`, `UNITY_INSPECTOR_PORT` and `UNITY_INSPECTOR_TOKEN`. The game listens on loopback by default; remote listening requires a token.
-- Requests may carry a top-level `token`. Never print it or full request source in logs or status results. The game permits 8 connections and 1 MiB requests; the client permits 64 pending requests.
+- Persistent configuration uses `UNITY_INSPECTOR_HOST` and `UNITY_INSPECTOR_PORT`. The game listens on loopback by default; local and remote connections do not use a token. Client `token` / `UNITY_INSPECTOR_TOKEN` support is retained only for older game servers; the current game server ignores it. Do not provide a default token.
+- Never print legacy connection tokens or full request source in logs or status results. The game permits 8 connections and 1 MiB requests; the client permits 64 pending requests.
 - `npm test` runs transport and actual stdio tool integration tests without the game.
 
 ## C# Script System (Node.js Side)

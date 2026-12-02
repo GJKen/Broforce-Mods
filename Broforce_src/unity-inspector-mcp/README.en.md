@@ -8,7 +8,7 @@ An MCP (Model Context Protocol) server that allows AI clients to inspect and int
 
 1. Unity Inspector Mod installed; enable it in Broforce before using game-side tools
 2. Node.js 18+ installed
-3. Game-side tools require a running game and TCP listener. Match the MCP host, port and token to the game panel (default `127.0.0.1:9999`). `connection_status` and offline tests do not require the game.
+3. Game-side tools require a running game and TCP listener. Match the MCP host and port to the game panel (default `127.0.0.1:9999`); no token is needed. `connection_status` and offline tests do not require the game.
 
 ## Installation
 
@@ -47,10 +47,12 @@ After updating `index.js` or `unity-connection.js`, call `restart_server` on eac
 After changing the game port, call the MCP `configure_connection` tool, for example:
 
 ```json
-{"host":"127.0.0.1","port":19999,"token":"","testConnection":true}
+{"host":"127.0.0.1","port":19999,"testConnection":true}
 ```
 
 Set any of `host`, `port`, `token` and `connectTimeoutMs` (100–30000ms); omitted fields retain their values. This disconnects the old socket and tests the new target with `ping`, reporting `reachable` and any error. Set `testConnection:false` to configure without connecting. `connection_status` reports the target, connection state and pending request count without revealing the token. Its `connected` field describes TCP state; verify usability with `ping` or `reachable`. Runtime changes are lost on `restart_server`, which restores the process environment configuration.
+
+`token` and `UNITY_INSPECTOR_TOKEN` are retained only for older game servers. The current game server ignores client-supplied tokens and requires no token configuration.
 
 The transport routes unique request IDs through one UTF-8 JSON line decoder, supporting concurrent requests and TCP fragmentation/coalescing while ignoring late replies. It does not infer a game crash from local process polling. Default timeouts are 5 seconds for connecting, 7 for ordinary commands, 35 for code/script compilation and execution, 10 for screenshots, and 17 for script unload.
 
@@ -61,12 +63,11 @@ The MCP target can be changed with environment variables. This is useful when th
 ```text
 UNITY_INSPECTOR_HOST=192.0.2.10
 UNITY_INSPECTOR_PORT=9999
-UNITY_INSPECTOR_TOKEN=<same token as the game panel>
 UNITY_INSPECTOR_PROCESS_SCOPE=remote
 UNITY_INSPECTOR_UMM_LOG_PATH=\\192.0.2.10\game-share\Broforce\profiles\Default\UMM\Core\Log.txt
 ```
 
-Enable the Mod on the remote machine, select `Allow LAN/tunnel connections`, enter an access token and apply. The default listener is local-only at `127.0.0.1`; remote mode listens on `0.0.0.0` and requires a matching token. Use TCP for port forwarding. Local connections may omit the token. Authentication does not encrypt traffic; use an encrypted tunnel across the Internet.
+Enable the Mod on the remote machine, select `Allow LAN/tunnel connections` and apply. The default listener is local-only at `127.0.0.1`; remote mode listens on `0.0.0.0`. Use TCP for port forwarding. Local and remote connections do not require a token.
 
 `configure_connection` only changes the debugging connection, not process scope, launch tasks or log paths. Remote launch still requires a configured remote task. For a remote target, `stop_game` reports that the game must be stopped on that machine; automatic remote restart is also unsupported. Use `UNITY_INSPECTOR_PROCESS_SCOPE=remote` when a loopback tunnel forwards to a remote game. See the [remote launch guide (Chinese)](docs/三方图联机进入与内网游戏端启动方案-2026-10-06.md) for scheduled-task setup.
 
@@ -204,14 +205,14 @@ The MCP server acts as a bridge between the AI client and the Unity game, transl
 
 ### Connection Issues
 
-In WSL, the MCP attempts to detect the Windows host IP; check it with `ip route show default`. The updated game defaults to a Windows loopback listener, which is not reachable through the host network-interface IP. Run Node.js on Windows against `127.0.0.1`, or enable LAN listening in the game, set a token and configure the host IP and matching token.
+In WSL, the MCP attempts to detect the Windows host IP; check it with `ip route show default`. The updated game defaults to a Windows loopback listener, which is not reachable through the host network-interface IP. Run Node.js on Windows against `127.0.0.1`, or enable LAN listening in the game and configure the host IP and port.
 
 ### Server not responding
 
 1. Use that target's `connection_status` to check the host and port.
 2. Check that the target game is running, the Mod is enabled and its panel shows `Running`; click `Start Server` if stopped.
-3. Match the actual panel port; `9999` is only the default. Remote access also requires LAN listening and a matching token.
-4. Test with `configure_connection` or `ping`. For `Authentication failed`, check the token; a TCP connection alone does not prove authentication.
+3. Match the actual panel port; `9999` is only the default. Remote access requires LAN listening, with no token.
+4. Test with `configure_connection` or `ping`. If an older game server returns `Authentication failed`, deploy the current game server first.
 
 The updated transport no longer reports `Game process died` based on local process polling. If an old service still returns it, reload that service and verify with the same target's `ping` and `game_state`. A command timeout may occur after execution starts; check game state before repeating an operation that changes it.
 
@@ -223,7 +224,7 @@ The updated transport no longer reports `Game process died` based on local proce
 
 The Unity Inspector Mod also writes its own errors to that UMM log. MCP connection messages are written to the MCP process standard error stream and are normally shown by the MCP client rather than saved as a separate game log.
 
-By default, MCP connects to Broforce on the same machine. Configure remote hosts, ports, tokens and process scope as described above. Log paths are independent and do not change with `configure_connection`. After the remote game exits, MCP cannot inspect that instance.
+By default, MCP connects to Broforce on the same machine. Configure remote hosts, ports and process scope as described above. Log paths are independent and do not change with `configure_connection`. After the remote game exits, MCP cannot inspect that instance.
 
 ## Test Scripts
 

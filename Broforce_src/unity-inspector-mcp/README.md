@@ -8,7 +8,7 @@
 
 1. 已安装 Unity Inspector Mod；使用游戏端工具前需在 Broforce 中启用
 2. Node.js 18+ 已安装
-3. 调用游戏端工具时，Unity 游戏必须正在运行，且 TCP 服务已启动；MCP 的目标地址、端口和口令应与游戏面板一致（默认 `127.0.0.1:9999`）。`connection_status` 和离线测试不要求启动游戏。
+3. 调用游戏端工具时，Unity 游戏必须正在运行，且 TCP 服务已启动；MCP 的目标地址和端口应与游戏面板一致（默认 `127.0.0.1:9999`），不需要口令。`connection_status` 和离线测试不要求启动游戏。
 
 ## 安装
 
@@ -47,10 +47,12 @@ node wrapper.js
 游戏面板更改端口后，调用 MCP 工具 `configure_connection`，例如：
 
 ```json
-{"host":"127.0.0.1","port":19999,"token":"","testConnection":true}
+{"host":"127.0.0.1","port":19999,"testConnection":true}
 ```
 
 可分别修改 `host`、`port`、`token` 和 `connectTimeoutMs`（100–30000ms）；省略的字段保留原值。工具会断开旧连接并默认发送 `ping` 检查新目标，返回 `reachable` 和失败原因。设置 `testConnection:false` 则只更新配置。`connection_status` 可查看目标、连接状态和待处理请求数，不会返回口令；其中 `connected` 只表示 TCP 状态，实际可用性以 `ping` 或 `reachable` 为准。运行时修改在当前 MCP 进程内有效，调用 `restart_server` 后恢复环境变量配置。
+
+`token` 和 `UNITY_INSPECTOR_TOKEN` 仅为连接旧版游戏端保留。新版游戏端已移除口令校验，忽略客户端附带的 `token`，连接时无需配置。
 
 连接使用唯一请求 ID 和统一的 UTF-8 单行 JSON 解码器，支持并发与 TCP 分包/合包；迟到响应不会交给新请求。不再根据本机进程轮询断言游戏崩溃，连接失败会显示目标地址和端口。连接超时默认为 5 秒；常规命令为 7 秒，代码/脚本编译执行为 35 秒，截图为 10 秒，卸载为 17 秒。
 
@@ -61,12 +63,11 @@ node wrapper.js
 ```text
 UNITY_INSPECTOR_HOST=192.0.2.10
 UNITY_INSPECTOR_PORT=9999
-UNITY_INSPECTOR_TOKEN=<与游戏面板一致的口令>
 UNITY_INSPECTOR_PROCESS_SCOPE=remote
 UNITY_INSPECTOR_UMM_LOG_PATH=\\192.0.2.10\game-share\Broforce\profiles\Default\UMM\Core\Log.txt
 ```
 
-远程机器上必须启用 Unity Inspector Mod，在面板勾选“允许局域网/穿透连接”、设置口令并应用。默认只监听 `127.0.0.1`，启用远程后监听 `0.0.0.0`；转发协议应选择 TCP。口令必须与 MCP 一致，本机默认可不设口令。认证不提供加密，跨公网使用时建议通过加密隧道。
+远程机器上必须启用 Unity Inspector Mod，在面板勾选“允许局域网/穿透连接”并应用。默认只监听 `127.0.0.1`，启用远程后监听 `0.0.0.0`；转发协议应选择 TCP。本机和远程连接均不需要口令。
 
 `configure_connection` 只修改调试连接，不更改进程管理范围、启动任务或日志路径。远程启动仍需预先配置远程任务；远程目标下 `stop_game` 会提示在目标机器关闭游戏，不会结束本机游戏，也不支持自动远程重启。端口转发到本机回环地址时，用 `UNITY_INSPECTOR_PROCESS_SCOPE=remote` 标明远程进程。远程计划任务的配置见 [内网游戏端启动指南](docs/三方图联机进入与内网游戏端启动方案-2026-10-06.md)。
 
@@ -204,14 +205,14 @@ MCP 服务器充当 AI 客户端与 Unity 游戏之间的桥梁，将 MCP 工具
 
 ### 连接问题
 
-如果在 WSL 中运行且无法连接，MCP 会尝试检测 Windows 主机 IP，也可用 `ip route show default` 核对。新版游戏默认仅监听 Windows 回环地址，不能直接通过主机网卡 IP 访问；可在 Windows 运行 Node.js 连接 `127.0.0.1`，或在游戏面板允许局域网连接、设置口令，再配置对应主机 IP 和口令。
+如果在 WSL 中运行且无法连接，MCP 会尝试检测 Windows 主机 IP，也可用 `ip route show default` 核对。新版游戏默认仅监听 Windows 回环地址，不能直接通过主机网卡 IP 访问；可在 Windows 运行 Node.js 连接 `127.0.0.1`，或在游戏面板允许局域网连接，再配置对应主机 IP 和端口。
 
 ### 服务器无响应
 
 1. 调用对应端点的 `connection_status` 核对目标地址和端口。
 2. 检查目标游戏已运行、Unity Inspector Mod 已启用，面板显示服务“运行中”；未运行时点击“启动服务”。
-3. 按面板实际端口配置 MCP；`9999` 是默认值。远程连接还需允许局域网连接并配置相同口令。
-4. 调用 `configure_connection` 测试新配置，或用 `ping` 验证；`Authentication failed` 应核对口令，TCP 连接成功不代表认证成功。
+3. 按面板实际端口配置 MCP；`9999` 是默认值。远程连接还需允许局域网连接，无需口令。
+4. 调用 `configure_connection` 测试新配置，或用 `ping` 验证。若旧版游戏端返回 `Authentication failed`，先部署新版游戏端。
 
 新版不再通过本机进程轮询报告 `Game process died`。旧服务若仍返回该提示，先重载服务并用同一端点的 `ping`、`game_state` 复核，不凭该提示判定崩溃。命令超时可能发生在操作已开始之后，重试会改变状态的操作前先检查游戏状态。
 
@@ -223,7 +224,7 @@ MCP 服务器充当 AI 客户端与 Unity 游戏之间的桥梁，将 MCP 工具
 
 Unity Inspector Mod 也会将其错误写入该 UMM 日志。MCP 连接消息写入 MCP 进程的标准错误流，通常由 MCP 客户端显示，而不是保存为单独的游戏日志。
 
-默认情况下，MCP 连接同一台机器上的 Broforce。远端目标应按上文配置地址、端口、口令和进程范围；日志路径独立配置，不会随 `configure_connection` 自动切换。远程游戏退出后，MCP 无法继续检查该实例。
+默认情况下，MCP 连接同一台机器上的 Broforce。远端目标应按上文配置地址、端口和进程范围；日志路径独立配置，不会随 `configure_connection` 自动切换。远程游戏退出后，MCP 无法继续检查该实例。
 
 ## 测试脚本
 

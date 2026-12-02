@@ -2,7 +2,7 @@
 
 Runtime C# scripts that compile and execute inside the Unity game process via the MCP tool.
 
-Configure the target through that MCP service's `configure_connection`, then verify it with `ping`. Port `9999` is the default; match the game's saved port and token. See the [MCP connection guide](../../README.en.md#runtime-connection-settings). `run_test_script` handles JSON game commands, while `execute_script` reads and sends C# source from this library.
+Configure the target host and port through that MCP service's `configure_connection`, then verify it with `ping`. Port `9999` is the default; match the game's actual listening port. The current game server does not require a token. See the [MCP connection guide](../../README.en.md#runtime-connection-settings). `run_test_script` handles JSON game commands, while `execute_script` reads and sends C# source from this library.
 
 ## Script Format
 

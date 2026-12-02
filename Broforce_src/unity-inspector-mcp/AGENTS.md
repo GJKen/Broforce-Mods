@@ -47,11 +47,11 @@ AI 客户端 --stdio/MCP--> wrapper.js --stdio--> index.js --TCP:9999--> Unity I
 
 不再通过本机进程轮询推断游戏崩溃。仅根据 TCP 连接状态与命令超时报告错误，不能把远端断开直接解释为崩溃。
 
-## 连接配置与认证
+## 连接配置
 
 - `configure_connection` 可运行时更新 host/port/token 及 `connectTimeoutMs`（100–30000ms），默认通过 `ping` 测试；`testConnection:false` 只更新配置。`connection_status` 不连接游戏、不返回口令，`connected` 仅表示 TCP 连接状态，实际可用性以 `ping` 或 `reachable` 为准。修改只在当前进程内生效。
-- 持久配置：`UNITY_INSPECTOR_HOST`、`UNITY_INSPECTOR_PORT`、`UNITY_INSPECTOR_TOKEN`。游戏端默认只监听回环地址，远程监听必须设置口令。
-- 请求顶层可携带 `token`；禁止在日志或状态结果中打印该字段或完整请求源码。游戏端上限 8 连接、1 MiB 请求，客户端上限 64 待处理请求。
+- 持久配置：`UNITY_INSPECTOR_HOST`、`UNITY_INSPECTOR_PORT`。游戏端默认只监听回环地址；本机和远程连接均不使用口令。客户端的 `token` / `UNITY_INSPECTOR_TOKEN` 仅为连接旧版游戏端保留，新版游戏端忽略该字段，不设置默认口令。
+- 不在日志或状态结果中打印旧版连接的 `token` 或完整请求源码。游戏端上限 8 连接、1 MiB 请求，客户端上限 64 待处理请求。
 - `npm test` 运行传输及实际 stdio 工具集成测试，不需要游戏。
 
 ## C# 脚本系统（Node.js 侧）
@@ -69,3 +69,8 @@ AI 客户端 --stdio/MCP--> wrapper.js --stdio--> index.js --TCP:9999--> Unity I
 - 本机 `stop_game`：Windows 使用 `taskkill`，非 Windows 使用 `pkill`。远程目标不支持该工具终止游戏，也不支持自动远程重启，需在目标机器关闭游戏。
 - `UNITY_INSPECTOR_PROCESS_SCOPE=remote` 用于标明远程进程，尤其是隧道入口为本机回环地址时；`configure_connection` 不修改进程管理、启动任务或日志路径。
 - `read_log` / `watch_log` 优先使用 `UNITY_INSPECTOR_UMM_LOG_PATH`，未配置或路径不可访问时才尝试内置的 `Default` profile 路径。
+
+## 独立脚本与本机双端联机
+
+- 双端启动入口及环境变量配置见 [脚本说明](scripts/README.md)。机器地址、账户及本地任务材料不写入公开源码或指南；本机默认值可放在 Git 排除的 `start-dual-workshop.local.cmd` 中，不能随代码提交。
+- 普通 Node.js 脚本可直接导入 `unity-connection.js` 的 `UnityConnection`，无需 AI 客户端或 MCP 服务。TCP `execute_script` 须发送本地读取的源码及参数；进程启动由脚本调用快捷方式或远程计划任务，不能把 `launch_game` 当作游戏端 TCP 方法。
