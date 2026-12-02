@@ -48,7 +48,7 @@ namespace Unity_Inspector_Mod
             };
         }
 
-        public string HandleMessage( string message, string requiredToken = "", Func<bool> cancelled = null )
+        public string HandleMessage( string message, Func<bool> cancelled = null )
         {
             string id = null;
             var previousCancellation = MainThreadDispatcher.RequestCancelled;
@@ -60,8 +60,6 @@ namespace Unity_Inspector_Mod
                 var method = request["method"]?.ToString();
                 var parameters = request["params"] as JObject;
 
-                if ( !string.IsNullOrEmpty( requiredToken ) && !TokensEqual( requiredToken, request["token"]?.ToString() ) )
-                    return CreateErrorResponse( id, "Authentication failed: check the Unity Inspector access token" );
                 if ( !Main.enabled || (cancelled != null && cancelled()) )
                     return CreateErrorResponse( id, "Unity Inspector is disabled or the request disconnected" );
 
@@ -101,14 +99,6 @@ namespace Unity_Inspector_Mod
                 return CreateErrorResponse( id, $"Internal error: {ex.Message}" );
             }
             finally { MainThreadDispatcher.RequestCancelled = previousCancellation; }
-        }
-
-        private static bool TokensEqual( string expected, string actual )
-        {
-            if ( actual == null || expected.Length != actual.Length ) return false;
-            int difference = 0;
-            for ( int i = 0; i < expected.Length; i++ ) difference |= expected[i] ^ actual[i];
-            return difference == 0;
         }
 
         private string CreateSuccessResponse( string id, object result )

@@ -14,7 +14,6 @@ namespace Unity_Inspector_Mod
         public static Settings settings;
         public static TcpServer server;
         private static string serverPortInput;
-        private static string serverTokenInput;
         private static bool allowRemoteInput;
         private static Harmony harmony;
         private static string serverMessageChinese;
@@ -30,7 +29,6 @@ namespace Unity_Inspector_Mod
             settings = Settings.Load<Settings>( modEntry );
             mod = modEntry;
             serverPortInput = settings.serverPort.ToString( CultureInfo.InvariantCulture );
-            serverTokenInput = settings.accessToken ?? "";
             allowRemoteInput = settings.allowRemoteConnections;
             Activate();
             return true;
@@ -80,11 +78,7 @@ namespace Unity_Inspector_Mod
             }
 
             allowRemoteInput = GUILayout.Toggle( allowRemoteInput,
-                Text( "允许局域网/穿透连接（需要口令）", "Allow LAN/tunnel connections (token required)" ) );
-            GUILayout.BeginHorizontal();
-            GUILayout.Label( Text( "连接口令：", "Access token:" ), GUILayout.Width( 150 ) );
-            serverTokenInput = GUILayout.PasswordField( serverTokenInput ?? "", '*', 256, GUILayout.Width( 280 ) );
-            GUILayout.EndHorizontal();
+                Text( "允许局域网/穿透连接", "Allow LAN/tunnel connections" ) );
 
             GUILayout.BeginHorizontal();
             GUILayout.Label( Text( "端口（1-65535）：", "Port (1-65535):" ), GUILayout.Width( 150 ) );
@@ -99,8 +93,8 @@ namespace Unity_Inspector_Mod
                 ApplyPort( false );
             }
             GUILayout.EndHorizontal();
-            GUILayout.Label( Text( "默认仅本机连接。应用后，在 MCP 调用 configure_connection 设置相同的地址、端口和口令。",
-                "Local connections only by default. After applying, use MCP configure_connection with the matching host, port and token." ) );
+            GUILayout.Label( Text( "默认仅本机连接。应用后，在 MCP 调用 configure_connection 设置对应的地址和端口。",
+                "Local connections only by default. After applying, use MCP configure_connection with the matching host and port." ) );
             string serverMessage = Text( serverMessageChinese, serverMessageEnglish );
             if ( !string.IsNullOrEmpty( serverMessage ) )
             {
@@ -219,23 +213,12 @@ namespace Unity_Inspector_Mod
             }
 
             string address = allowRemoteInput ? "0.0.0.0" : "127.0.0.1";
-            string token = serverTokenInput ?? "";
-            if ( token.Length > 256 || (allowRemoteInput && string.IsNullOrEmpty( token )) )
-            {
-                SetServerMessage( "远程监听需要连接口令，长度不得超过 256 个字符。",
-                    "Remote listening requires an access token, at most 256 characters." );
-                return false;
-            }
-
             bool running = server != null && server.IsRunning;
-            if ( running && server.Port == port && server.ListenAddress == address )
-            {
-                server.UpdateToken( token );
-            }
-            else if ( running || startIfStopped )
+            if ( (running || startIfStopped) &&
+                (!running || server.Port != port || server.ListenAddress != address) )
             {
                 var previous = server;
-                var replacement = new TcpServer( port, address, token );
+                var replacement = new TcpServer( port, address );
                 bool stoppedPrevious = running && previous.Port == port;
                 try
                 {
@@ -263,7 +246,6 @@ namespace Unity_Inspector_Mod
 
             settings.serverPort = port;
             settings.allowRemoteConnections = allowRemoteInput;
-            settings.accessToken = token;
             serverPortInput = port.ToString( CultureInfo.InvariantCulture );
             if ( server != null && server.IsRunning )
             {
@@ -302,7 +284,6 @@ namespace Unity_Inspector_Mod
         public bool autoStartServer = true;
         public bool useChinese = true;
         public bool allowRemoteConnections = false;
-        public string accessToken = "";
 
         public override void Save( UnityModManager.ModEntry modEntry )
         {

@@ -61,12 +61,12 @@ Mod 面板默认使用中文；顶部点击 `English` / `中文` 按钮可即时
 MCP 提供 `configure_connection` 工具，可直接切换目标，无需重启客户端。例如游戏改为 `19999` 后，调用该工具并传入：
 
 ```json
-{"host":"127.0.0.1","port":19999,"token":"","testConnection":true}
+{"host":"127.0.0.1","port":19999,"testConnection":true}
 ```
 
-`connection_status` 可查看当前目标和 TCP 状态，不连接游戏、不返回口令；实际可用性需用 `ping` 或 `configure_connection` 的 `reachable` 确认。工具修改在当前 MCP 进程内有效，`restart_server` 后恢复环境变量 `UNITY_INSPECTOR_HOST`、`UNITY_INSPECTOR_PORT`、`UNITY_INSPECTOR_TOKEN` 的配置。游戏监听设置和 MCP 目标需要分别应用；面板显示的是游戏实际监听地址和端口。
+`connection_status` 可查看当前目标和 TCP 状态，不连接游戏；实际可用性需用 `ping` 或 `configure_connection` 的 `reachable` 确认。工具修改在当前 MCP 进程内有效，`restart_server` 后恢复环境变量 `UNITY_INSPECTOR_HOST`、`UNITY_INSPECTOR_PORT` 的配置。游戏监听设置和 MCP 目标需要分别应用；面板显示的是游戏实际监听地址和端口。
 
-默认只监听 `127.0.0.1`。需要局域网或 TCP 内网穿透时，勾选“允许局域网/穿透连接”，填写连接口令后应用；此时监听 `0.0.0.0`，MCP 的 `token` 必须一致。本机连接也可选配口令。修改口令会断开旧连接；同端口切换监听地址需要重启监听，失败时尝试恢复原监听，已有连接需要重连。口令按 UMM 设置保存在本机 XML 中，不应提交到 Git。
+默认只监听 `127.0.0.1`。需要局域网或 TCP 内网穿透时，勾选“允许局域网/穿透连接”并应用，此时监听 `0.0.0.0`。游戏连接不使用口令；旧设置中的 `accessToken` 和旧客户端附带的 `token` 均被忽略。同端口切换监听地址需要重启监听，失败时尝试恢复原监听，已有连接需要重连。
 
 Windows 下可以先检查端口（修改后替换示例中的 `9999`）：
 
@@ -86,7 +86,6 @@ Unity Inspector Mod 的连接、脚本和运行时错误仍会写入 UMM 日志�
 
 MCP 自身的连接信息通过标准错误输出返回给 MCP 客户端。`read_log` 和 `watch_log` 优先使用 `UNITY_INSPECTOR_UMM_LOG_PATH`，未设置或路径不可访问时尝试内置的 `Default` profile 路径。使用 `profiles\Broforce` 等自定义 profile 时，将该变量设为实际 `Core\Log.txt` 路径；远端日志需要使用 MCP 进程可访问的路径。
 
-口令认证不提供传输加密；跨公网调试建议通过 Tailscale、ZeroTier 或其他加密隧道连接。
 
 ## 调度、清理与验证
 

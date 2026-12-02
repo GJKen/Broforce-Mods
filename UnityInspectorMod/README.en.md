@@ -61,12 +61,12 @@ Enter a port in `Port (1-65535)` and click `Apply Settings` to switch while the 
 Use the MCP `configure_connection` tool to change the target without restarting the client. For example, after changing the game port to `19999`, pass:
 
 ```json
-{"host":"127.0.0.1","port":19999,"token":"","testConnection":true}
+{"host":"127.0.0.1","port":19999,"testConnection":true}
 ```
 
-`connection_status` reports the target and TCP state without connecting or revealing the token; verify usability with `ping` or the `reachable` result from `configure_connection`. Runtime changes last for this MCP process; `restart_server` restores the `UNITY_INSPECTOR_HOST`, `UNITY_INSPECTOR_PORT` and `UNITY_INSPECTOR_TOKEN` environment configuration. Apply the game listener settings and MCP target separately.
+`connection_status` reports the target and TCP state without connecting; verify usability with `ping` or the `reachable` result from `configure_connection`. Runtime changes last for this MCP process; `restart_server` restores the `UNITY_INSPECTOR_HOST` and `UNITY_INSPECTOR_PORT` environment configuration. Apply the game listener settings and MCP target separately.
 
-The listener defaults to `127.0.0.1`. For LAN or TCP tunnel access, enable `Allow LAN/tunnel connections`, enter an access token and apply. This listens on `0.0.0.0` and requires the same MCP token. Local connections can also use a token. Rotating the token disconnects existing clients. Changing the listening address on the same port restarts the listener and attempts rollback on failure; old clients must reconnect. UMM stores the token in the local settings XML, which must not be committed.
+The listener defaults to `127.0.0.1`. For LAN or TCP tunnel access, enable `Allow LAN/tunnel connections` and apply to listen on `0.0.0.0`. Game connections do not use a token; legacy `accessToken` settings and client-supplied `token` fields are ignored. Changing the listening address on the same port restarts the listener and attempts rollback on failure; old clients must reconnect.
 
 On Windows, the port can be checked first (replace `9999` if changed):
 
@@ -86,7 +86,6 @@ Connection, script, and runtime errors from Unity Inspector Mod are still writte
 
 MCP connection information is returned through standard error. `read_log` and `watch_log` prefer `UNITY_INSPECTOR_UMM_LOG_PATH`, then try built-in `Default` profile paths if unset or inaccessible. For a custom profile such as `profiles\Broforce`, set this variable to the actual `Core\Log.txt`; remote logs need a path readable by the MCP process.
 
-Token authentication does not encrypt traffic. Use Tailscale, ZeroTier or another encrypted tunnel for access across the Internet.
 
 ## Scheduling, cleanup and verification
 

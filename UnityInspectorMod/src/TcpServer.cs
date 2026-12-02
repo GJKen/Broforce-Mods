@@ -15,7 +15,6 @@ namespace Unity_Inspector_Mod
         private volatile bool isRunning;
         private readonly int port;
         private readonly IPAddress listenAddress;
-        private volatile string accessToken;
         public const int MaxClients = 8;
         public const int MaxRequestCharacters = 1024 * 1024;
         private readonly List<ClientHandler> clients = new List<ClientHandler>();
@@ -29,13 +28,10 @@ namespace Unity_Inspector_Mod
             get { lock ( clients ) return clients.Count; }
         }
 
-        public TcpServer( int port, string address = "127.0.0.1", string token = "" )
+        public TcpServer( int port, string address = "127.0.0.1" )
         {
             this.port = port;
             this.listenAddress = IPAddress.Parse( address );
-            this.accessToken = token ?? "";
-            if ( !IPAddress.IsLoopback( listenAddress ) && string.IsNullOrEmpty( accessToken ) )
-                throw new ArgumentException( "Remote listening requires an access token" );
             this.messageHandler = new MessageHandler();
         }
 
@@ -132,21 +128,9 @@ namespace Unity_Inspector_Mod
             lock ( clients ) clients.Remove( client );
         }
 
-        public void UpdateToken( string token )
-        {
-            token = token ?? "";
-            if ( !IPAddress.IsLoopback( listenAddress ) && string.IsNullOrEmpty( token ) )
-                throw new ArgumentException( "Remote listening requires an access token" );
-            if ( accessToken == token ) return;
-            accessToken = token;
-            ClientHandler[] snapshot;
-            lock ( clients ) snapshot = clients.ToArray();
-            foreach ( var client in snapshot ) client.Disconnect();
-        }
-
         internal string ProcessMessage( string message, Func<bool> cancelled )
         {
-            return messageHandler.HandleMessage( message, accessToken, cancelled );
+            return messageHandler.HandleMessage( message, cancelled );
         }
     }
 

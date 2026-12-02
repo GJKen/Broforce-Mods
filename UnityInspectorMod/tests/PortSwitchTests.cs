@@ -243,28 +243,19 @@ public static class PortSwitchTests
         Invoke("OnGUI");
         Check(!InspectorMain.settings.useChinese, "Language button must switch back to English");
 
-        bool refused = false;
-        try { new TcpServer(port, "0.0.0.0"); } catch (ArgumentException) { refused = true; }
-        Check(refused, "Remote listener must require a token");
         SetInput("allowRemoteInput", true);
-        SetInput("serverTokenInput", "");
-        Check(!Apply(port.ToString(), false) && InspectorMain.server.ListenAddress == "127.0.0.1",
-            "Invalid remote configuration must keep the working local listener");
-        SetInput("serverTokenInput", "test-only-token");
         Check(Apply(port.ToString(), false) && InspectorMain.server.ListenAddress == "0.0.0.0",
-            "Same-port address change must restart the listener successfully");
+            "Remote listening must work without a token on the same port");
         using (var client = new TcpClient("127.0.0.1", port))
         {
             Ping(client);
-            SetInput("serverTokenInput", "new-test-token");
-            Check(Apply(port.ToString(), false), "Token rotation must succeed on the same endpoint");
-            bool closed;
-            try { closed = client.GetStream().ReadByte() == -1; } catch (IOException) { closed = true; }
-            Check(closed, "Changing a token must disconnect previous clients");
+            var remote = InspectorMain.server;
+            Check(Apply(port.ToString(), false) && ReferenceEquals(remote, InspectorMain.server),
+                "Reapplying remote settings must preserve the listener");
+            Ping(client);
         }
         SetInput("allowRemoteInput", false);
-        SetInput("serverTokenInput", "");
-        Check(Apply(port.ToString(), false), "Local listener must allow clearing the token");
+        Check(Apply(port.ToString(), false), "Switching back to local listening must succeed");
         var clients = new List<TcpClient>();
         try
         {
@@ -394,7 +385,7 @@ public static class PortSwitchTests
 
 namespace Unity_Inspector_Mod
 {
-    public class MessageHandler { public string HandleMessage(string message, string token = "", Func<bool> cancelled = null) { return "pong"; } }
+    public class MessageHandler { public string HandleMessage(string message, Func<bool> cancelled = null) { return "pong"; } }
     public static class ScriptManager { public static int Cleanups; public static void UnloadAll() { Cleanups++; } }
     public static class CodeExecutor { public static int Cleanups; public static void Cleanup() { Cleanups++; } }
     public static class ScriptCompiler { public static int Cleanups; public static void Cleanup() { Cleanups++; } }
