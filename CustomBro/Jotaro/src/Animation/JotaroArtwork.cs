@@ -119,6 +119,15 @@ namespace JotaroMod
                     }
                 }
             }
+            // The body supplies the raised gripping arm. Copy only Neo's free
+            // resting sleeve/hand, keeping the native gun placement (+4, 0).
+            int freeArmX = 54 % 32 * 32;
+            int freeArmY = texture.height - (54 / 32 + 1) * 32;
+            for (int row = 0; row < 32; row++)
+                for (int column = 0; column < 32; column++)
+                    pixels[(freeArmY + row) * texture.width + freeArmX + column] =
+                        column < 16 ? pixels[(texture.height - 32 + row) * texture.width + column] :
+                        new Color32(0, 0, 0, 0);
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
             texture.name = "Jotaro gun-patch.png";

@@ -27,6 +27,7 @@ namespace JotaroMod
         private StarPlatinum stand;
         private StandVoice voice;
         private bool standBarrage;
+        private readonly ZiplineAttackState ziplineAttack = new ZiplineAttackState();
         private readonly HashSet<object> punchHits = new HashSet<object>();
         private readonly HashSet<object> knifeHits = new HashSet<object>();
 
@@ -152,6 +153,7 @@ namespace JotaroMod
 
         protected override void UseFire()
         {
+            if (ziplineAttack.Active && attachedToZipline != null) return;
             if (HasMookPickup) return;
             if (stand != null && stand.SuppressNativeAttack) return;
             base.UseFire();
@@ -174,6 +176,7 @@ namespace JotaroMod
             standBarrage = suppressNativeAttack;
             voice.SetBarrage(active);
             if (!suppressNativeAttack) return;
+            ziplineAttack.Cancel();
             // Suppressing UseFire alone leaves the preceding native punch alive.
             gunFrame = 0;
             gunCounter = 0f;
@@ -186,10 +189,10 @@ namespace JotaroMod
 
         protected override void FireWeapon(float x, float y, float xSpeed, float ySpeed)
         {
-            // Keep Neo's zipline detach/dash and normal punch presentation.
-            if (attachedToZipline != null) { base.FireWeapon(x, y, xSpeed, ySpeed); return; }
+            // Use our punch on ziplines too; Neo's FireWeapon detaches and dashes.
             Map.HurtWildLife(x + transform.localScale.x * 13f, y + 5f, 12f);
             gunFrame = 1;
+            if (attachedToZipline != null && !ziplineAttack.Begin()) return;
             punchingIndex++;
             gunCounter = 0f;
             SetGunFrame();
@@ -297,11 +300,45 @@ namespace JotaroMod
             if (voice != null && !standBarrage) voice.PlayHit();
         }
 
+        protected override void RunGun()
+        {
+            if (!ziplineAttack.Active) { base.RunGun(); return; }
+            ziplineAttack.Advance(t, attachedToZipline != null && health > 0 &&
+                !usingSpecial && !doingMelee && !HasMookPickup && !IsIncapacitated());
+            if (!ziplineAttack.Active)
+            {
+                gunFrame = 0;
+                gunCounter = 0f;
+                if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialNormal;
+                return;
+            }
+            gunFrame = 1;
+            ActivateGun();
+            if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialArmless;
+        }
+
+        protected override void AnimateZipline()
+        {
+            base.AnimateZipline();
+            if (!ziplineAttack.Active) return;
+            sprite.SetLowerLeftPixel((23 + Mathf.Clamp(frame, 0, 5)) * spritePixelWidth, spritePixelHeight * 4);
+            ActivateGun();
+        }
+
         private void SyncBodyAndArms()
         {
             Vector2 pixel = sprite.lowerLeftPixel;
             int body = (Mathf.RoundToInt(pixel.y / spritePixelHeight) - 1) * 32 +
                 Mathf.RoundToInt(pixel.x / spritePixelWidth);
+            if (ziplineAttack.Active && attachedToZipline != null)
+            {
+                ActivateGun();
+                SetGunPosition(0f, 0f);
+                int cell = ziplineAttack.Cell;
+                gunSprite.SetLowerLeftPixel(cell % 32 * gunSpritePixelWidth, (cell / 32 + 1) * gunSpritePixelHeight);
+                if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialArmless;
+                return;
+            }
             if (JotaroAnimation.HasTraversalArms(body, gunFrame))
             {
                 DeactivateGun();
@@ -311,6 +348,8 @@ namespace JotaroMod
             }
 
             int restingArms = JotaroAnimation.RestingArms(body);
+            bool hanging = body >= 119 && body <= 124;
+            if (hanging) ActivateGun();
             if (restingArms < 0 || !gunSprite.gameObject.activeSelf || hasBeenCoverInAcid)
                 return;
             // Preserve Neo's return-zone pose and its native material handling.
@@ -319,7 +358,7 @@ namespace JotaroMod
 
             if (JotaroAnimation.IsCrouching(body))
                 SetGunPosition(2f, -1f);
-            else if (body == 0 || (body >= 32 && body <= 39))
+            else if (body == 0 || (body >= 32 && body <= 39) || hanging)
                 SetGunPosition(0f, 0f);
             else if (body >= 96 && body <= 103)
                 SetGunPosition(1f, 0f);

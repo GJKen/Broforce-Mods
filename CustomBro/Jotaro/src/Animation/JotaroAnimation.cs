@@ -10,11 +10,9 @@ namespace JotaroMod
 
         internal static bool HasTraversalArms(int body, int gunFrame)
         {
-            // The six hanging/zipline transition poses already contain the free
-            // arm. Show the independent layer only while actually punching.
+            // Single-handed hanging (119-124) still needs the free arm layer.
             return (body >= 76 && body <= 95) ||
                 (body >= 107 && body <= 118) ||
-                (body >= 119 && body <= 124 && gunFrame == 0) ||
                 (body >= 160 && body <= 170);
         }
 
@@ -26,6 +24,7 @@ namespace JotaroMod
             if (body >= 64 && body <= 75) return body;
             if (body >= 32 && body <= 47) return body;
             if (body >= 96 && body <= 103) return body - 64;
+            if (body >= 119 && body <= 124) return 54;
             // Push, hanging, melee and special poses retain their native layers.
             return -1;
         }
