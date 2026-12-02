@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
 
@@ -9,6 +10,37 @@ namespace TestMod
     public static partial class Plugin
     {
         private static SmallerHudController _smallerHudController;
+
+        public static void SetAvatarIdleFlashEnabled(bool enabled)
+        {
+            if (Settings == null) return;
+            Settings.EnableAvatarIdleFlash = enabled;
+            SaveSettings(ModEntry);
+        }
+
+        internal static void FlashIdleAvatar(int playerNum, float time, bool primaryAvatar)
+        {
+            if (Settings.EnableAvatarIdleFlash)
+                HeroController.FlashAvatar(playerNum, time, primaryAvatar);
+        }
+
+        [HarmonyPatch(typeof(TestVanDammeAnim), "ShowStartBubble")]
+        private static class AvatarIdleFlashPatch
+        {
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            {
+                var original = typeof(HeroController).GetMethod("FlashAvatar");
+                var replacement = typeof(Plugin).GetMethod("FlashIdleAvatar", BindingFlags.Static | BindingFlags.NonPublic);
+                foreach (var instruction in instructions)
+                {
+                    // Keep the player marker, firing expressions and other HUD
+                    // notifications; only gate this method's brightness flashes.
+                    if (instruction.opcode == OpCodes.Call && original.Equals(instruction.operand))
+                        instruction.operand = replacement;
+                    yield return instruction;
+                }
+            }
+        }
 
         public static bool IsSmallerHudEnabled
         {

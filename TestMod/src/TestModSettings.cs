@@ -22,6 +22,7 @@ namespace TestMod
         public int TargetFrameRate;
         public bool DisableVSync;
         public bool EnableSmallerHud;
+        public bool EnableAvatarIdleFlash;
         public int HudScaleLevel;
         public int HudOffsetX;
         public int HudOffsetY;

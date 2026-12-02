@@ -398,6 +398,14 @@ namespace TestMod
             DrawPageHeading(chinese ? "HUD调整" : "HUD Settings",
                 chinese ? "选择 P1～P4，分别调整每名玩家 HUD 的大小和位置。" :
                 "Select P1–P4 to adjust each player's HUD size and position independently.");
+            BeginSettingsSection(chinese ? "头像提示" : "Portrait notifications");
+            var idleFlash = GUILayout.Toggle(Settings.EnableAvatarIdleFlash,
+                chinese ? "启用头像闲置闪烁" : "Enable idle portrait flashing", _uiStyles.Toggle);
+            if (idleFlash != Settings.EnableAvatarIdleFlash) SetAvatarIdleFlashEnabled(idleFlash);
+            GUILayout.Label(chinese ? "默认关闭。控制所有玩家的原版闲置头像闪烁，独立于 HUD 缩放开关；开火表情和玩家标记仍保留。仅影响本机，设置会保存。" :
+                "Off by default. Controls native idle portrait flashing for all players, independently of HUD scaling. Firing expressions and player markers are preserved. Local display only; saved between sessions.", _uiStyles.Help);
+            GUILayout.EndVertical();
+            GUILayout.Space(10f);
             BeginSettingsSection(chinese ? "玩家 HUD 大小与位置" : "Player HUD size and position");
             var enabled = GUILayout.Toggle(Settings.EnableSmallerHud,
                 chinese ? "启用 HUD 调整" : "Enable HUD adjustment", _uiStyles.Toggle);
