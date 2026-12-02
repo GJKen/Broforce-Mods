@@ -50,6 +50,20 @@ namespace JotaroMod
             return current == null || current.state.CanActivate(actor.GetInstanceID());
         }
 
+        internal static bool CanEndEarly(Jotaro actor)
+        {
+            return current != null && current.state.CanEndEarly(actor.GetInstanceID());
+        }
+
+        internal static void EndEarly(Jotaro actor, AudioClip clip)
+        {
+            if (current == null || !current.state.TryEndEarly(actor.GetInstanceID())) return;
+            foreach (Jotaro jotaro in FindObjectsOfType<Jotaro>()) jotaro.CancelTimeStopCast();
+            if (current.visual != null) current.visual.Release(clip);
+            else if (clip != null) Sound.GetInstance().PlaySoundEffect(clip, 1f, 1f);
+            current.BeginRecovery();
+        }
+
         internal static void InstallPatches()
         {
             if (harmony != null) return;
@@ -145,6 +159,9 @@ namespace JotaroMod
 
         private void Update()
         {
+            // Destroy is deferred until the end of the frame. An immediate
+            // end from native hero input must not let this old clock recast.
+            if (current != this) return;
             bool paused = PauseController.pauseStatus != PauseStatus.UnPaused || Time.timeScale <= 0f;
             if (paused != audioPaused)
             {
@@ -153,6 +170,7 @@ namespace JotaroMod
                 JotaroAudio.SetPaused(activationEffectAudio, paused);
             }
             if (paused) return;
+            if (PollSpecials()) return;
             if (state.IsRecovering)
             {
                 // The visual owns the outro clock. Unlock only after it has
@@ -180,7 +198,6 @@ namespace JotaroMod
             state.Advance(Time.unscaledDeltaTime);
             if (!state.Active) { BeginRecovery(); return; }
             if (state.Revision != frozenRevision) RefreshFrozenWorld();
-            PollFrozenSpecials();
             scanDelay -= Time.unscaledDeltaTime;
             if (scanDelay <= 0f)
             {
@@ -190,23 +207,27 @@ namespace JotaroMod
             if (visual != null) visual.SetState(state.IsActivating, state.Remaining);
         }
 
-        private void PollFrozenSpecials()
+        private bool PollSpecials()
         {
-            if (state.IsActivating || state.IsRecovering) return;
+            if (state.IsRecovering) return false;
             foreach (Player player in HeroController.players)
             {
                 if (player == null || player.character == null || player.UsingBotBrain ||
                     player.controllerNum == NewChatController.ChatControlledBy) continue;
                 TestVanDammeAnim hero = player.character;
-                if (!hero.IsMine || !hero.IsAlive() || state.CanMove(hero.GetInstanceID()) ||
+                if (!hero.IsMine || !hero.IsAlive() ||
                     !(hero is Jotaro || hero is TimeBroVanDamme) ||
                     !InputReader.IsControllerPressingSpecial(player.controllerNum)) continue;
                 Jotaro jotaro = hero as Jotaro;
+                if (jotaro != null && state.CanEndEarly(hero.GetInstanceID()) &&
+                    jotaro.TryEndTimeStop()) return true;
+                if (state.IsActivating || state.CanMove(hero.GetInstanceID())) continue;
                 if (jotaro != null) jotaro.TryActivateTimeStop();
                 else if (hero.SpecialAmmo > 0) timeBroUseSpecial.Invoke(hero, null);
                 else HeroController.FlashSpecialAmmo(hero.playerNum);
                 if (state.IsActivating) break;
             }
+            return false;
         }
 
         private static bool HandleTimeBroSpecial(TimeBroVanDamme __instance)
@@ -313,7 +334,7 @@ namespace JotaroMod
         private void BeginRecovery()
         {
             if (visual == null) { Finish(); return; }
-            state.BeginRecovery();
+            if (!state.IsRecovering) state.BeginRecovery();
             activationAudio.Stop();
             activationEffectAudio.Stop();
             visual.Release();
@@ -322,6 +343,7 @@ namespace JotaroMod
 
         private void Finish()
         {
+            foreach (Jotaro jotaro in FindObjectsOfType<Jotaro>()) jotaro.EndMookPickup();
             current = null;
             activationAudio.Stop();
             activationEffectAudio.Stop();
@@ -356,6 +378,7 @@ namespace JotaroMod
 
         private void OnDisable()
         {
+            foreach (Jotaro jotaro in FindObjectsOfType<Jotaro>()) jotaro.EndMookPickup();
             if (current == this) current = null;
             FrozenDamageFrames.Reset();
             finishTriggers.Clear();

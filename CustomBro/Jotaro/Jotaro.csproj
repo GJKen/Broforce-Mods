@@ -34,6 +34,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="src\Character\Jotaro.cs" />
+    <Compile Include="src\Character\JotaroCarry.cs" />
+    <Compile Include="src\Character\MookPickupInput.cs" />
     <Compile Include="src\Character\JotaroAudio.cs" />
     <Compile Include="src\Character\JotaroKnockback.cs" />
     <Compile Include="src\Combat\CollisionDamageTarget.cs" />
@@ -47,6 +49,7 @@
     <Compile Include="src\Stand\StandVoice.cs" />
     <Compile Include="src\Stand\StandVoiceEnvelope.cs" />
     <Compile Include="src\Animation\JotaroAnimation.cs" />
+    <Compile Include="src\Animation\MookPickupState.cs" />
     <Compile Include="src\Animation\JotaroArtwork.cs" />
     <Compile Include="src\TimeStop\TimeStopController.cs" />
     <Compile Include="src\TimeStop\TimeStopWorld.cs" />

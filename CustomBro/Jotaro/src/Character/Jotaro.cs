@@ -16,6 +16,8 @@ namespace JotaroMod
         private AudioClip[] activationClips;
         private AudioClip activationEffectClip;
         private AudioClip releaseClip;
+        private AudioClip manualEndClip;
+        private int lastTimeStopActionFrame = -1;
         private AudioClip hitVoiceClip;
         private AudioClip[] spawnVoiceClips;
         private int spawnVoiceIndex = -1;
@@ -71,6 +73,7 @@ namespace JotaroMod
                 ResourcesController.GetAudioClip(soundPath, "time-stop-cast-2.wav")
             };
             releaseClip = ResourcesController.GetAudioClip(soundPath, "time-resume.wav");
+            manualEndClip = ResourcesController.GetAudioClip(soundPath, "time-stop-cancel.wav");
             activationEffectClip = ResourcesController.GetAudioClip(soundPath, "time-stop.wav");
             hitVoiceClip = ResourcesController.GetAudioClip(soundPath, "ora-hit-1.wav");
             spawnVoiceClips = new AudioClip[] {
@@ -136,18 +139,20 @@ namespace JotaroMod
         protected override void Update()
         {
             base.Update();
+            StepMookPickup();
             if (stand != null && PauseController.pauseStatus == PauseStatus.UnPaused &&
                 Time.timeScale > 0f && TimeStopController.CanMove(this))
-                stand.Step(t, fire, health > 0 && !usingSpecial && !doingMelee && !IsIncapacitated());
+                stand.Step(t, fire, health > 0 && !usingSpecial && !doingMelee && !HasMookPickup && !IsIncapacitated());
             // RunFiring can replace the arm frame after RunGun. Pair the final
             // visible pose without changing native punch timing or damage.
-            if (t > 0f && health > 0 && !doingMelee &&
+            if (t > 0f && health > 0 && !doingMelee && !HasMookPickup &&
                 specialAttackDashTime <= 0f && gunFrame >= 0 && gunFrame <= 5)
                 SyncBodyAndArms();
         }
 
         protected override void UseFire()
         {
+            if (HasMookPickup) return;
             if (stand != null && stand.SuppressNativeAttack) return;
             base.UseFire();
         }
@@ -235,6 +240,7 @@ namespace JotaroMod
 
         protected override void PerformKnifeMeleeAttack(bool shouldTryHitTerrain, bool playMissSound)
         {
+            if (HasMookPickup) return;
             if (!IsMine) return;
             bool hadHit = meleeHasHit;
             Vector2 origin = new Vector2(X, Y + 8f);
@@ -344,6 +350,8 @@ namespace JotaroMod
 
         protected override void PressSpecial()
         {
+            if (TryEndTimeStop()) return;
+            if (HasMookPickup) return;
             if (!CanStartTimeStop()) return;
             specialCommitted = false;
             base.PressSpecial();
@@ -384,6 +392,7 @@ namespace JotaroMod
 
         internal void TryActivateTimeStop()
         {
+            if (lastTimeStopActionFrame == Time.frameCount) return;
             if (!IsMine || !CanStartTimeStop()) return;
             if (activationClips == null || activationClips.Length != 2 ||
                 activationClips[0] == null || activationClips[0].length <= 0f ||
@@ -402,7 +411,38 @@ namespace JotaroMod
         public void StartTimeStopRPC()
         {
             if (!TimeStopController.CanActivate(this)) return;
+            lastTimeStopActionFrame = Time.frameCount;
             TimeStopController.Begin(this, activationClips, activationEffectClip, releaseClip);
+        }
+
+        internal bool TryEndTimeStop()
+        {
+            // The controller polls keys while the hero is frozen. Consume the
+            // same edge in native input too, so it cannot cancel a fresh cast
+            // or spend another charge after a manual end in the same frame.
+            if (lastTimeStopActionFrame == Time.frameCount) return true;
+            if (!IsMine || !TimeStopController.CanEndEarly(this)) return false;
+            lastTimeStopActionFrame = Time.frameCount;
+            global::Networking.Networking.RPC(PID.TargetAll, new RpcSignature(EndTimeStopRPC), false);
+            return true;
+        }
+
+        [AllowedRPC]
+        public void EndTimeStopRPC()
+        {
+            TimeStopController.EndEarly(this, manualEndClip);
+        }
+
+        internal void CancelTimeStopCast()
+        {
+            lastTimeStopActionFrame = Time.frameCount;
+            specialCommitted = true;
+            if (!usingSpecial) return;
+            usingSpecial = false;
+            frame = 0;
+            counter = 0f;
+            ActivateGun();
+            ChangeFrame();
         }
 
         // Releasing the key must not shorten the five-second ability.
@@ -410,6 +450,7 @@ namespace JotaroMod
 
         public override void Death(float xI, float yI, DamageObject damage)
         {
+            EndMookPickup();
             if (voice != null) voice.SetBarrage(false);
             if (stand != null) stand.Die();
             TimeStopController.EndOwnedBy(this);
@@ -418,6 +459,7 @@ namespace JotaroMod
 
         protected override void Gib(DamageType damageType, float xI, float yI)
         {
+            EndMookPickup();
             // Detach the fade before native gibbing destroys the hero hierarchy.
             if (stand != null) stand.Die();
             base.Gib(damageType, xI, yI);
@@ -425,6 +467,7 @@ namespace JotaroMod
 
         protected override void OnDestroy()
         {
+            EndMookPickup();
             if (voice != null) voice.Release();
             if (stand != null) stand.Destroy();
             TimeStopController.EndOwnedBy(this);

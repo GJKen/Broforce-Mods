@@ -121,6 +121,14 @@ namespace JotaroMod
             if (releaseClip != null) releaseAudio.Play();
         }
 
+        internal void Release(AudioClip clip)
+        {
+            // Manual and natural endings share the same recovery animation.
+            // Only the manual ending substitutes the requested voice clip.
+            releaseClip = clip;
+            Release();
+        }
+
         private void Update()
         {
             bool paused = PauseController.pauseStatus != PauseStatus.UnPaused || Time.timeScale <= 0f;

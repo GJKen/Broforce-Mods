@@ -36,6 +36,21 @@ namespace JotaroMod
 
         internal bool CanActivate(int actor) { return !IsActivating && !IsRecovering && !CanMove(actor); }
 
+        internal bool CanEndEarly(int actor)
+        {
+            if (IsActivating || IsRecovering) return false;
+            foreach (Permit permit in permits)
+                if (permit.Actor == actor && permit.SustainsStop && permit.Remaining > 0f) return true;
+            return false;
+        }
+
+        internal bool TryEndEarly(int actor)
+        {
+            if (!CanEndEarly(actor)) return false;
+            BeginRecovery();
+            return true;
+        }
+
         internal bool CanMove(int actor)
         {
             if (IsActivating || IsRecovering) return false;
@@ -98,6 +113,7 @@ namespace JotaroMod
         {
             permits.Clear();
             activationRemaining = 0f;
+            pendingCaster = 0;
             IsRecovering = true;
             Revision++;
         }
