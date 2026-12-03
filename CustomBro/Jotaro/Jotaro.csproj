@@ -11,6 +11,7 @@
     <OutputPath>_Mod\</OutputPath>
     <Optimize>true</Optimize>
     <DebugType>none</DebugType>
+    <FileAlignment>512</FileAlignment>
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <Import Project="LocalBroforcePath.props" Condition="Exists('LocalBroforcePath.props')" />
@@ -34,6 +35,7 @@
     <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(BroforceManagedPath)\UnityEngine.TextRenderingModule.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="bin\AssemblyInfo.g.cs" />
     <Compile Include="src\Character\Jotaro.cs" />
     <Compile Include="src\Character\JotaroCarry.cs" />
     <Compile Include="src\Character\MookPickupInput.cs" />
@@ -94,4 +96,7 @@
     <None Include="_Mod\shaders\Laserbeam.assetbundle" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="GenerateJotaroAssemblyInfo" BeforeTargets="CoreCompile">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\tools\Update-AssemblyInfo.ps1&quot;" />
+  </Target>
 </Project>

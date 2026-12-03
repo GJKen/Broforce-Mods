@@ -2,6 +2,7 @@
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+& (Join-Path $PSScriptRoot 'Update-AssemblyInfo.ps1')
 & (Join-Path $PSScriptRoot 'Export-Art.ps1')
 $propsPath = Join-Path $projectRoot 'LocalBroforcePath.props'
 if (-not (Test-Path -LiteralPath $propsPath)) {
@@ -31,7 +32,7 @@ foreach ($reference in $references) {
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v3.5\csc.exe'
 $contentRoot = Join-Path $projectRoot '_Mod'
 $outputPath = Join-Path $contentRoot 'Jotaro.dll'
-$arguments = @('/nologo', '/target:library', '/optimize+', '/debug-', "/out:$outputPath")
+$arguments = @('/nologo', '/target:library', '/optimize+', '/debug-', '/filealign:512', "/out:$outputPath")
 $arguments += $references | ForEach-Object { '/reference:' + $_ }
 [xml]$project = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $projectRoot 'Jotaro.csproj')
 $sourceFiles = @($project.Project.ItemGroup.Compile | Where-Object { $null -ne $_ } |
