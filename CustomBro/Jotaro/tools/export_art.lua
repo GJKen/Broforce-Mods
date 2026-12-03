@@ -300,4 +300,15 @@ for _,item in ipairs({{name='白金之星_渐入.aseprite',row=2}, {name='白金
  transition:close()
 end
 stand:saveAs(app.fs.joinPath(output,'star-platinum.png'))
+local intro=assert(app.open(app.fs.joinPath(source,'05_贴图','jotaro_登场立绘.aseprite')))
+assert(intro.width==192 and intro.height==224 and #intro.frames==1,
+ 'Expected one layered 192x224 intro portrait frame')
+for _,part in ipairs({{'承太郎_前景','intro-portrait.png'},{'白金之星_后景','intro-stand.png'}}) do
+ for _,layer in ipairs(intro.layers) do layer.isVisible=layer.name==part[1] end
+ local image=Image(intro.width,intro.height,ColorMode.RGB)
+ image:drawSprite(intro,1)
+ image:saveAs(app.fs.joinPath(output,part[2]))
+end
+intro:close()
+print('EXPORTED two static intro portrait layers; fade and movement are controlled in code')
 print('EXPORTED 231 body cells including pickup/carry ladder/run/dash/crouch, shared gun cells, four hero and two stand portraits, time-stop icon and 57 stand cells')

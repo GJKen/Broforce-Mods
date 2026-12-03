@@ -52,6 +52,7 @@
     <Compile Include="src\Stand\StandBarrageTiming.cs" />
     <Compile Include="src\Stand\StandVoiceEnvelope.cs" />
     <Compile Include="src\Animation\JotaroAnimation.cs" />
+    <Compile Include="src\Animation\IntroPortrait.cs" />
     <Compile Include="src\Animation\ZiplineAttackState.cs" />
     <Compile Include="src\Animation\MookPickupState.cs" />
     <Compile Include="src\Animation\JotaroArtwork.cs" />
@@ -79,6 +80,8 @@
     <None Include="_Mod\sounds\spawn-3.wav" />
     <None Include="_Mod\avatar.png" />
     <None Include="_Mod\stand-avatar.png" />
+    <None Include="_Mod\intro-portrait.png" />
+    <None Include="_Mod\intro-stand.png" />
     <None Include="_Mod\sprite-patch.png" />
     <None Include="_Mod\sprite-parts.txt" />
     <None Include="_Mod\gun-patch.png" />

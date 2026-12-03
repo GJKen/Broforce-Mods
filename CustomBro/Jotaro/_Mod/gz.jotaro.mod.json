@@ -3,6 +3,7 @@
   "Version": "0.1.85",
   "BroMakerVersion": "2.6.2",
   "Author": "GJKen",
+  "HasHarmonyPatch": true,
   "CustomBros": ["Jotaro.json"],
   "Assemblies": ["Jotaro.dll"]
 }
