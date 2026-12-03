@@ -8,6 +8,9 @@ namespace JotaroMod
     {
         internal static bool Contains(MonoBehaviour component)
         {
+            // Camera wake-up must enable unseen mooks so their first Start can
+            // place them on the ground. Their action callbacks still freeze.
+            if (component is DisableWhenOffCamera) return false;
             if (component is BroforceObject || component is IPoolableEffect || component is Map ||
                 component is WildLife || component is HeroLevelEnterPortal || component is HeroLevelExitPortal ||
                 component is HellEndPortal || component is HellPortal || component is HellPortalLightning ||
