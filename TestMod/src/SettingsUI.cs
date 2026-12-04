@@ -32,6 +32,7 @@ namespace TestMod
             DrawNavigation(modEntry, "resolution", chinese ? "分辨率" : "Resolution");
             DrawNavigation(modEntry, "fps", chinese ? "帧率设置" : "Frame Rate Settings");
             DrawNavigation(modEntry, "hud", chinese ? "HUD调整" : "HUD Settings");
+            DrawNavigation(modEntry, "editor", chinese ? "地图编辑器增强" : "Editor Enhancements");
             DrawNavigation(modEntry, "language", chinese ? "语言设置" : "Language");
             GUILayout.FlexibleSpace();
             if (GUILayout.Button(chinese ? "退出游戏" : "Quit Game", _uiStyles.SelectedNavigation,
@@ -48,6 +49,7 @@ namespace TestMod
                 case "resolution": DrawResolutionSettings(chinese); break;
                 case "fps": DrawFrameRateSettings(modEntry, chinese); break;
                 case "hud": DrawSmallerHudSettings(chinese); break;
+                case "editor": DrawEditorSettings(modEntry, chinese); break;
                 case "language": DrawLanguageSettings(modEntry, chinese); break;
                 default: DrawGameSpeed(modEntry, chinese); break;
             }
@@ -268,10 +270,50 @@ namespace TestMod
             GUILayout.EndVertical();
         }
 
+        private static void DrawEditorSettings(UnityModManager.ModEntry modEntry, bool chinese)
+        {
+            DrawPageHeading(chinese ? "地图编辑器增强" : "Editor Enhancements",
+                chinese ? "管理编辑器中文界面、物件与地形预览，以及实战地图物件名称显示。" :
+                "Manage the editor language, object and terrain previews, and in-game map object names.");
+            BeginSettingsSection(chinese ? "中文界面" : "Editor language");
+            GUILayout.Label(chinese ? "当前使用中文。菜单、地形、物件、触发器和帮助已汉化，搜索支持中文或原英文名称。" :
+                "The editor currently uses English. Select Chinese on the Language page to translate menus, terrain, objects, triggers and help.",
+                _uiStyles.Help);
+            GUILayout.Label(chinese ? "地图名称、标签和自填文字保留原文。" :
+                "Map names, tags and authored text retain their original content.",
+                _uiStyles.Help);
+            GUILayout.EndVertical();
+            GUILayout.Space(10f);
+            BeginSettingsSection(chinese ? "物件与地形预览" : "Object and terrain previews");
+            var preview = GUILayout.Toggle(Settings.EnableEditorPreview,
+                chinese ? "启用左上角悬浮预览" : "Enable top-left hover previews", _uiStyles.Toggle);
+            if (preview != Settings.EnableEditorPreview)
+            {
+                Settings.EnableEditorPreview = preview;
+                LevelEditorPreview.Release();
+                SaveSettings(modEntry);
+            }
+            GUILayout.Label(chinese ? "悬停物件或地形名称可预览；悬停物件上方的数字可查看对应变体。编号从 0 开始，5 个变体对应 0～4。" :
+                "Hover an object or terrain name to preview it. Hover a numbered object button for that variant. Five variants are numbered 0 to 4.",
+                _uiStyles.Help);
+            GUILayout.EndVertical();
+            GUILayout.Space(10f);
+            BeginSettingsSection(chinese ? "实战地图对象名称" : "In-game map object names");
+            var names = GUILayout.Toggle(Settings.ShowMapObjectNames,
+                chinese ? "显示实战地图对象名称" : "Show map object names during gameplay", _uiStyles.Toggle);
+            if (names != Settings.ShowMapObjectNames) SetMapObjectNamesVisible(names);
+            DrawHotkey(modEntry, chinese, 4, chinese ? "显示 / 隐藏名称" : "Show / hide names", Settings.MapObjectNamesKey);
+            GUILayout.Label(chinese ? "在实际游玩或编辑器试玩中显示屏幕内地图物件的名称、变体和标签。名称跟随物件移动；编辑器内继续使用原生名称显示。默认关闭，快捷键可自行绑定。" :
+                "Show visible map objects' names, variants and tags during gameplay or editor playtests. Labels follow objects. Disabled by default; bind a key to toggle them.",
+                _uiStyles.Help);
+            GUILayout.EndVertical();
+        }
+
         private static void DrawLanguageSettings(UnityModManager.ModEntry modEntry, bool chinese)
         {
             DrawPageHeading(chinese ? "语言设置" : "Language",
-                chinese ? "选择 Test Mod 设置面板的显示语言。" : "Choose the language for the Test Mod settings panel.");
+                chinese ? "选择 Test Mod 和游戏地图编辑器的显示语言。" :
+                "Choose the language for Test Mod and the level editor.");
             BeginSettingsSection(chinese ? "界面语言 / Language" : "Interface language / 语言");
             var languageIndex = GetLanguageIndex(Settings.Language);
             var choices = new[] { chinese ? "跟随系统" : "Follow System", "English", "中文" };
@@ -587,10 +629,12 @@ namespace TestMod
                 if (Settings.PauseKey == key) Settings.PauseKey = KeyCode.None;
                 if (Settings.FrameStepKey == key) Settings.FrameStepKey = KeyCode.None;
                 if (Settings.FrameRateToggleKey == key) Settings.FrameRateToggleKey = KeyCode.None;
+                if (Settings.MapObjectNamesKey == key) Settings.MapObjectNamesKey = KeyCode.None;
             }
             if (target == 1) Settings.PauseKey = key;
             else if (target == 2) Settings.FrameStepKey = key;
-            else Settings.FrameRateToggleKey = key;
+            else if (target == 3) Settings.FrameRateToggleKey = key;
+            else Settings.MapObjectNamesKey = key;
         }
 
         private static void ReleaseSettingsUI()

@@ -7,6 +7,9 @@ namespace TestMod
     {
         public bool EnableAutoKill;
         public string Language;
+        public bool EnableEditorPreview;
+        public bool ShowMapObjectNames;
+        public KeyCode MapObjectNamesKey;
         public string SettingsPanel;
         public bool EnableGameSpeed;
         public float GameSpeed;
@@ -32,6 +35,8 @@ namespace TestMod
         {
             EnableAutoKill = true;
             Language = "system";
+            EnableEditorPreview = true;
+            MapObjectNamesKey = KeyCode.None;
             SettingsPanel = "speed";
             GameSpeed = 1f;
             PauseKey = KeyCode.None;

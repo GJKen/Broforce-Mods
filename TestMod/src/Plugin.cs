@@ -49,6 +49,13 @@ namespace TestMod
             get { return _behaviour != null && Settings.ShowFrameRate; }
         }
 
+        public static void SetMapObjectNamesVisible(bool visible)
+        {
+            if (Settings == null) return;
+            Settings.ShowMapObjectNames = visible;
+            SaveSettings(ModEntry);
+        }
+
         public static void SetFrameRateVisible(bool visible)
         {
             if (Settings == null) return;
@@ -302,6 +309,7 @@ namespace TestMod
                 _speedController = _behaviour.gameObject.AddComponent<GameSpeedController>();
                 _speedController.ApplySettings();
                 _behaviour.gameObject.AddComponent<FrameRateDisplay>();
+                _behaviour.gameObject.AddComponent<MapObjectNames>();
                 _frameRateController = new FrameRateController();
                 _frameRateController.ApplySettings();
                 _smallerHudController = new SmallerHudController();
@@ -312,6 +320,8 @@ namespace TestMod
         private static void Stop()
         {
             _bindingTarget = 0;
+            LevelEditorLocalization.Release();
+            LevelEditorPreview.Release();
             StopPlayerCheats();
             if (_speedController != null) SendGameSpeedCommand(SpeedCommand.Enable, 0f);
             ResetGameSpeedNetwork();
@@ -348,7 +358,8 @@ namespace TestMod
             if (Settings.SettingsPanel != "speed" && Settings.SettingsPanel != "enemies" &&
                 Settings.SettingsPanel != "camera" && Settings.SettingsPanel != "resolution" &&
                 Settings.SettingsPanel != "fps" && Settings.SettingsPanel != "language" &&
-                Settings.SettingsPanel != "cheats" && Settings.SettingsPanel != "hud")
+                Settings.SettingsPanel != "cheats" && Settings.SettingsPanel != "hud" &&
+                Settings.SettingsPanel != "editor")
                 Settings.SettingsPanel = "speed";
             Settings.HudScaleLevel = Mathf.Clamp(Settings.HudScaleLevel, 0, 10);
             Settings.HudOffsetX = Mathf.Clamp(Settings.HudOffsetX, -200, 200);
@@ -391,6 +402,10 @@ namespace TestMod
             if (!Enum.IsDefined(typeof(KeyCode), Settings.FrameRateToggleKey) ||
                 Settings.FrameRateToggleKey == Settings.PauseKey ||
                 Settings.FrameRateToggleKey == Settings.FrameStepKey) Settings.FrameRateToggleKey = KeyCode.None;
+            if (!Enum.IsDefined(typeof(KeyCode), Settings.MapObjectNamesKey) ||
+                Settings.MapObjectNamesKey == Settings.PauseKey ||
+                Settings.MapObjectNamesKey == Settings.FrameStepKey ||
+                Settings.MapObjectNamesKey == Settings.FrameRateToggleKey) Settings.MapObjectNamesKey = KeyCode.None;
             if (!string.Equals(Settings.Language, "en", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Settings.Language, "zh", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(Settings.Language, "system", StringComparison.OrdinalIgnoreCase))
@@ -414,7 +429,7 @@ namespace TestMod
             return 0;
         }
 
-        private static bool IsChinese()
+        internal static bool IsChinese()
         {
             if (string.Equals(Settings.Language, "zh", StringComparison.OrdinalIgnoreCase))
             {
