@@ -39,6 +39,7 @@
     <Compile Include="src\Character\Jotaro.cs" />
     <Compile Include="src\Character\JotaroCarry.cs" />
     <Compile Include="src\Character\MookPickupInput.cs" />
+    <Compile Include="src\Character\MookPickupTargets.cs" />
     <Compile Include="src\Character\JotaroAudio.cs" />
     <Compile Include="src\Character\JotaroKnockback.cs" />
     <Compile Include="src\Combat\CollisionDamageTarget.cs" />

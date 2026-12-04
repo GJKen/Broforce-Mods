@@ -11,6 +11,8 @@ namespace JotaroMod
     {
         private static readonly FieldInfo gestureMovementLock = typeof(TestVanDammeAnim).GetField(
             "blockMovementForGesture", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly MethodInfo detachSkinnedMook = typeof(SkinnedMook).GetMethod(
+            "StopAllHangingStuff", BindingFlags.Instance | BindingFlags.NonPublic);
         private Mook carriedMook;
         private MookPickupState pickup;
         private Vector2 pickupStart;
@@ -38,6 +40,13 @@ namespace JotaroMod
             if (HasMookPickup && pickupInput.KnifePressed)
                 global::Networking.Networking.RPC(PID.TargetAll,
                     new RpcSignature(EndMookPickupRPC), false);
+            else if (ready && !HasMookPickup)
+            {
+                // Flex can lock native melee before the second key arrives.
+                // Resolve the combo here after both keys have been sampled.
+                FindNearbyMook();
+                if (nearbyMook != null) ThrowBackMook(nearbyMook);
+            }
         }
 
         [AllowedRPC]
@@ -61,6 +70,22 @@ namespace JotaroMod
             if (!HasMookPickup) base.PressHighFiveMelee(forceHighFive);
         }
 
+        protected override void FindNearbyMook()
+        {
+            if (!TimeStopController.Active || !TimeStopController.CanMove(this) || !pickupComboReady)
+            {
+                base.FindNearbyMook();
+                return;
+            }
+            nearbyMook = CanPickUpMook(skinnedMookOnMyBack) ? skinnedMookOnMyBack :
+                MookPickupTargets.Find(X, Y, Direction);
+        }
+
+        private bool CanPickUpMook(Mook mook)
+        {
+            return MookPickupTargets.CanPickUp(mook, mook != null && mook == skinnedMookOnMyBack);
+        }
+
         protected override void ThrowBackMook(Mook mook)
         {
             if (!TimeStopController.Active || !TimeStopController.CanMove(this) || !pickupComboReady)
@@ -68,7 +93,7 @@ namespace JotaroMod
                 base.ThrowBackMook(mook);
                 return;
             }
-            if (!IsMine || mook == null || mook.health <= 0 || HasMookPickup) return;
+            if (!IsMine || HasMookPickup || !CanPickUpMook(mook)) return;
             foreach (Jotaro other in UnityEngine.Object.FindObjectsOfType<Jotaro>())
                 if (other.carriedMook == mook) return;
             global::Networking.Networking.RPC<Mook>(PID.TargetAll,
@@ -78,7 +103,8 @@ namespace JotaroMod
         [AllowedRPC]
         public void BeginMookPickupRPC(Mook mook)
         {
-            if (!TimeStopController.Active || mook == null || mook.health <= 0 || HasMookPickup) return;
+            if (!TimeStopController.Active || HasMookPickup || !CanPickUpMook(mook)) return;
+            if (mook == skinnedMookOnMyBack) detachSkinnedMook.Invoke(mook, null);
             CancelMelee();
             base.SetGestureAnimation(GestureElement.Gestures.None);
             gestureMovementLock.SetValue(this, false);

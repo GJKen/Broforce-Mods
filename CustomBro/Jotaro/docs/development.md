@@ -35,7 +35,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 .\tools\Export-Art.ps1 -AsepritePath '你的Aseprite.exe路径'
 ```
 
-`_Mod/gz.jotaro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 生成本地 `bin/AssemblyInfo.g.cs`，普通构建与工程编译前均调用。1.0.0的程序集和文件版本为 `1.0.0.0`，产品版本为 `1.0.0`；生成文件不提交。
+`_Mod/gz.jotaro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 生成本地 `bin/AssemblyInfo.g.cs`，普通构建与工程编译前均调用。1.0.1的程序集和文件版本为 `1.0.1.0`，产品版本为 `1.0.1`；生成文件不提交。
 
 部署前终止Broforce并确认退出，直接复制整个 `_Mod/` 到当前游戏配置的 `UMM/BroMaker_Storage/GJKen-Jotaro/`。DLL、JSON、图像、映射、声音及着色器必须配套更新，见[安装清单](../Release/README.md#安装包内容)。只改文档不重建DLL或启动游戏；修改安装说明时同步ZIP中的README。
 
@@ -45,7 +45,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 
 绳索攻击直接使用角色拳击，绕过尼奥的脱绳与空中冲刺。`ZiplineAttackState` 播放专用6帧，每帧0.033秒，总长0.198秒；重复起手不重置时钟。脱绳、近战、特殊技能、搬运或失能时结束。身体槽119～124保留抓绳手，空闲手使用私有手臂槽54；出拳读取48～53槽。
 
-`MookPickupInput` 在小刀与秀肌肉组合成立、角色具有时停行动许可且目标符合原生丢兵条件时抱起敌人。两键不限顺序。`MookPickupState` 按 `mook-pickup.txt` 的源稿帧长比例，将前6帧压缩到0.15秒，第7帧保持；敌人继续受世界时停冻结。
+`MookPickupInput` 在小刀与秀肌肉组合成立、角色具有时停行动许可且目标符合原生丢兵条件时抱起敌人。两键不限顺序；在 `CheckInput` 完成两键采样后直接选取并抱起，避免先按秀肌肉的原生手势锁阻止近战。该组合无需等待原版长按丢兵；抱起当帧不将同一次小刀按下作为放下。`MookPickupState` 按 `mook-pickup.txt` 的源稿帧长比例，将前6帧压缩到0.15秒，第7帧保持；敌人继续受世界时停冻结。
+
+组合键成立后，`MookPickupTargets` 在原版横向30、纵向12的查找区域内先筛选存活、激活、敌方且 `CanBeThrown()` 成立的Mook，再按原版距离规则选最近对象；尸体、重型或被穿刺目标不会挡住合法对象。原版背上的Skinned Mook仍优先：仅对当前角色持有的背部引用接受其原生阵营号5，抱起时调用其 `StopAllHangingStuff` 清理附着并恢复敌方阵营，放下后交回独立敌人行为。只按小刀及非时停状态继续走原版选取。接收搬运RPC时也核对目标资格。
+
+覆盖的Utility Mod菜单项共20项：Mook、Riot Shield Mook、Grenadier Mook、Bazooka Mook、Suicide Mook、Strong Mook、Scientist Mook、Scout Mook、Treasure Mook、Ninja Mook、Jetpack Mook、Jetpack Bazooka Mook、Skinned Mook、Mook General、Alarmist，以及Attack Dog、Hellhound、Undead Mook、Undead Suicide Mook、Warlock。这些预设共用Mook继承链，沿用原版轻型与未被穿刺条件；大型变体不会因名称相近而自动放行。Xenomorph及其脑控变体仍受原版不可投掷规则限制。
+
+1.0.1已部署并在本机以真实prefab、游戏输入层逐项完成20种预设的存活抱起、随行、主动放下和时停恢复。跑步、冲刺、原生低顶通道蹲行和正面爬梯有代表样本；盾兵、火箭兵及狗类托举结构有截图检查。喷气兵补验原生起飞后的冻结及释放恢复飞行；两种自爆兵补验放下后死亡倒计时在时停中保持0.7秒、恢复后爆炸；Undead Mook补验放下后死亡复活。Skinned Mook用原生附着接口预置贴背，补验正常输入抱起后主动放下及自然结束释放；术士已有原生召唤portal时完成搬运并恢复召唤。上述为受控本机样本，未代替完整关卡、双端同步或所有特殊状态组合的验收。
 
 搬运支持跑步、冲刺、蹲行和正面爬梯。再次按小刀、时停结束、失能、敌人死亡，以及贴墙下滑、爬墙、翻身、倒挂或滑索时解除搬运，再交回原生动作选帧。
 

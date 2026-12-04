@@ -1,6 +1,6 @@
 # Jotaro 承太郎安装包
 
-角色版本 **1.0.0**，作者 **GJKen**。需要先安装 Unity Mod Manager、RocketLib、Harmony 和 BroMaker 2.6.2，并使用相互兼容的框架版本。
+角色版本 **1.0.1**，作者 **GJKen**。需要先安装 Unity Mod Manager、RocketLib、Harmony 和 BroMaker 2.6.2，并使用相互兼容的框架版本。
 
 安装前关闭Broforce。解压 `Jotaro.zip`，将包内 `UMM/BroMaker_Storage/GJKen-Jotaro` 整个文件夹复制到当前游戏配置的 `UMM/BroMaker_Storage/` 下，覆盖已有角色目录。普通安装也可放入BroMaker实际使用的 `BroMaker_Storage/`。
 
