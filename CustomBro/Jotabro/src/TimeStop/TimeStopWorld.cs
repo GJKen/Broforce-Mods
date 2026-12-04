@@ -17,13 +17,14 @@ namespace JotabroMod
                 component is HeroPortalVisuals || component is WarlockPortal || component is WarlockPortalController ||
                 component is SatanForceField || component is FireSpawner || component is SmokeEmitter ||
                 component is LaserBeam || component is LaserBeamVisuals || component is WeatherController ||
-                component is ScrollUvs) return true;
+                component is ScrollUvs || component is WallOfGuns) return true;
             if (component.GetComponentInParent<BroforceObject>() != null ||
                 component.GetComponentInParent<HellEndPortal>() != null ||
                 component.GetComponentInParent<HeroPortalVisuals>() != null ||
                 component.GetComponentInParent<WarlockPortal>() != null ||
                 component.GetComponentInParent<SatanForceField>() != null ||
-                component.GetComponentInParent<LaserBeam>() != null) return true;
+                component.GetComponentInParent<LaserBeam>() != null ||
+                component.GetComponentInParent<WallOfGuns>() != null) return true;
             string name = component.GetType().Name;
             return name.StartsWith("Boss", StringComparison.Ordinal) ||
                 name.StartsWith("Mook", StringComparison.Ordinal) ||

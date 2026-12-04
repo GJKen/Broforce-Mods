@@ -4,7 +4,7 @@
 
 Assets provided by Discord user **@tongli0800**.
 
-Current version: **1.0.3**, updated 2026-12-04. Jotabro is based on the original Neo and retains running, jumping, dashing, rolling, wall climbing, ladders, ziplines, and ledge flips. His main abilities are punches, Star Platinum's barrage, and time stop.
+Current version: **1.0.4**, updated 2026-12-04. Jotabro is based on the original Neo and retains running, jumping, dashing, rolling, wall climbing, ladders, ziplines, and ledge flips. His main abilities are punches, Star Platinum's barrage, and time stop.
 
 [Installation and updates](Release/README.en.md) · [Mechanics and development](docs/development.en.md) · [Character artwork](aseprite-source/Readme.en.md) · [Star Platinum artwork](aseprite-source/05_替身_白金之星/Readme.en.md)
 
@@ -118,7 +118,9 @@ Set `beforeAwake.releaseEffectSpeed` in `Jotabro.json` to adjust time-stop recov
 
 ## Validation scope and known issues
 
-Validation for the 1.0.3 rename covers artwork export, compilation, packaging, offline regressions and runtime-file consistency. No game session is run for this change; the gameplay findings below belong to earlier versions.
+Version 1.0.4 fixes `WallOfGuns` rising during time stop. All 82 offline world checks pass. Controlled local offline samples spawned native walls and GR666 large grenades before and during time stop: positions and fuses stayed frozen, then opening and explosions resumed after recovery. GR666 grenades exploding on their own during time stop were not reproduced; full boss fights and two-client multiplayer were not covered.
+
+Validation for the 1.0.3 rename covers artwork export, compilation, packaging, offline regressions and runtime-file consistency. No game session was run for that change.
 
 Version 1.0.2 has been compiled, packaged, and checked for first-spawn introduction compatibility through offline regression tests and runtime-file consistency. A controlled local offline first-use sample confirmed that the introduction starts and an ordinary respawn does not repeat it, without resetting unlock saves. Earlier controlled local gameplay samples individually covered combination-input pickup, following, manual release, and time resumption for 20 enemy presets, with representative checks for crouch walking, ladders, natural release, and special states. See [validation scope](docs/development.en.md#validation-scope) for details.
 

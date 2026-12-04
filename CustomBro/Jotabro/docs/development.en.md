@@ -43,7 +43,7 @@ To export artwork separately with a specific Aseprite executable:
 
 ### Version and release files
 
-`_Mod/gz.jotabro.mod.json` is the version source. `tools/Update-AssemblyInfo.ps1` generates the local `bin/AssemblyInfo.g.cs` before both the standard build and project compilation; the generated file is not committed. Version 1.0.3 maps to assembly/file version `1.0.3.0` and product version `1.0.3`.
+`_Mod/gz.jotabro.mod.json` is the version source. `tools/Update-AssemblyInfo.ps1` generates the local `bin/AssemblyInfo.g.cs` before both the standard build and project compilation; the generated file is not committed. Version 1.0.4 maps to assembly/file version `1.0.4.0` and product version `1.0.4`.
 
 Before deployment, terminate Broforce and confirm that it has exited, then directly copy the complete `_Mod/` folder to the active configuration's `UMM/BroMaker_Storage/GJKen-Jotabro/`. Update the DLL, JSON files, images, mappings, audio, and shaders together. See [package contents](../Release/README.en.md#package-contents).
 
@@ -163,6 +163,8 @@ Releasing and pressing special again while your own movement permit is valid beg
 
 `TimeStopWorld` identifies objects whose frame callbacks must freeze. The controller intercepts those callbacks and freezes animations, particles, and rigidbodies; `TimeStopShaderClock` freezes the clocks of supported materials. Movement permits are managed separately. `DisableWhenOffCamera` can still wake a newly visible Mook so native `Start()` places it on the ground, while subsequent character and AI updates stay frozen. Legacy `ParticleEmitter` warning CS0618 is suppressed only in the compatibility code that needs it.
 
+`WallOfGuns` does not inherit `BroforceObject`. It and its child controllers are explicitly included to pause opening delays, shaking, extension and retraction, then continue after recovery. GR666's large grenade uses the Boolean-returning `Grenade` and `Shrapnel` `Update()` methods; existing frame interception freezes both movement and the fuse.
+
 Visuals use Neo's native distortion, two white rings, monochrome grading, and original colors for permitted characters. Rings expand beyond the screen before the final grading transition. Game screen effects must be enabled. Recovery duration is `TimeStopWave.EffectDuration / Clamp(releaseEffectSpeed, 0.25, 4)`, or 0.25–4 seconds. Everyone unfreezes after this effect finishes. The parameter comes from the most recent caster's `beforeAwake.releaseEffectSpeed` and changes neither the 5-second movement permit nor audio speed.
 
 `TimeStopVisual.OnGUI()` draws the progress line below the most recent caster's special icon. It reads `TimeStopState.Remaining`, the maximum remaining duration among Jotabro permits, to display shared progress. TimeBro does not extend this line, and other players have no separate progress line.
@@ -226,6 +228,8 @@ Compilation, static checks, controlled gameplay samples, and full acceptance are
 
 | Area | Existing coverage | Limits |
 | --- | --- | --- |
+| 1.0.4 wall time stop | 82 offline checks pass; reproduced a native wall rising by 32 during time stop in 1.0.3; walls spawned before and during time stop retain their height in 1.0.4 and resume opening afterward; all 28 runtime files match the package and deployment | Controlled local offline samples; full boss fights and two-client multiplayer not covered |
+| GR666 large grenades | Native `MechGrenadeHole.bigGrenade` prefabs spawned before time stop and near the player during time stop retain their fuse and position, then explode after recovery; early explosions were not reproduced in either 1.0.3 or 1.0.4 | Cause of the reported early explosion remains unconfirmed; attacks, chain reactions and multiplayer were not tested |
 | 1.0.3 project and animation rename | 12 offline regression scripts pass; all 41 Aseprite sources retain their original contents; 38 animation sources/previews use English-action plus Chinese-action names; build, package and deployed files match | No game session was run for this change; earlier gameplay acceptance is not expanded |
 | Build and release | 1.0.2 compilation/packaging, version attributes, and consistency of 28 runtime files with the archive | Not gameplay acceptance |
 | First-spawn introduction compatibility | Offline regression covers the legacy cast failure, selected variant, flag consumption, ordinary respawns, and other characters; a temporary local offline first-use marker triggered one Jotabro introduction through normal spawning, with no repeat on ordinary respawn, a living character, and cleared spawn flags | Fresh-save unlocking and multiplayer untested; an extra P2 joined during simulated skipping and was removed, so that input is not single-player acceptance |

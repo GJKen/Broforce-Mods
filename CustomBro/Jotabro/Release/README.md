@@ -4,7 +4,7 @@
 
 素材来自 Discord 用户 **@tongli0800**。
 
-角色版本 **1.0.3**，作者 **GJKen**。需要 Unity Mod Manager、RocketLib、Harmony 和 BroMaker 2.6.2，并使用相互兼容的框架版本。
+角色版本 **1.0.4**，作者 **GJKen**。需要 Unity Mod Manager、RocketLib、Harmony 和 BroMaker 2.6.2，并使用相互兼容的框架版本。
 
 ## 安装与更新
 

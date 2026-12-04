@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 
 ### 版本与发布文件
 
-`_Mod/gz.jotabro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 在普通构建与工程编译前生成本地 `bin/AssemblyInfo.g.cs`，该文件不提交。1.0.3 对应程序集和文件版本 `1.0.3.0`，产品版本 `1.0.3`。
+`_Mod/gz.jotabro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 在普通构建与工程编译前生成本地 `bin/AssemblyInfo.g.cs`，该文件不提交。1.0.4 对应程序集和文件版本 `1.0.4.0`，产品版本 `1.0.4`。
 
 部署前终止 Broforce 并确认退出，再直接复制完整 `_Mod/` 到当前配置的 `UMM/BroMaker_Storage/GJKen-Jotabro/`。DLL、JSON、图像、映射、声音和着色器须配套更新，文件清单见[安装包内容](../Release/README.md#安装包内容)。
 
@@ -163,6 +163,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 
 `TimeStopWorld` 判定需冻结帧回调的对象，控制器拦截这些回调并冻结动画、粒子和刚体，`TimeStopShaderClock` 冻结已接入材质的时钟，行动许可单独管理。`DisableWhenOffCamera` 仍可唤醒首次可见的 Mook，让原生 `Start()` 完成贴地，后续角色及 AI 更新继续冻结。旧 `ParticleEmitter` 的 CS0618 提示仅在兼容代码局部关闭。
 
+`WallOfGuns` 本身不继承 `BroforceObject`，需将它及子层级控制器显式纳入冻结范围，暂停开门延迟、震动、升降与收回；世界恢复后继续原状态。GR666 的大手雷使用 `Grenade` → `Shrapnel` 的布尔返回值 `Update()`，现有帧拦截同时冻结其运动和引信。
+
 画面使用尼奥原生扭曲，保留双白圈、黑白变色和行动角色原色。白圈扩大到屏幕外，再完成调色收束；需开启游戏屏幕特效。回收时长为 `TimeStopWave.EffectDuration / Clamp(releaseEffectSpeed, 0.25, 4)`，即 0.25～4 秒；全体在这段回收画面完成后解冻。该参数取最近一次施放者的 `beforeAwake.releaseEffectSpeed`，不改变 5 秒行动许可或音频速度。
 
 进度线由 `TimeStopVisual.OnGUI()` 绘制在最近一次施放者的技能图标下，读取 `TimeStopState.Remaining`，即所有 Jotabro 许可中剩余时长的最大值，显示共享时停进度。TimeBro 的许可不延长该进度，其他玩家也没有各自独立的进度线。
@@ -226,6 +228,8 @@ python .\tools\Build-WorldShaders.py '游戏StreamingAssets目录'
 
 | 范围 | 已有覆盖 | 边界 |
 | --- | --- | --- |
+| 1.0.4 墙体时停 | 82 项离线检查通过；1.0.3 原生墙体在时停中升高 32 的问题已复现，1.0.4 时停前后生成的墙体保持原高度，恢复后正常升起；28 个运行文件与发布包及部署目录一致 | 本机离线受控样本，未覆盖完整首领战或双端联机 |
+| GR666 大手雷 | 使用 `MechGrenadeHole.bigGrenade` 原生预制体，时停前生成及停时玩家近身生成的手雷引信、位置均不变，恢复后正常爆炸；1.0.3 与 1.0.4 样本均未复现提前爆炸 | 用户报告的提前爆炸原因尚未确认；未验受攻击、链式爆炸或联机场景 |
 | 1.0.3 更名与动作命名 | 12 套离线回归通过；41 份 Aseprite 原始内容未变；动作源稿和预览共 38 个文件改为英文动作名加中文动作名，构建、打包及部署文件一致 | 本轮未启动游戏，不扩大历史实机验收范围 |
 | 构建与发行 | 1.0.2 编译打包、版本属性、28 个运行文件与安装包一致性核对 | 不代表玩法验收 |
 | 首次介绍兼容 | 离线回归覆盖旧转型失败、当前变体播放、标记消费、普通重生与其他角色；本机离线临时首次使用标记经正常出生流程触发一次 Jotabro 介绍，普通重生未重复，角色存活且出生标记清理完成 | 未验全新存档解锁或联机；模拟跳过额外加入的 P2 已移除，不计为单人输入验收 |
