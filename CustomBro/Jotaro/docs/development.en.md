@@ -43,7 +43,7 @@ To export artwork separately with a specific Aseprite executable:
 
 ### Version and release files
 
-`_Mod/gz.jotaro.mod.json` is the version source. `tools/Update-AssemblyInfo.ps1` generates the local `bin/AssemblyInfo.g.cs` before both the standard build and project compilation; the generated file is not committed. Version 1.0.1 maps to assembly/file version `1.0.1.0` and product version `1.0.1`.
+`_Mod/gz.jotaro.mod.json` is the version source. `tools/Update-AssemblyInfo.ps1` generates the local `bin/AssemblyInfo.g.cs` before both the standard build and project compilation; the generated file is not committed. Version 1.0.2 maps to assembly/file version `1.0.2.0` and product version `1.0.2`.
 
 Before deployment, terminate Broforce and confirm that it has exited, then directly copy the complete `_Mod/` folder to the active configuration's `UMM/BroMaker_Storage/GJKen-Jotaro/`. Update the DLL, JSON files, images, mappings, audio, and shaders together. See [package contents](../Release/README.en.md#package-contents).
 
@@ -193,6 +193,8 @@ Jotaro remains in front. Both layers use the same sorting order, while the backg
 
 `HasHarmonyPatch=true` lets BroMaker install hooks when loading the assembly. The introduction hook only targets Jotaro's dedicated texture, so menu replay works before a character instance has spawned. It plays automatically on the first unlocked spawn and does not reset existing unlock records.
 
+When `StoredHero.LoadBro` returns Jotaro with `LoadHero.playCutscene` set, `FirstSpawnIntro` calls the native custom-introduction entry point for the current variant and consumes the flag before BroMaker 2.6.2's invalid `CustomHero` cast. This compatibility ships in the character package and leaves ordinary respawns and other characters alone. Remove it once the minimum framework version reads this variant through `ICustomHero`.
+
 ## Shader resources
 
 Normal builds use the 4 asset bundles already in `_Mod/shaders/`. To regenerate them, install UnityPy 1.25.4 and run:
@@ -209,7 +211,8 @@ Compilation, static checks, controlled gameplay samples, and full acceptance are
 
 | Area | Existing coverage | Limits |
 | --- | --- | --- |
-| Build and release | 1.0.1 compilation/packaging, version attributes, and consistency of 28 runtime files with the archive | Not gameplay acceptance |
+| Build and release | 1.0.2 compilation/packaging, version attributes, and consistency of 28 runtime files with the archive | Not gameplay acceptance |
+| First-spawn introduction compatibility | Offline regression covers the legacy cast failure, selected variant, flag consumption, ordinary respawns, and other characters; a temporary local offline first-use marker triggered one Jotaro introduction through normal spawning, with no repeat on ordinary respawn, a living character, and cleared spawn flags | Fresh-save unlocking and multiplayer untested; an extra P2 joined during simulated skipping and was removed, so that input is not single-player acceptance |
 | Core carrying | 20 real local prefabs, individually driven through game input for living pickup, following, manual release, and time resumption | Controlled platform; does not replace full natural levels or two-client synchronization |
 | Carrying movement and selection | Both input orders, running, dashing, low-ceiling crouch walking, forward-facing ladders, and release at natural ending; corpses and real heavy enemies nearby did not mask eligible targets | Representative movement/special-state samples, not every combination; impaled-target filtering checked offline |
 | Special enemies | Shield/weapon layers and dog carrying; native jetpack takeoff followed by freeze/release; death-timer freeze and resumed explosions for both suicide variants after release; undead resurrection after release and death; Skinned Mook pickup/release through input after native attachment was preset; Warlock carrying with an existing summon portal and resumed summoning | Treasure Mook used a real prefab clone registered with a local ID; attachment and flight positions included scripted setup, not full natural-level or multiplayer acceptance |

@@ -4,7 +4,7 @@
 
 Assets provided by Discord user **@tongli0800**.
 
-Character version **1.0.1**, by **GJKen**. Requires Unity Mod Manager, RocketLib, Harmony, and BroMaker 2.6.2, using mutually compatible framework versions.
+Character version **1.0.2**, by **GJKen**. Requires Unity Mod Manager, RocketLib, Harmony, and BroMaker 2.6.2, using mutually compatible framework versions.
 
 ## Installation and updates
 

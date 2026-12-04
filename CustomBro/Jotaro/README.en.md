@@ -4,7 +4,7 @@
 
 Assets provided by Discord user **@tongli0800**.
 
-Current version: **1.0.1**, updated 2026-12-04. Jotaro is based on the original Neo and retains running, jumping, dashing, rolling, wall climbing, ladders, ziplines, and ledge flips. His main abilities are punches, Star Platinum's barrage, and time stop.
+Current version: **1.0.2**, updated 2026-12-04. Jotaro is based on the original Neo and retains running, jumping, dashing, rolling, wall climbing, ladders, ziplines, and ledge flips. His main abilities are punches, Star Platinum's barrage, and time stop.
 
 [Installation and updates](Release/README.en.md) · [Mechanics and development](docs/development.en.md) · [Character artwork](aseprite-source/Readme.en.md) · [Star Platinum artwork](aseprite-source/05_替身_白金之星/Readme.en.md)
 
@@ -110,12 +110,12 @@ To put the enemy down, first release both buttons, then press melee alone. If bo
 
 Star Platinum's portrait appears next to Jotaro's, switching between normal and attacking expressions. It dims when the stand is fully hidden. Lives, the player name, and the vehicle fuel bar sit outside both portraits.
 
-The introduction uses the title `Jotaro` and subtitle `Yare Yare DAZE`. Jotaro stays in the foreground while Star Platinum fades in behind him and moves left. BroMaker can play it automatically on the first unlocked spawn; an unlocked character's introduction can be replayed from its details menu.
+The introduction uses the title `Jotaro` and subtitle `Yare Yare DAZE`. Jotaro stays in the foreground while Star Platinum fades in behind him and moves left. It plays automatically on the first unlocked spawn and can be replayed from the character's details menu. The character package includes compatibility for BroMaker 2.6.2's first-spawn introduction.
 
 Set `beforeAwake.releaseEffectSpeed` in `Jotaro.json` to adjust time-stop recovery speed. The default is `1`, clamped to `0.25`–`4`. This changes both the recovery effect and the frozen recovery duration (0.25–4 seconds), without changing the 5-second movement phase or audio speed. Texture, layout, and configuration details are in the [development guide](docs/development.en.md#animation-portraits-and-hud).
 
 ## Validation scope and known issues
 
-Version 1.0.1 has been compiled, packaged, and checked for runtime-file consistency. Controlled local gameplay samples individually covered combination-input pickup, following, manual release, and time resumption for 20 enemy presets, with representative checks for crouch walking, ladders, natural release, and special states. See [validation scope](docs/development.en.md#validation-scope) for details.
+Version 1.0.2 has been compiled, packaged, and checked for first-spawn introduction compatibility through offline regression tests and runtime-file consistency. A controlled local offline first-use sample confirmed that the introduction starts and an ordinary respawn does not repeat it, without resetting unlock saves. Earlier controlled local gameplay samples individually covered combination-input pickup, following, manual release, and time resumption for 20 enemy presets, with representative checks for crouch walking, ladders, natural release, and special states. See [validation scope](docs/development.en.md#validation-scope) for details.
 
 Full levels, bosses, two-client multiplayer, late joining, abnormal network conditions, and resummoning after vehicle exit still need gameplay testing. The reported issue of the introduction portrait replaying on rescue has no confirmed cause yet.

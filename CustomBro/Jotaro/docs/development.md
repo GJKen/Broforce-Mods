@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 
 ### 版本与发布文件
 
-`_Mod/gz.jotaro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 在普通构建与工程编译前生成本地 `bin/AssemblyInfo.g.cs`，该文件不提交。1.0.1 对应程序集和文件版本 `1.0.1.0`，产品版本 `1.0.1`。
+`_Mod/gz.jotaro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 在普通构建与工程编译前生成本地 `bin/AssemblyInfo.g.cs`，该文件不提交。1.0.2 对应程序集和文件版本 `1.0.2.0`，产品版本 `1.0.2`。
 
 部署前终止 Broforce 并确认退出，再直接复制完整 `_Mod/` 到当前配置的 `UMM/BroMaker_Storage/GJKen-Jotaro/`。DLL、JSON、图像、映射、声音和着色器须配套更新，文件清单见[安装包内容](../Release/README.md#安装包内容)。
 
@@ -193,6 +193,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 
 `HasHarmonyPatch=true` 使 BroMaker 加载程序集时安装钩子；介绍仅作用于 Jotaro 专用贴图，未生成角色也可菜单回放。首次解锁生成自动播放，已有解锁记录不重置。
 
+`FirstSpawnIntro` 在 `StoredHero.LoadBro` 返回 Jotaro 且 `LoadHero.playCutscene` 已置位时，按当前变体调用原介绍入口并消费标记，避开 BroMaker 2.6.2 随后的 `CustomHero` 错误转型。兼容逻辑随角色包发布；普通重生及其他角色不接管。最低框架版本改为已使用 `ICustomHero` 读取此变体的版本后可移除。
+
 ## 着色器资源
 
 普通构建直接使用 `_Mod/shaders/` 中 4 个资源包。需要重新生成时，安装 UnityPy 1.25.4 后执行：
@@ -209,7 +211,8 @@ python .\tools\Build-WorldShaders.py '游戏StreamingAssets目录'
 
 | 范围 | 已有覆盖 | 边界 |
 | --- | --- | --- |
-| 构建与发行 | 1.0.1 编译打包、版本属性、28 个运行文件与安装包一致性核对 | 不代表玩法验收 |
+| 构建与发行 | 1.0.2 编译打包、版本属性、28 个运行文件与安装包一致性核对 | 不代表玩法验收 |
+| 首次介绍兼容 | 离线回归覆盖旧转型失败、当前变体播放、标记消费、普通重生与其他角色；本机离线临时首次使用标记经正常出生流程触发一次 Jotaro 介绍，普通重生未重复，角色存活且出生标记清理完成 | 未验全新存档解锁或联机；模拟跳过额外加入的 P2 已移除，不计为单人输入验收 |
 | 搬运核心 | 本机 20 种真实 prefab，经游戏输入层逐项完成存活抱起、随行、主动放下及时间恢复 | 受控平台；未替代完整自然关卡或双端同步 |
 | 搬运动作与筛选 | 两种按键顺序、跑步、冲刺、低顶蹲行、正面爬梯、自然结束释放；尸体及真实重型近邻未遮挡合法目标 | 动作和特殊状态使用代表样本，未覆盖所有组合；被穿刺筛选为离线检查 |
 | 特殊敌人 | 盾兵和武器层、狗类托举；喷气兵原生起飞后冻结及释放恢复；两种自爆兵放下后死亡计时冻结、恢复爆炸；亡灵放下后死亡复活；Skinned Mook 原生附着预置后输入抱起及释放；术士已有召唤 portal 时搬运并恢复召唤 | Treasure Mook 使用真实 prefab 克隆并注册本机 ID；附着及飞行位置有脚本预置，不代表其自然关卡或联机流程完整验收 |
