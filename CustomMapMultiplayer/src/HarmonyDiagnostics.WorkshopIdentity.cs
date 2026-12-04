@@ -19,6 +19,7 @@ namespace CustomMapMultiplayer
         private static string _sessionWorkshopScene = string.Empty;
         private static string _sessionWorkshopCampaign = string.Empty;
         private static bool _workshopSubscriptionMissing;
+        private static string _lastMissingWorkshopNotice;
         private static bool _missingWorkshopLoadBlockLogged;
         private static WorkshopSubscriptionStatus _workshopSubscriptionStatus;
         private static DateTime _workshopIdentityPollAtUtc;
@@ -173,6 +174,7 @@ namespace CustomMapMultiplayer
                 _sessionWorkshopCampaign = campaign;
                 _workshopSubscriptionStatus = WorkshopSubscriptionStatus.Unknown;
                 _workshopSubscriptionMissing = false;
+                _lastMissingWorkshopNotice = null;
                 _missingWorkshopLoadBlockLogged = false;
                 _workshopSubscriptionRetryAtUtc = DateTime.MinValue;
                 DiagnosticLog.Info(
@@ -202,14 +204,14 @@ namespace CustomMapMultiplayer
             {
                 _workshopSubscriptionMissing = true;
                 ClearLateJoinState();
-                Plugin.ShowWorkshopNotice(GetMissingWorkshopSubscriptionNotice(workshopId));
+                ShowMissingWorkshopSubscriptionNotice(workshopId);
                 DiagnosticLog.Warning(
                     "Host Workshop map is not subscribed locally; automatic loading is blocked: id=" +
                     workshopId + ".");
             }
             else if (_workshopSubscriptionStatus == WorkshopSubscriptionStatus.Subscribed)
             {
-                Plugin.ClearWorkshopNotice();
+                _lastMissingWorkshopNotice = null;
                 DiagnosticLog.Info(
                     "Verified local Steam Workshop subscription for host map: id=" + workshopId + ".");
             }
@@ -331,7 +333,7 @@ namespace CustomMapMultiplayer
                 return false;
             }
 
-            Plugin.ShowWorkshopNotice(GetMissingWorkshopSubscriptionNotice(GetConfiguredWorkshopId()));
+            ShowMissingWorkshopSubscriptionNotice(GetConfiguredWorkshopId());
             return true;
         }
 
@@ -343,7 +345,7 @@ namespace CustomMapMultiplayer
                 return false;
             }
 
-            Plugin.ShowWorkshopNotice(GetMissingWorkshopSubscriptionNotice(GetConfiguredWorkshopId()));
+            ShowMissingWorkshopSubscriptionNotice(GetConfiguredWorkshopId());
             LogMissingWorkshopLoadBlocked(method.DeclaringType.Name + "." + method.Name, string.Empty);
             return true;
         }
@@ -393,12 +395,16 @@ namespace CustomMapMultiplayer
                    string.Equals(_sessionWorkshopId, configuredWorkshopId, StringComparison.Ordinal);
         }
 
-        private static string GetMissingWorkshopSubscriptionNotice(string workshopId)
+        private static void ShowMissingWorkshopSubscriptionNotice(string workshopId)
         {
             var preference = Plugin.Settings == null ? null : Plugin.Settings.SettingsLanguage;
-            return SettingsUiLocalization.Get(preference).WorkshopSubscriptionMissingNotice.Replace(
+            var message = SettingsUiLocalization.Get(preference).WorkshopSubscriptionMissingNotice.Replace(
                 "{id}",
                 workshopId ?? string.Empty);
+            if (message == _lastMissingWorkshopNotice)
+                return;
+            _lastMissingWorkshopNotice = message;
+            Plugin.ShowNotice(message, RocketLib.UI.NotificationSeverity.Error);
         }
 
         private static void LogMissingWorkshopLoadBlocked(string source, string nextScene)
@@ -426,7 +432,7 @@ namespace CustomMapMultiplayer
             _workshopSubscriptionStatus = WorkshopSubscriptionStatus.Unknown;
             _workshopIdentityPollAtUtc = DateTime.MinValue;
             _workshopSubscriptionRetryAtUtc = DateTime.MinValue;
-            Plugin.ClearWorkshopNotice();
+            _lastMissingWorkshopNotice = null;
         }
     }
 }

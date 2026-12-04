@@ -1,5 +1,6 @@
 using UnityModManagerNet;
 using RocketLib.Menus.Core;
+using RocketLib.UI;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -74,6 +75,7 @@ namespace CustomMapMultiplayer
         private static GUIStyle _settingsTitleStyle;
         private static GUIStyle _settingsLabelStyle;
         private static GUIStyle _settingsHelpStyle;
+        private static GUIStyle _settingsFrpStatusStyle;
         private static GUIStyle _settingsIndentedHelpStyle;
         private static GUIStyle _settingsToggleStyle;
         private static GUIStyle _settingsButtonStyle;
@@ -83,6 +85,7 @@ namespace CustomMapMultiplayer
         private static GUIStyle _settingsStatusStyle;
         private static GUIStyle _settingsStatusKickerStyle;
         private static GUIStyle _settingsIconButtonStyle;
+        private static GUIStyle _settingsSmallIconButtonStyle;
         private static GUIStyle _settingsMapTriggerStyle;
         private static GUIStyle _settingsEmptyMapTriggerStyle;
         private static GUIStyle _settingsMapOptionStyle;
@@ -112,36 +115,14 @@ namespace CustomMapMultiplayer
             return _behaviour != null && _behaviour.ShouldSkipLateHeroResponse(playerNum);
         }
 
-        internal static void ShowWorkshopNotice(string message)
+        internal static void ShowNotice(string message, NotificationSeverity severity)
         {
-            if (_behaviour != null)
+            if (severity == NotificationSeverity.Error)
             {
-                _behaviour.ShowWorkshopNotice(message);
+                message = "<color=#FF4D4D><b>" + message + "</b></color>";
             }
-        }
-
-        internal static void ClearWorkshopNotice()
-        {
-            if (_behaviour != null)
-            {
-                _behaviour.ClearWorkshopNotice();
-            }
-        }
-
-        internal static void ShowFrpDirectNotice(string message)
-        {
-            if (_behaviour != null)
-            {
-                _behaviour.ShowFrpDirectNotice(message);
-            }
-        }
-
-        internal static void ClearFrpDirectNotice()
-        {
-            if (_behaviour != null)
-            {
-                _behaviour.ClearFrpDirectNotice();
-            }
+            Notification.Show(message, severity, severity == NotificationSeverity.Info ? 5f : 8f,
+                _modEntry.Info.DisplayName, null);
         }
 
         internal static bool DrawSettingsToggle(bool value, string label, GUIStyle style)
@@ -166,7 +147,7 @@ namespace CustomMapMultiplayer
                 modEntry.OnToggle = OnToggle;
                 modEntry.OnUnload = OnUnload;
                 modEntry.OnGUI = OnGUI;
-                modEntry.OnSaveGUI = OnSaveGUI;
+                modEntry.OnSaveGUI = ApplyFrpDirectSettingsImmediately;
                 try
                 {
                     Settings = UnityModManager.ModSettings.Load<DiagnosticSettings>(modEntry);
@@ -1308,6 +1289,7 @@ namespace CustomMapMultiplayer
                 ApplyFrpDirectSettingsImmediately(modEntry);
             }
 
+            var refreshConnection = false;
             if (roleIndex == 0)
             {
                 GUILayout.Space(6f);
@@ -1340,6 +1322,7 @@ namespace CustomMapMultiplayer
             {
                 GUILayout.Space(6f);
                 GUILayout.Label(text.FrpServerEndpoint, GetSettingsLabelStyle());
+                GUILayout.BeginHorizontal();
                 var serverEndpoint = GUILayout.TextField(
                     Settings.FrpDirectServerEndpoint ?? string.Empty,
                     GetSettingsTextFieldStyle(),
@@ -1352,6 +1335,16 @@ namespace CustomMapMultiplayer
                     Settings.FrpDirectServerEndpoint = serverEndpoint;
                     ScheduleFrpDirectSettingsApply();
                 }
+                var previousEnabled = GUI.enabled;
+                GUI.enabled = previousEnabled && Settings.EnableFrpDirect && _behaviour != null &&
+                    !string.IsNullOrEmpty(serverEndpoint.Trim());
+                refreshConnection = GUILayout.Button(
+                    new GUIContent("↻", text.FrpRefreshTooltip),
+                    GetSettingsSmallIconButtonStyle(),
+                    GUILayout.Width(SettingsTextFieldHeight),
+                    GUILayout.Height(SettingsTextFieldHeight));
+                GUI.enabled = previousEnabled;
+                GUILayout.EndHorizontal();
             }
 
             GUILayout.Space(6f);
@@ -1369,8 +1362,16 @@ namespace CustomMapMultiplayer
                 Settings.FrpDirectRoomPassword = roomPassword;
                 ScheduleFrpDirectSettingsApply();
             }
+            if (refreshConnection)
+            {
+                _frpSettingsApplyAt = -1f;
+                SaveSettings(modEntry);
+                _behaviour.RefreshFrpDirectConnection();
+            }
             GUILayout.Space(7f);
-            GUILayout.Label(text.FrpStatus + GetLocalizedFrpDirectStatus(text), GetSettingsHelpStyle(), GUILayout.ExpandWidth(true));
+            var status = _behaviour == null ? "Disabled" : _behaviour.GetFrpDirectStatus();
+            GUILayout.Label(text.FrpStatus + SettingsUiLocalization.FormatFrpStatus(status, text),
+                GetSettingsFrpStatusStyle(status), GUILayout.ExpandWidth(true));
         }
 
         private static void DrawLanguageSettings(SettingsUiText text)
@@ -1878,6 +1879,19 @@ namespace CustomMapMultiplayer
             return _settingsIconButtonStyle;
         }
 
+        private static GUIStyle GetSettingsSmallIconButtonStyle()
+        {
+            if (_settingsSmallIconButtonStyle == null)
+            {
+                _settingsSmallIconButtonStyle = new GUIStyle(GetSettingsIconButtonStyle());
+                // Scale the whole circular texture; the large button's border exceeds this size.
+                _settingsSmallIconButtonStyle.border = new RectOffset(0, 0, 0, 0);
+                _settingsSmallIconButtonStyle.fixedHeight = SettingsTextFieldHeight;
+                _settingsSmallIconButtonStyle.fontSize = 16;
+            }
+            return _settingsSmallIconButtonStyle;
+        }
+
         private static GUIStyle GetSettingsMapTriggerStyle()
         {
             if (_settingsMapTriggerStyle == null)
@@ -2110,6 +2124,7 @@ namespace CustomMapMultiplayer
             _settingsTitleStyle = null;
             _settingsLabelStyle = null;
             _settingsHelpStyle = null;
+            _settingsFrpStatusStyle = null;
             _settingsIndentedHelpStyle = null;
             _settingsToggleStyle = null;
             _settingsButtonStyle = null;
@@ -2119,6 +2134,7 @@ namespace CustomMapMultiplayer
             _settingsStatusStyle = null;
             _settingsStatusKickerStyle = null;
             _settingsIconButtonStyle = null;
+            _settingsSmallIconButtonStyle = null;
             _settingsMapTriggerStyle = null;
             _settingsEmptyMapTriggerStyle = null;
             _settingsMapOptionStyle = null;
@@ -2131,13 +2147,6 @@ namespace CustomMapMultiplayer
             _workshopMapScrollPosition = Vector2.zero;
             _workshopMapSearchText = string.Empty;
             _workshopMapFilter = 0;
-        }
-
-        private static void OnSaveGUI(UnityModManager.ModEntry modEntry)
-        {
-            _frpSettingsApplyAt = -1f;
-            SaveSettings(modEntry);
-            ApplyFrpDirectSettings(false);
         }
 
         private static void SetFrpDirectEnabled(bool enabled)
@@ -2179,35 +2188,15 @@ namespace CustomMapMultiplayer
             return int.TryParse(text, out parsed) && parsed >= 1 && parsed <= 65535 ? parsed : value;
         }
 
-        private static string GetLocalizedFrpDirectStatus(SettingsUiText text)
+        private static GUIStyle GetSettingsFrpStatusStyle(string status)
         {
-            var status = _behaviour == null ? "Disabled" : _behaviour.GetFrpDirectStatus();
-            if (text == null)
-            {
-                return _behaviour == null ? "Mod disabled" : status;
-            }
-
-            if (string.Equals(status, "Disabled", StringComparison.Ordinal))
-            {
-                return text.FrpStatusDisabled;
-            }
-
-            const string listeningPrefix = "Listening on UDP ";
-            if (status.StartsWith(listeningPrefix, StringComparison.Ordinal))
-            {
-                return text.FrpStatusListening + status.Substring(listeningPrefix.Length);
-            }
-
-            if (string.Equals(status, "Waiting to connect", StringComparison.Ordinal))
-            {
-                return text.FrpStatusWaiting;
-            }
-            if (string.Equals(status, "Ready for LAN discovery", StringComparison.Ordinal))
-            {
-                return text.FrpStatusLanReady;
-            }
-
-            return status;
+            if (_settingsFrpStatusStyle == null)
+                _settingsFrpStatusStyle = new GUIStyle(GetSettingsHelpStyle());
+            var error = SettingsUiLocalization.IsFrpStatusError(status);
+            ApplySettingsTextColor(_settingsFrpStatusStyle,
+                error ? new Color(1f, 0.3f, 0.3f, 1f) : GetSettingsHelpStyle().normal.textColor);
+            _settingsFrpStatusStyle.fontStyle = error ? FontStyle.Bold : GetSettingsHelpStyle().fontStyle;
+            return _settingsFrpStatusStyle;
         }
 
         private static void ApplyFrpDirectSettings(bool forceRestart)

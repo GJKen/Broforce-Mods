@@ -43,6 +43,8 @@ powershell -ExecutionPolicy Bypass -File .\BuildAndDeploy.ps1 -Configuration Rel
 
 Steam 房主查询缓存额外引用游戏自带的 `Assembly-CSharp-firstpass.dll`，用于 `Steamworks` 类型与回调泵；项目及脚本同步引用，不复制该游戏运行库。
 
+游戏内通知依赖 RocketLib 2.4.4 或更高版本的 `RocketLib.UI.Notification`；构建引用由本机 props 的 `RocketLibPath` 提供，UMM 与安装包清单保持相同的最低依赖版本。
+
 ## 安装包结构
 
 ```text

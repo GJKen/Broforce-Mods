@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RocketLib.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -10,7 +11,6 @@ namespace CustomMapMultiplayer
         private const float SnapshotIntervalSeconds = 2f;
         private const float HeroFallbackCheckIntervalSeconds = 1f;
         private const float HeroFallbackDelaySeconds = 18f;
-        private const float FrpDirectNoticeDurationSeconds = 5f;
         private const float UnityErrorDuplicateWindowSeconds = 5f;
         private const int MaxUnityErrorStackLength = 4000;
         private const int MaxUnityErrorSignatureLength = 512;
@@ -27,11 +27,7 @@ namespace CustomMapMultiplayer
         private readonly Dictionary<string, UnityErrorState> _unityErrorStates =
             new Dictionary<string, UnityErrorState>();
         private FrpDirectTransport _frpDirectTransport;
-        private string _workshopNotice;
-        private string _frpDirectNotice;
-        private float _frpDirectNoticeExpiresAt;
-        private GUIStyle _workshopNoticeBoxStyle;
-        private GUIStyle _workshopNoticeTextStyle;
+        private string _lastFrpStatus;
 
         public static DiagnosticsBehaviour Create()
         {
@@ -81,14 +77,9 @@ namespace CustomMapMultiplayer
             {
                 _frpDirectTransport.Update();
             }
+            UpdateFrpStatusNotification();
 
             var now = Time.unscaledTime;
-            if (!string.IsNullOrEmpty(_frpDirectNotice) &&
-                now >= _frpDirectNoticeExpiresAt)
-            {
-                ClearFrpDirectNotice();
-            }
-
             if (now >= _nextSnapshotAt)
             {
                 _nextSnapshotAt = now + SnapshotIntervalSeconds;
@@ -102,6 +93,21 @@ namespace CustomMapMultiplayer
             }
 
             PerformanceTelemetry.Update();
+        }
+
+        private void UpdateFrpStatusNotification()
+        {
+            var status = GetFrpDirectStatus();
+            if (status == _lastFrpStatus)
+                return;
+            _lastFrpStatus = status;
+            if (!SettingsUiLocalization.IsFrpStatusError(status) ||
+                status == "Disconnected; retrying" || status == "Connect failed; retrying")
+                return;
+
+            var text = SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage);
+            var message = SettingsUiLocalization.FormatFrpStatus(status, text);
+            Plugin.ShowNotice(message, NotificationSeverity.Error);
         }
 
         private void LateUpdate()
@@ -118,65 +124,21 @@ namespace CustomMapMultiplayer
             }
         }
 
+        internal void RefreshFrpDirectConnection()
+        {
+            if (_frpDirectTransport != null)
+            {
+                _frpDirectTransport.RefreshClientConnection(Plugin.Settings);
+                FrpDirectNetworkManager.ApplyConfiguredLayer(_frpDirectTransport);
+            }
+        }
+
         internal void ApplyFrpDirectPlayerLimit(int playerLimit)
         {
             if (_frpDirectTransport != null)
             {
                 _frpDirectTransport.UpdatePlayerLimit(playerLimit);
             }
-        }
-
-        internal void ShowWorkshopNotice(string message)
-        {
-            _workshopNotice = message ?? string.Empty;
-        }
-
-        internal void ClearWorkshopNotice()
-        {
-            _workshopNotice = string.Empty;
-        }
-
-        internal void ShowFrpDirectNotice(string message)
-        {
-            _frpDirectNotice = message ?? string.Empty;
-            _frpDirectNoticeExpiresAt = string.IsNullOrEmpty(_frpDirectNotice)
-                ? 0f
-                : Time.unscaledTime + FrpDirectNoticeDurationSeconds;
-        }
-
-        internal void ClearFrpDirectNotice()
-        {
-            _frpDirectNotice = string.Empty;
-            _frpDirectNoticeExpiresAt = 0f;
-        }
-
-        private void OnGUI()
-        {
-            var notice = !string.IsNullOrEmpty(_workshopNotice)
-                ? _workshopNotice
-                : _frpDirectNotice;
-            if (string.IsNullOrEmpty(notice))
-            {
-                return;
-            }
-
-            if (_workshopNoticeBoxStyle == null)
-            {
-                _workshopNoticeBoxStyle = new GUIStyle(GUI.skin.box);
-                _workshopNoticeTextStyle = new GUIStyle(GUI.skin.label);
-                _workshopNoticeTextStyle.alignment = TextAnchor.MiddleCenter;
-                _workshopNoticeTextStyle.wordWrap = true;
-                _workshopNoticeTextStyle.fontSize = 18;
-                _workshopNoticeTextStyle.normal.textColor = new Color(1f, 0.86f, 0.28f, 1f);
-            }
-
-            var width = Mathf.Min(760f, Mathf.Max(280f, Screen.width - 32f));
-            var rect = new Rect((Screen.width - width) * 0.5f, 16f, width, 82f);
-            GUI.Box(rect, GUIContent.none, _workshopNoticeBoxStyle);
-            GUI.Label(
-                new Rect(rect.x + 16f, rect.y + 8f, rect.width - 32f, rect.height - 16f),
-                notice,
-                _workshopNoticeTextStyle);
         }
 
         internal string GetFrpDirectStatus()

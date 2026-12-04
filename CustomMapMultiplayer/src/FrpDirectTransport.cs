@@ -20,6 +20,7 @@ namespace CustomMapMultiplayer
         private const int HeartbeatTimeoutSeconds = 60;
         private const int MainThreadStallThresholdSeconds = 10;
         private const int ReconnectDelaySeconds = 5;
+        private const int MaxClientConnectAttempts = 3;
         private const int MaxRoomStateBytes = 32768;
         private const int MaxGameDataBytes = 2097152;
 
@@ -37,6 +38,8 @@ namespace CustomMapMultiplayer
         private DateTime _lastUpdateAtUtc;
         private DateTime _nextLatencySnapshotAtUtc;
         private bool _fatalConnectionError;
+        private bool _clientConnectionRequested;
+        private int _clientConnectAttempts;
         private bool _disposed;
         private int _suppressedInvalidPackets;
         private DateTime _nextInvalidPacketLogAtUtc;
@@ -48,6 +51,11 @@ namespace CustomMapMultiplayer
         internal bool IsHost { get { return _role == FrpRole.Host; } }
         internal bool IsClientRunning { get { return !IsHost && _peer != null; } }
         internal bool IsConnectionRejected { get { return _fatalConnectionError; } }
+        internal bool IsConnectionRetryPaused
+        {
+            get { return !_fatalConnectionError && _peers.Count == 0 &&
+                _clientConnectAttempts >= MaxClientConnectAttempts; }
+        }
         internal IPEndPoint RemoteEndpoint { get { return _remoteEndpoint; } }
         internal int PlayerLimit { get; private set; }
         internal bool IsHandshakeComplete
@@ -133,6 +141,26 @@ namespace CustomMapMultiplayer
         internal bool RequestRoomState()
         {
             return SendEmptyControlMessage(ControlMessageKind.RoomQuery, null);
+        }
+
+        internal void RefreshClientConnection(DiagnosticSettings settings)
+        {
+            Apply(settings, _peers.Count == 0);
+            RequestClientConnection();
+        }
+
+        internal void RequestClientConnection()
+        {
+            if (_pendingConfiguration != null)
+            {
+                _clientConnectionRequested = _pendingConfiguration.Role == FrpRole.Client;
+                return;
+            }
+            if (!IsClientRunning || _fatalConnectionError || _peers.Count > 0)
+                return;
+            _clientConnectionRequested = true;
+            _clientConnectAttempts = 0;
+            ConnectClient();
         }
 
         internal bool SendRoomState(bool hasRoom, string encodedRoom, string targetMachineId)
@@ -373,6 +401,7 @@ namespace CustomMapMultiplayer
             _roomPassword = settings.RoomPassword;
             PlayerLimit = settings.PlayerLimit;
             _fatalConnectionError = false;
+            _clientConnectAttempts = 0;
             _nextLatencySnapshotAtUtc = DateTime.UtcNow;
 
             try
@@ -417,12 +446,13 @@ namespace CustomMapMultiplayer
                 }
                 else
                 {
-                    Status = _remoteEndpoint == null ? "Ready for LAN discovery" : "Connecting";
+                    Status = _remoteEndpoint == null ? "Ready for LAN discovery" : "Waiting for room search";
                     DiagnosticLog.Info(
                         "FRP_DIRECT client started; protocol=" + ProtocolVersion +
                         "; remoteUdpPort=" + settings.ServerPort +
                         "; buildHash=" + BuildMetadata.BuildHash + ".");
-                    ConnectClient();
+                    if (_clientConnectionRequested)
+                        ConnectClient();
                 }
             }
             catch (Exception exception)
@@ -470,6 +500,8 @@ namespace CustomMapMultiplayer
             _remoteEndpoint = null;
             _roomPassword = string.Empty;
             _fatalConnectionError = false;
+            _clientConnectionRequested = false;
+            _clientConnectAttempts = 0;
             _suppressedInvalidPackets = 0;
             _nextInvalidPacketLogAtUtc = DateTime.MinValue;
             _nextLatencySnapshotAtUtc = DateTime.MinValue;
@@ -583,15 +615,15 @@ namespace CustomMapMultiplayer
             }
             else if (!_fatalConnectionError)
             {
-                Status = "Disconnected; retrying";
-                _nextConnectAtUtc = DateTime.UtcNow.AddSeconds(ReconnectDelaySeconds);
+                ScheduleClientReconnect("Disconnected; retrying");
             }
 
             DiagnosticLog.Warning(
                 "FRP_DIRECT transport disconnected; role=" + RoleName(_role) +
                 "; remoteMachineId=" + SafeMachineId(remoteMachineId) +
                 "; handshakeCompleted=" + wasReady +
-                "; willRetry=" + (_role == FrpRole.Client && !_fatalConnectionError) + ".");
+                "; willRetry=" + (_role == FrpRole.Client && !_fatalConnectionError &&
+                    !IsConnectionRetryPaused) + ".");
             if (wasReady)
             {
                 Raise(RemoteDisconnected, remoteMachineId, "remote disconnect");
@@ -826,6 +858,7 @@ namespace CustomMapMultiplayer
             remote.HandshakeComplete = true;
             remote.LastHeartbeatAtUtc = DateTime.UtcNow;
             remote.NextHeartbeatAtUtc = DateTime.UtcNow;
+            _clientConnectAttempts = 0;
             Status = "Handshake complete; heartbeat active";
             DiagnosticLog.Info("FRP_DIRECT client handshake accepted; heartbeat monitoring started.");
             Raise(HandshakeCompleted, remote.MachineId, "handshake completion");
@@ -973,8 +1006,8 @@ namespace CustomMapMultiplayer
 
         private void UpdateTimers(DateTime now)
         {
-            if (_role == FrpRole.Client && _peers.Count == 0 && !_fatalConnectionError &&
-                _remoteEndpoint != null && now >= _nextConnectAtUtc)
+            if (_role == FrpRole.Client && _clientConnectionRequested && _peers.Count == 0 && !_fatalConnectionError &&
+                !IsConnectionRetryPaused && _remoteEndpoint != null && now >= _nextConnectAtUtc)
             {
                 ConnectClient();
                 return;
@@ -1066,6 +1099,7 @@ namespace CustomMapMultiplayer
                 return;
             }
 
+            _clientConnectAttempts++;
             try
             {
                 var connection = _peer.Connect(_remoteEndpoint);
@@ -1079,12 +1113,17 @@ namespace CustomMapMultiplayer
             }
             catch (Exception exception)
             {
-                _nextConnectAtUtc = DateTime.UtcNow.AddSeconds(ReconnectDelaySeconds);
-                Status = "Connect failed; retrying";
+                ScheduleClientReconnect("Connect failed; retrying");
                 DiagnosticLog.Warning(
                     "FRP_DIRECT client connection attempt failed; error=" +
                     exception.GetType().Name + ".");
             }
+        }
+
+        private void ScheduleClientReconnect(string retryStatus)
+        {
+            _nextConnectAtUtc = DateTime.UtcNow.AddSeconds(ReconnectDelaySeconds);
+            Status = IsConnectionRetryPaused ? "Connection attempts exhausted" : retryStatus;
         }
 
         private void UpdateHostStatus()

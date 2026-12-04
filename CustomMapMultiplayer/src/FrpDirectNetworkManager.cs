@@ -124,8 +124,9 @@ namespace CustomMapMultiplayer
 
             // The native menu transitions to newJoin even when CreateMatch rejects the request.
             // Reject the Client role at the menu entry so the host menu stays usable.
-            Plugin.ShowFrpDirectNotice(
-                SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage).FrpClientCannotHost);
+            Plugin.ShowNotice(
+                SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage).FrpClientCannotHost,
+                RocketLib.UI.NotificationSeverity.Error);
             DiagnosticLog.Warning("FRP_DIRECT host menu rejected room creation while configured as Client.");
             return false;
         }

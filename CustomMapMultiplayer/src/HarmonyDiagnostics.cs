@@ -608,7 +608,8 @@ namespace CustomMapMultiplayer
                 "FRP_DIRECT room join is full before the native lobby check; " +
                 "playerCount=" + room.PlayerCount +
                 "; capacity=" + room.Capacity + ".");
-            Plugin.ShowFrpDirectNotice(FrpDirectLayer.RoomFullNotice);
+            Plugin.ShowNotice(SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage).FrpRoomFullNotice,
+                RocketLib.UI.NotificationSeverity.Error);
         }
 
         internal static void Update()

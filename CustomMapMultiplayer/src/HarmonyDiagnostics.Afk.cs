@@ -486,7 +486,7 @@ namespace CustomMapMultiplayer
             {
                 var preference = Plugin.Settings == null ? null : Plugin.Settings.SettingsLanguage;
                 var notice = SettingsUiLocalization.Get(preference).ManualAfkSinglePlayerNotice;
-                Plugin.ShowFrpDirectNotice(notice);
+                Plugin.ShowNotice(notice, RocketLib.UI.NotificationSeverity.Warning);
                 LogAfkEvent(
                     "AFK_STATE event=manual-request-rejected-single-player; participants=" +
                     participantCount + ".");
@@ -534,7 +534,8 @@ namespace CustomMapMultiplayer
         private static void ShowAfkEnteredNotice()
         {
             var preference = Plugin.Settings == null ? null : Plugin.Settings.SettingsLanguage;
-            LevelTitle.ShowText(SettingsUiLocalization.Get(preference).AfkEnteredNotice, 0f, false);
+            Plugin.ShowNotice(SettingsUiLocalization.Get(preference).AfkEnteredNotice,
+                RocketLib.UI.NotificationSeverity.Info);
         }
 
         private static bool ShouldPreserveDeadManualAfkReturn(Player player)

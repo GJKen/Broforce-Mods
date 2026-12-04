@@ -53,6 +53,8 @@ When official multiplayer has very high latency, FRP Direct is an alternative to
 
 The host selects **Host** and joining players select **Client**. A working server-side UDP forward and the correct address, ports, and room password are required. Maps must still be subscribed to and downloaded through Steam.
 
+Clients do not connect to the saved server address at startup. Open or refresh the room list, or click `↻` beside the address, to connect. After three consecutive failed attempts, an error notification appears and automatic retry stops; refresh manually once the host is online. The address button uses the current address and password. For LAN play, leave the address empty and discover the host through the room list.
+
 Three-machine basic FRP multiplayer has been verified; four-machine play and player-limit edge cases remain unverified. **FRP does not support host migration:** the host leaving ends the FRP room. This restriction applies to FRP Direct, not ordinary Steam rooms.
 
 See the [FRP setup guide on GitHub (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/docs/NETWORKING.md) for configuration.

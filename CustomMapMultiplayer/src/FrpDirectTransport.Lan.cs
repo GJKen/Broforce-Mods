@@ -63,12 +63,15 @@ namespace CustomMapMultiplayer
             {
                 return false;
             }
-            if (endpoint == null || (endpoint.Equals(_remoteEndpoint) && !_fatalConnectionError))
+            if (endpoint == null || (endpoint.Equals(_remoteEndpoint) && !_fatalConnectionError &&
+                !IsConnectionRetryPaused))
             {
+                RequestClientConnection();
                 return true;
             }
             var configuration = _activeConfiguration.WithEndpoint(endpoint);
             Stop("selected LAN room");
+            _clientConnectionRequested = true;
             _pendingConfiguration = configuration;
             ContinuePendingStart();
             return true;

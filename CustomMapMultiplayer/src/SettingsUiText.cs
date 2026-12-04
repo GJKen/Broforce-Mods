@@ -90,11 +90,16 @@ namespace CustomMapMultiplayer
         internal string FrpRole;
         internal string FrpRoleHelp;
         internal string FrpClientCannotHost;
+        internal string FrpRoomFullNotice;
+        internal string FrpRoomUnavailableNotice;
+        internal string FrpJoinFailedNotice;
+        internal string FrpJoinTimedOutNotice;
         internal string Host;
         internal string Client;
         internal string LocalUdpPort;
         internal string FrpPlayerLimit;
         internal string FrpServerEndpoint;
+        internal string FrpRefreshTooltip;
         internal string FrpRoomPassword;
         internal string FrpStatus;
         internal string FrpStatusLanReady;
@@ -205,11 +210,16 @@ namespace CustomMapMultiplayer
             FrpRole = "FRP Direct role",
             FrpRoleHelp = "Choose Host to create a room, or Client to join a room.",
             FrpClientCannotHost = "To create a room, set FRP Direct role to Host in Custom Map Multiplayer settings. Client can only join rooms.",
+            FrpRoomFullNotice = "The room has reached the host's player limit. Please wait for a free slot.",
+            FrpRoomUnavailableNotice = "The room is no longer available. Search for rooms again and check that the host is still online.",
+            FrpJoinFailedNotice = "Could not join the room. Search for rooms again and retry.",
+            FrpJoinTimedOutNotice = "Joining the room timed out. Check the host address and network, then retry.",
             Host = "Host",
             Client = "Client",
             LocalUdpPort = "Local UDP listen port",
             FrpPlayerLimit = "FRP room player limit (applies immediately)",
             FrpServerEndpoint = "FRP server endpoint (host:port, optional for LAN)",
+            FrpRefreshTooltip = "Apply the current address and password, then retry connecting (up to 3 attempts)",
             FrpStatusLanReady = "Ready to discover LAN rooms in the online lobby",
             FrpRoomPassword = "FRP room password (optional)",
             FrpStatus = "FRP Direct status: ",
@@ -329,11 +339,16 @@ namespace CustomMapMultiplayer
             FrpRole = "FRP 直连角色",
             FrpRoleHelp = "创建房间请选择“房主”，加入房间请选择“加入方”。",
             FrpClientCannotHost = "创建房间前，请在 Custom Map Multiplayer 的 FRP 设置中将角色改为“房主”；“加入方”只能加入房间。",
+            FrpRoomFullNotice = "房间人数已达房主设置的上限，请等待空位后重试。",
+            FrpRoomUnavailableNotice = "房间已不可用，请重新搜索房间，并确认房主仍在线。",
+            FrpJoinFailedNotice = "加入房间失败，请重新搜索房间后重试。",
+            FrpJoinTimedOutNotice = "加入房间超时，请检查房主地址和网络后重试。",
             Host = "房主",
             Client = "加入方",
             LocalUdpPort = "本地 UDP 监听端口",
             FrpPlayerLimit = "FRP 房间人数上限（立即生效）",
             FrpServerEndpoint = "FRP 服务器地址（host:port，内网可留空）",
+            FrpRefreshTooltip = "使用当前地址和密码重新连接（最多尝试 3 次）",
             FrpStatusLanReady = "等待进入线上大厅搜索内网房间",
             FrpRoomPassword = "FRP 房间密码（可选）",
             FrpStatus = "FRP 直连状态：",
@@ -365,6 +380,90 @@ namespace CustomMapMultiplayer
                 "Harmony 详细跟踪"
             },
         };
+
+        internal static bool IsFrpStatusError(string status)
+        {
+            return status.StartsWith("Handshake rejected: ", StringComparison.Ordinal) ||
+                status.StartsWith("Start failed: ", StringComparison.Ordinal) ||
+                status.StartsWith("Transport error: ", StringComparison.Ordinal) ||
+                status == "Version mismatch; waiting for rejection" ||
+                status == "Connection attempts exhausted" ||
+                status == "Disconnected; retrying" || status == "Connect failed; retrying";
+        }
+
+        internal static string FormatFrpStatus(string status, SettingsUiText text)
+        {
+            var chinese = text == Chinese;
+            switch (status)
+            {
+                case "Disabled": return text.FrpStatusDisabled;
+                case "Waiting to connect": return text.FrpStatusWaiting;
+                case "Waiting for room search":
+                    return chinese ? "等待点击地址右侧刷新按钮，或进入、刷新房间列表后连接" :
+                        "Waiting for the endpoint refresh button, or for the room list to be opened or refreshed";
+                case "Ready for LAN discovery": return text.FrpStatusLanReady;
+                case "Restarting": return chinese ? "正在重启连接" : "Restarting connection";
+                case "Connecting": return chinese ? "正在连接房主" : "Connecting to host";
+                case "Peer connected; authenticating":
+                    return chinese ? "加入方已连接，正在验证" : "Client connected; verifying connection";
+                case "Connected; waiting for host handshake":
+                    return chinese ? "已连接，等待房主验证" : "Connected; waiting for host verification";
+                case "Authenticating":
+                    return chinese ? "正在验证房主" : "Verifying host";
+                case "Version mismatch; waiting for rejection":
+                    return chinese ? "连接失败：双方 CMM 协议或构建不一致，请安装相同构建后重启游戏。" :
+                        "Connection failed: CMM protocol or build differs. Install the same build and restart the game.";
+                case "Handshake complete; heartbeat active":
+                    return chinese ? "连接验证通过，正在保持连接" : "Connection verified; keepalive active";
+                case "Disconnected; retrying":
+                    return chinese ? "连接已断开，正在重试；请确认房主仍在线。" :
+                        "Disconnected; retrying. Check that the host is still online.";
+                case "Connection attempts exhausted":
+                    return chinese ? "连续连接失败，已暂停自动重试。确认房主在线后，请点击地址右侧刷新按钮，或刷新房间列表重试。" :
+                        "Connection attempts failed; automatic retry is paused. Check that the host is online, then use the endpoint refresh button or refresh the room list to retry.";
+                case "Connect failed; retrying":
+                    return chinese ? "连接失败，正在重试；请检查房主地址和网络。" :
+                        "Connection failed; retrying. Check the host address and network.";
+            }
+            const string listening = "Listening on UDP ";
+            if (status.StartsWith(listening, StringComparison.Ordinal))
+                return text.FrpStatusListening + status.Substring(listening.Length);
+            const string clients = "Authenticated clients: ";
+            if (status.StartsWith(clients, StringComparison.Ordinal))
+                return (chinese ? "已连接的加入方：" : "Verified clients: ") + status.Substring(clients.Length);
+            if (status.StartsWith("Connected; heartbeat ", StringComparison.Ordinal))
+                return chinese ? "已连接，连接正常" : "Connected; keepalive active";
+            if (status.StartsWith("Start failed: ", StringComparison.Ordinal))
+                return chinese ? "网络启动失败，请检查监听端口是否被占用。" :
+                    "Network startup failed. Check whether the listen port is already in use.";
+            if (status.StartsWith("Transport error: ", StringComparison.Ordinal))
+                return chinese ? "网络传输发生错误，请重新启用 FRP 直连后重试。" :
+                    "Network transport error. Re-enable FRP Direct and try again.";
+            const string rejected = "Handshake rejected: ";
+            if (status.StartsWith(rejected, StringComparison.Ordinal))
+            {
+                switch (status.Substring(rejected.Length))
+                {
+                    case "build_hash_mismatch":
+                        return chinese ? "连接失败：双方 CMM 构建不一致，请安装相同构建后重启游戏。" :
+                            "Connection failed: CMM builds differ. Install the same build and restart the game.";
+                    case "protocol_mismatch":
+                        return chinese ? "连接失败：双方 CMM 联机协议不一致，请安装相同构建后重启游戏。" :
+                            "Connection failed: CMM protocols differ. Install the same build and restart the game.";
+                    case "authentication_failed":
+                        return chinese ? "连接失败：房间密码不一致，请检查双方的房间密码。" :
+                            "Connection failed: room passwords differ. Check the password on both machines.";
+                    case "duplicate_machine_id":
+                    case "invalid_machine_id":
+                        return chinese ? "连接失败：加入方身份无效或重复，请重启加入方游戏后重试。" :
+                            "Connection failed: invalid or duplicate client identity. Restart the joining game and try again.";
+                    default:
+                        return chinese ? "连接被房主拒绝，请检查双方的联机设置。" :
+                            "Connection rejected by the host. Check the network settings on both machines.";
+                }
+            }
+            return status;
+        }
 
         internal static SettingsUiText Get(string preference)
         {

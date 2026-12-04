@@ -13,12 +13,14 @@
 
 UMM 设置页采用左侧导航和右侧动态内容布局，包含 `Multiplayer Options`、`FRP Direct`、语言和 `Diagnostic Logs` 页面。Host/Client 配置、角色选择、连接文本和总开关会自动应用，不依赖 Apply 按钮。
 
+游戏内提示统一经 `Plugin.ShowNotice` 复用 RocketLib 的 `Notification.Show`，标题取 Mod 的显示名称，正文遵循 Mod 语言设置及“跟随系统”。错误正文加红、加粗，普通信息显示 5 秒，警告和错误显示 8 秒；不再维护独立的 CMM 提示绘制器。FRP 中间重试只更新设置页状态，连续 3 次失败后才弹出暂停通知。服务器地址右侧的刷新按钮复用既有图标样式和传输层连接入口，配置重启期间的请求保留至新端点就绪。
+
 Workshop 专用行为必须同时满足有效的 Workshop 注入配置、线上会话和配置场景等条件。关闭注入、停用或卸载 Mod、离开 Steam 房间时，应清理 Mod 写入的 Workshop 状态；普通官方联机保留原生战役状态。
 
 ## 源码职责
 
-- `src/Plugin.cs`：UMM 加载、设置界面、保存和启用/禁用入口。
-- `src/SettingsUiText.cs`：UMM 设置界面及游戏内提示的中英文文案和系统语言选择，包括主动 AFK 的统一标题提示。
+- `src/Plugin.cs`：UMM 加载、设置界面、保存、启用/禁用和游戏内通知入口。
+- `src/SettingsUiText.cs`：UMM 设置界面及游戏内提示的中英文文案和系统语言选择。
 - `src/DiagnosticSettings.cs`：Workshop、会话、当前页面、语言、FRP 和日志类别配置。旧的折叠状态字段仅为迁移兼容保留。
 - `src/DiagnosticLog.cs`：普通会话日志、Harmony 追踪、分类过滤和刷新。
 - `src/DiagnosticsBehaviour.cs`：场景、Unity 错误和英雄生成状态观察。
@@ -31,7 +33,7 @@ Workshop 专用行为必须同时满足有效的 Workshop 注入配置、线上�
 - `src/HarmonyDiagnostics.WorkshopSpawn.cs`：Workshop 首次稳定出生点记录、异常 DropInDuringGame 复活位置修复、远端角色初次位置校正和出生点重广播。
 - `src/HarmonyDiagnostics.WorkshopPickup.cs`：道具确定性、拾取所有权、幂等和满弹药退避。
 - `src/HarmonyDiagnostics.WorkshopLevelEnd.cs`：Workshop 关卡结束动作防重入保护。
-- `src/HarmonyDiagnostics.Afk.cs`：原生 AFK 倒计时、存活及死亡主动 AFK、死亡返回控制器记录、本地化标题提示、超时和槽位移除观测。
+- `src/HarmonyDiagnostics.Afk.cs`：原生 AFK 倒计时、存活及死亡主动 AFK、死亡返回控制器记录、本地化通知、超时和槽位移除观测。
 - `src/HarmonyDiagnostics.Chat.cs`：联机聊天的 Enter/Esc 边界、真实键盘重复编辑、Unity IME 提交、500 UTF-16 字符上限、相对输入框 `RectTransform` 右下角的本地字数显示，以及基于 Unity `TextGenerator` 的多行 viewport、按实际视觉行的 Up/Down 与 preferred X、`MessageController.UpdateText`/`ChatTextBox.Update` 时序同步和聊天 `Text.OnPopulateMesh` 前置校正。
 - `src/HarmonyDiagnostics.Acid.cs`：英雄酸液入口、酸池扫描、本地预测、Host 权威校验和死亡链日志。
 - `src/HarmonyDiagnostics.WorldState.cs`：非英雄世界对象的持续状态、拥有端校验、版本与基线恢复、生命周期重放，以及单位副本的 LateUpdate 校正；替换原普通 Mook 一次尸体终态通路。

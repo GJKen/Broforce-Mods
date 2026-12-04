@@ -8,7 +8,7 @@
 
 主动 AFK 按钮要求房间至少有两名参与者。参与者按 `HeroController.PIDS` 中最多四个非空 PID 槽位统计；死亡、等待出生或暂时没有 character 的参与者仍计入人数。单人房间点击按钮时不会修改 AFK 状态，而是显示当前语言的短时提示。
 
-存活角色主动 AFK 通过反射将目标 `Player.idleTimer` 设置为超过原生 35 秒阈值，继续使用原生 `Player.Update`、`HeroController.Dropout` 和 `DropoutRPC` 生命周期。原生闲置计时要求角色存活，因此死亡或暂时没有 character 时直接调用原生 `HeroController.Dropout` 并广播 `DropoutRPC`。存活和死亡角色主动进入 AFK 时使用相同的原生标题 UI，文案跟随 Mod 的语言设置：中文为“已进入旁观AFK模式”，英文为“Entered AFK spectator mode”，“跟随系统”按系统语言选择。
+存活角色主动 AFK 通过反射将目标 `Player.idleTimer` 设置为超过原生 35 秒阈值，继续使用原生 `Player.Update`、`HeroController.Dropout` 和 `DropoutRPC` 生命周期。原生闲置计时要求角色存活，因此死亡或暂时没有 character 时直接调用原生 `HeroController.Dropout` 并广播 `DropoutRPC`。存活和死亡角色主动进入 AFK 时使用相同的游戏内通知，文案跟随 Mod 的语言设置：中文为“已进入旁观AFK模式”，英文为“Entered AFK spectator mode”，“跟随系统”按系统语言选择。单人房间的拒绝提示也复用同一通知入口。
 
 主动掉线会保存原控制器和英雄类型，加入 `PendingLocalWorkshopRejoins`，但跳过自动 `RequestJoinGame`。用户显式返回时恢复原控制器和英雄类型；AFK 前已死亡的角色在同一关返回后仍保持死亡，不补生命、不生成角色，HUD 保留上次死亡角色的头像及死亡表情，等待正常救援或下一回合。本机和其他客户端均保留此前显示的角色头像；原生随机头像变体不因 AFK 返回而重新选择，双头像角色保留两张死亡头像。存活时 AFK 的返回和普通网络掉线恢复继续使用原有流程。死亡状态按本地控制器记录，离开会话或切换场景后清理。
 
@@ -32,7 +32,7 @@
 
 ## 相关实现与验收
 
-- `src/HarmonyDiagnostics.Afk.cs`：原生 AFK 观测、主动目标判定、请求标记、死亡返回控制器记录和统一的本地化标题提示。
+- `src/HarmonyDiagnostics.Afk.cs`：原生 AFK 观测、主动目标判定、请求标记、死亡返回控制器记录和统一的本地化通知。
 - `src/HarmonyDiagnostics.WorkshopPlayer.cs`：显式返回时恢复控制器与英雄类型、保持死亡及原头像，并在本地 `Player.Start` 成功后清理已完成的加入请求。
 - `src/HarmonyDiagnostics.Lifecycle.cs`：切换场景和清理会话时释放死亡返回及头像缓存；`src/SettingsUiText.cs`：中英文提示及系统语言选择。
 - 基础双端验收：房主和加入方分别点击按钮时只影响各自本地角色；主动 AFK 不安排自动 `RequestJoinGame`；显式返回后恢复控制器和英雄类型，并保留 AFK 前的死亡状态。

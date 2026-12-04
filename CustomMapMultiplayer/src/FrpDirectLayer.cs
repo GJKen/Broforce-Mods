@@ -1,14 +1,12 @@
 using System;
 using System.Collections.Generic;
+using RocketLib.UI;
 using UnityEngine;
 
 namespace CustomMapMultiplayer
 {
     internal sealed class FrpDirectLayer : ConnectionLayer, IDisposable
     {
-        internal const string RoomFullNotice =
-            "房主设置的房间人数已达上限，暂时无法加入。";
-
         private const string MachineIdPrefix = "frp-direct:";
 
         private readonly FrpDirectTransport _transport;
@@ -106,6 +104,8 @@ namespace CustomMapMultiplayer
             {
                 DiagnosticLog.Warning(
                     "FRP_DIRECT client cannot create a room while configured as Client.");
+                Plugin.ShowNotice(SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage).FrpClientCannotHost,
+                    NotificationSeverity.Error);
                 OnMatchingError();
                 return;
             }
@@ -134,6 +134,7 @@ namespace CustomMapMultiplayer
             {
                 _roomQueryEndsAt = Time.unscaledTime + 2f;
                 _manualQueryEndsAt = Time.unscaledTime + 15f;
+                _transport.RequestClientConnection();
                 _transport.DiscoverLanRooms();
                 _transport.RequestRoomState();
             }
@@ -150,10 +151,11 @@ namespace CustomMapMultiplayer
             string password,
             Action completed)
         {
-            Plugin.ClearFrpDirectNotice();
             var frpRoom = room as FrpDirectRoomInfo;
             if (frpRoom == null || !_transport.SelectRoomEndpoint(frpRoom.Endpoint))
             {
+                Plugin.ShowNotice(SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage).FrpRoomUnavailableNotice,
+                    NotificationSeverity.Error);
                 OnFailedToJoinGame();
                 return;
             }
@@ -168,13 +170,14 @@ namespace CustomMapMultiplayer
             {
                 ResetRoomState();
                 base.LeaveMatch(controllerId);
+                Plugin.ShowNotice(SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage).FrpJoinFailedNotice,
+                    NotificationSeverity.Error);
                 OnFailedToJoinGame();
             }
         }
 
         public override void LeaveMatch(int controllerId)
         {
-            Plugin.ClearFrpDirectNotice();
             if (Room != null)
             {
                 _transport.SendLeaveNotice();
@@ -198,7 +201,8 @@ namespace CustomMapMultiplayer
             base.Update();
             var now = Time.unscaledTime;
             var waitingForManualHost = _roomQueryPending && LobbyList.Count == 0 && _transport.RemoteEndpoint != null &&
-                !_transport.IsHandshakeComplete && !_transport.IsConnectionRejected && now < _manualQueryEndsAt;
+                !_transport.IsHandshakeComplete && !_transport.IsConnectionRejected &&
+                !_transport.IsConnectionRetryPaused && now < _manualQueryEndsAt;
             if (_roomQueryPending && (queryCancelled || (now >= _roomQueryEndsAt && !waitingForManualHost)))
             {
                 _roomQueryPending = false;
@@ -212,6 +216,9 @@ namespace CustomMapMultiplayer
             if (_joinPending && (_transport.IsConnectionRejected || now >= _joinEndsAt))
             {
                 DiagnosticLog.Warning("FRP_DIRECT selected room connection failed or timed out.");
+                if (!_transport.IsConnectionRejected)
+                    Plugin.ShowNotice(SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage).FrpJoinTimedOutNotice,
+                        NotificationSeverity.Error);
                 ResetRoomState();
                 base.LeaveMatch(-1);
                 OnFailedToJoinGame();
@@ -603,6 +610,8 @@ namespace CustomMapMultiplayer
             var hostId = GetOrCreateRemoteId(machineId);
             if (room.invalidInfo || hostId == null)
             {
+                Plugin.ShowNotice(SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage).FrpJoinFailedNotice,
+                    NotificationSeverity.Error);
                 ResetRoomState();
                 base.LeaveMatch(-1);
                 OnFailedToJoinGame();
@@ -610,7 +619,6 @@ namespace CustomMapMultiplayer
             }
 
             hostId.ProcessConnected();
-            Plugin.ClearFrpDirectNotice();
             _joinPending = false;
             _clientJoined = true;
             Connect.PlayerLimit = NormalizePlayerLimit(room.Capacity);
@@ -623,15 +631,14 @@ namespace CustomMapMultiplayer
 
         private void OnJoinRejectedReceived(string machineId, string reason)
         {
-            var roomFull = string.Equals(reason, "room_full", StringComparison.Ordinal);
             ResetRoomState();
             base.LeaveMatch(-1);
             DiagnosticLog.Warning("FRP_DIRECT room join rejected; reason=" + reason + ".");
             OnFailedToJoinGame();
-            if (roomFull)
-            {
-                Plugin.ShowFrpDirectNotice(RoomFullNotice);
-            }
+            var text = SettingsUiLocalization.Get(Plugin.Settings.SettingsLanguage);
+            var message = reason == "room_full" ? text.FrpRoomFullNotice :
+                reason == "room_not_available" ? text.FrpRoomUnavailableNotice : text.FrpJoinFailedNotice;
+            Plugin.ShowNotice(message, NotificationSeverity.Error);
         }
 
         private void OnGameDataReceived(
@@ -711,7 +718,6 @@ namespace CustomMapMultiplayer
 
         private void OnConfigurationChanging()
         {
-            Plugin.ClearFrpDirectNotice();
             if (Room == null)
             {
                 return;
