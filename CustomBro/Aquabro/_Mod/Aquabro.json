@@ -10,7 +10,6 @@
     "GunSprite": "gunSprite.png",
     "GunSpriteOffset": { "x": 0, "y": 0 }
   },
-  "abilities": {},
   "beforeAwake": {
     "originalSpecialAmmo": 5,
     "fireRate": 0.2,
