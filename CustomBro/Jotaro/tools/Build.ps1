@@ -91,6 +91,7 @@ foreach ($legacyRoot in @($contentRoot, $packageRoot)) {
     if (Test-Path -LiteralPath $legacyPunch) { Remove-Item -LiteralPath $legacyPunch -Force }
 }
 $archive = Join-Path $releaseRoot 'Jotaro.zip'
-Compress-Archive -LiteralPath (Join-Path $releaseRoot 'UMM'), (Join-Path $releaseRoot 'README.md') -DestinationPath $archive -Force
+Compress-Archive -LiteralPath (Join-Path $releaseRoot 'UMM'), (Join-Path $releaseRoot 'README.md'),
+    (Join-Path $releaseRoot 'README.en.md') -DestinationPath $archive -Force
 Write-Output ('编译与打包完成：' + $archive)
 Write-Output '只更新项目内产物，没有部署或操作游戏。'
