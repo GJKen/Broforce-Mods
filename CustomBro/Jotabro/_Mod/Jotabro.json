@@ -1,0 +1,26 @@
+{
+  "name": "Jotabro",
+  "characterPreset": "Jotabro",
+  "cutscene": {
+    "heading": "Jotabro",
+    "subtitle1": "Yare Yare DAZE",
+    "playCutsceneOnFirstSpawn": true,
+    "spritePath": "intro-portrait.png",
+    "spriteSize": { "x": 0.75, "y": 0.875 },
+    "spriteRect": { "x": 0, "y": 224, "width": 192, "height": 224 },
+    "isAnimated": false
+  },
+  "parameters": {
+    "Avatar": "avatar.png",
+    "SpecialIcons": "special-time-stop.png",
+    "SpecialIconOffset": { "x": 16, "y": 0 },
+    "SpecialIconSpacing": 5
+  },
+  "beforeAwake": {
+    "originalSpecialAmmo": 3,
+    "releaseEffectSpeed": 1
+  },
+  "afterAwake": {},
+  "beforeStart": {},
+  "afterStart": {}
+}

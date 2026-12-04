@@ -1,0 +1,53 @@
+# Jotabro 承太郎安装说明
+
+[English](README.en.md)
+
+素材来自 Discord 用户 **@tongli0800**。
+
+角色版本 **1.0.3**，作者 **GJKen**。需要 Unity Mod Manager、RocketLib、Harmony 和 BroMaker 2.6.2，并使用相互兼容的框架版本。
+
+## 安装与更新
+
+1. 关闭 Broforce，并确认游戏进程已退出。
+2. 解压 `Jotabro.zip`，把包内 `UMM/BroMaker_Storage/GJKen-Jotabro/` 整个文件夹复制到当前游戏配置的 `UMM/BroMaker_Storage/`，覆盖已有角色目录。普通安装也可使用 BroMaker 实际读取的 `BroMaker_Storage/`。
+3. 从旧版更新时，移除角色目录根部遗留的 `sprite-punch-patch.png`、`mook-pickup.png`、`time-stop.wav` 和 `time-resume.wav`。当前音频位于 `sounds/`；保留现用的 `sprite-patch.png` 和 `mook-pickup.txt`。
+4. 启动游戏，在 BroMaker 菜单中选择 `Jotabro`。
+
+从旧名 Jotaro 升级：先将已有的 `GJKen-Jotaro` 目录改为 `GJKen-Jotabro`，再覆盖完整新包，并移除旧的 `Jotaro.dll`、`Jotaro.json` 和 `gz.jotaro.mod.json`，避免新旧角色重复加载。本次使用新的角色 ID，不改写旧解锁记录或选角设置；安装后重新选择 Jotabro。
+
+最终目录应为：
+
+```text
+BroMaker_Storage/
+└─ GJKen-Jotabro/
+   ├─ Jotabro.dll
+   ├─ Jotabro.json
+   ├─ gz.jotabro.mod.json
+   ├─ *.png
+   ├─ sprite-parts.txt
+   ├─ gun-parts.txt
+   ├─ mook-pickup.txt
+   ├─ sounds/
+   │  └─ *.wav
+   └─ shaders/
+      └─ *.assetbundle
+```
+
+DLL、两份 JSON、全部图像、映射／时长文件、声音和着色器必须配套复制。无需覆盖原版尼奥或 Aquabro。
+
+## 安装包内容
+
+角色文件夹共 **28 个运行文件**：
+
+| 位置 | 必需文件 |
+| --- | --- |
+| 程序与配置（3） | `Jotabro.dll`、`Jotabro.json`、`gz.jotabro.mod.json` |
+| 图像（8） | `avatar.png`、`stand-avatar.png`、`intro-portrait.png`、`intro-stand.png`、`sprite-patch.png`、`gun-patch.png`、`special-time-stop.png`、`star-platinum.png` |
+| 映射及时长（3） | `sprite-parts.txt`、`gun-parts.txt`、`mook-pickup.txt` |
+| `sounds/`：时停（5） | `time-stop-cast-1.wav`、`time-stop-cast-2.wav`、`time-stop.wav`、`time-resume.wav`、`time-stop-cancel.wav` |
+| `sounds/`：角色语音（5） | `ora-hit-1.wav`、`ora-barrage.wav`、`spawn-1.wav`、`spawn-2.wav`、`spawn-3.wav` |
+| `shaders/`（4） | `ScrollingTendrils2.assetbundle`、`CloudTendrils.assetbundle`、`Laserbeam.assetbundle`、`PixelExplosion.assetbundle` |
+
+`bin/`、`obj/` 为编译和测试目录，不用于安装。安装包不附带游戏程序集、框架依赖 DLL、PDB 或编译缓存。
+
+玩法、可调参数与验证范围由项目主 README 及其文档入口维护。

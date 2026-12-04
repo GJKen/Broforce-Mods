@@ -1,0 +1,9 @@
+{
+  "Name": "Jotabro",
+  "Version": "1.0.3",
+  "BroMakerVersion": "2.6.2",
+  "Author": "GJKen",
+  "HasHarmonyPatch": true,
+  "CustomBros": ["Jotabro.json"],
+  "Assemblies": ["Jotabro.dll"]
+}
