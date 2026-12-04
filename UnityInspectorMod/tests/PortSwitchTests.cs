@@ -399,6 +399,7 @@ namespace UnityEngine
     public class MonoBehaviour : Component { }
     public class GameObject : Object
     {
+        public string tag;
         public GameObject(string name) { }
         public T AddComponent<T>() where T : Component, new() { return new T { gameObject = this }; }
     }

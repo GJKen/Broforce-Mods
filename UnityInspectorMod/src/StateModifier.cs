@@ -472,9 +472,6 @@ namespace Unity_Inspector_Mod
                 // Setup player 1 if they haven't joined yet (e.g., from main menu)
                 if (!HeroController.IsPlayerPlaying(0))
                 {
-                    PlayerProgress.currentWorldMapSaveSlot = 0;
-                    GameState.Instance.currentWorldmapSave = PlayerProgress.Instance.saveSlots[0];
-                    
                     HeroController.PIDS[0] = PID.MyID;
                     HeroController.playerControllerIDs[0] = 0;
                     HeroController.SetPlayerName(0, PlayerOptions.Instance.playerName);
@@ -531,7 +528,8 @@ namespace Unity_Inspector_Mod
                 
                 GameState.Instance.loadMode = MapLoadMode.Campaign;
                 GameState.Instance.gameMode = GameMode.Campaign;
-                GameState.Instance.returnToWorldMap = true;
+                // Direct level loads use arcade progression without selecting a world-map save.
+                GameState.Instance.returnToWorldMap = false;
                 GameState.Instance.sceneToLoad = LevelSelectionController.CampaignScene;
                 GameState.Instance.sessionID = Connect.GetIncrementedSessionID().AsByte;
                 

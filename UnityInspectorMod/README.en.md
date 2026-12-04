@@ -68,6 +68,10 @@ Use the MCP `configure_connection` tool to change the target without restarting 
 
 The listener defaults to `127.0.0.1`. For LAN or TCP tunnel access, enable `Allow LAN/tunnel connections` and apply to listen on `0.0.0.0`. Game connections do not use a token; legacy `accessToken` settings and client-supplied `token` fields are ignored. Changing the listening address on the same port restarts the listener and attempts rollback on failure; old clients must reconnect.
 
+Since 1.0.2, `go_to_level` uses arcade progression when loading an official level directly, without selecting or creating a world-map save. Completion advances to the next level in the current campaign, then to the victory screen when that campaign ends. Direct loading from the main menu also works with empty save slots, avoiding the null world-map save read in `Player.Start`.
+
+Version 1.0.2 was built and deployed locally. With every campaign save slot empty, testing covered loading 10-2 from the main menu, restarting it, and entering 10-3 through the native successful-completion entry point, with a living player spawned. All save slots remained empty and the logs contained no further `Player.Start` null references. Existing TestMod enemy-clearing and lives settings remained active. Helicopter-rope extraction, the final victory screen, and multiplayer were not tested. The game was closed afterward.
+
 On Windows, the port can be checked first (replace `9999` if changed):
 
 ```powershell
@@ -91,8 +95,13 @@ MCP connection information is returned through standard error. `read_log` and `w
 
 - Responses are routed by unique request ID with UTF-8 decoding and JSON line framing. Late replies are discarded.
 - Unity object access and script state operations run on the main thread. Screenshot capture is dispatched there, while file waiting stays on the network thread. Script compilation is serialized with expression compilation on the main thread to protect shared Mono compiler state.
+- The dispatcher uses the game's `Unpausable` tag to keep processing MCP requests during intro cutscenes while the game world remains paused.
 - The queue holds at most 256 tasks and starts at most 32 per frame with a 4ms scheduling budget. A running task cannot be forcibly interrupted. Unstarted tasks are cancelled on timeout, disconnection or disable; a running-task timeout explicitly reports that execution already started.
 - Each listener allows 8 connections and requests up to 1 MiB, with a 120-second idle read timeout. The MCP reconnects on the next call after closure.
 - Disabling or unloading closes sockets, releases simulated inputs and timers, unloads script patches and tracked objects, and removes this Mod's patches and dispatcher. Dynamically compiled assemblies remain loaded until the game process exits.
 
 Run `& .\tests\Test-PortSwitch.ps1` in this directory for connection, UI, scheduling and cleanup checks. Run `npm test` in the MCP directory for transport and stdio integration tests.
+
+For cutscene pause regression, enter an offline campaign with Jotaro installed and run `tests/CutscenePauseTests.cs` through MCP `execute_script` with `action=start`. Once the portrait appears, use `action=read`, `game_state` and `execute_code` to check responsiveness while the world remains paused. Finish with `unload_script(name="CutscenePauseTests")` to close the intro and remove the probe. The script does not change unlock progress or character selection settings.
+
+Version 1.0.1 passed the existing 158 checks and Jotaro cutscene tests on both local and remote machines. Both loaded assembly 1.0.1.0 and answered all three request types during `CutscenePause` while an ordinary world object remained inactive. Unloading restored `UnPaused`. Both installations match and both games were closed afterward; multiplayer gameplay was not retested.

@@ -36,6 +36,9 @@ namespace Unity_Inspector_Mod
             if (instance == null)
             {
                 var go = new GameObject("MainThreadDispatcher");
+                // Broforce deactivates untagged objects during intro cutscenes.
+                // Keep the inspector queue running while the world is paused.
+                go.tag = "Unpausable";
                 instance = go.AddComponent<MainThreadDispatcher>();
                 DontDestroyOnLoad(go);
             }
