@@ -355,6 +355,7 @@ namespace CustomMapMultiplayer
             PatchWorkshopLevelEndReentryGuard();
             PatchEntityFinalStateSynchronization();
             PatchDemolitionBroBombDetonationSynchronization();
+            PatchDemolitionPose();
             PatchMcBroverTurkeyDetonationSynchronization();
             PatchNativeMapObjectSafety();
             PatchMainMenuInitializationPostfix();

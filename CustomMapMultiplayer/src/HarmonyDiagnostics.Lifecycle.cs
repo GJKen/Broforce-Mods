@@ -883,6 +883,12 @@ namespace CustomMapMultiplayer
                     scene.name,
                     configuredScene,
                     StringComparison.OrdinalIgnoreCase);
+                if (!_sessionIsHost && _lateJoinStarted && !isConfiguredWorkshopScene)
+                {
+                    _lateJoinClientSceneLoaded = false;
+                    _lateJoinSpawnJoinedPlayersSeen = false;
+                }
+
                 if (isConfiguredWorkshopScene)
                 {
                     ResetWorkshopSpawnTracking("Workshop scene loaded");

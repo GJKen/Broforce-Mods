@@ -11,6 +11,9 @@ namespace CustomMapMultiplayer
         private const int WorkshopCampaignTokenIndex = 25;
         private readonly FrpDirectLayer _layer;
 
+        internal string MachineId { get; set; }
+        internal System.Net.IPEndPoint Endpoint { get; set; }
+
         internal string WorkshopPhase { get; set; }
         internal bool WorkshopReady { get; set; }
         internal string WorkshopId { get; set; }

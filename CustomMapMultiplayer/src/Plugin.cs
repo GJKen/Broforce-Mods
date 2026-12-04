@@ -2202,6 +2202,10 @@ namespace CustomMapMultiplayer
             {
                 return text.FrpStatusWaiting;
             }
+            if (string.Equals(status, "Ready for LAN discovery", StringComparison.Ordinal))
+            {
+                return text.FrpStatusLanReady;
+            }
 
             return status;
         }

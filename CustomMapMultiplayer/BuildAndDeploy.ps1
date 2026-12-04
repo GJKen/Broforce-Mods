@@ -21,6 +21,11 @@ $broforceManagedPath = [string]$propertyGroup.BroforceManagedPath
 $unityModManagerPath = [string]$propertyGroup.UnityModManagerPath
 $rocketLibPath = [string]$propertyGroup.RocketLibPath
 $testDeployModPath = [string]$propertyGroup.TestDeployModPath
+if (-not [string]::IsNullOrWhiteSpace($testDeployModPath) -and
+    (Split-Path -Leaf $testDeployModPath) -eq 'CustomMapMultiplayer' -and
+    (Split-Path -Leaf (Split-Path -Parent $testDeployModPath)) -eq 'GJKen-CustomMapMultiplayer') {
+    $testDeployModPath = Split-Path -Parent $testDeployModPath
+}
 $releasePath = Join-Path $repoRoot 'Release'
 $packageModPath = Join-Path $releasePath 'UMM\Mods\CustomMapMultiplayer'
 $packageInfoPath = Join-Path $packageModPath 'Info.json'
@@ -245,7 +250,7 @@ Compress-Archive -Path $archivePaths -DestinationPath $packageZipTempPath
 Move-Item -LiteralPath $packageZipTempPath -Destination $packageZipPath -Force
 Write-Host "Created package $packageZipPath"
 
-$localModPath = Join-Path (Split-Path -Parent $unityModManagerPath) 'Mods\GJKen-CustomMapMultiplayer\CustomMapMultiplayer'
+$localModPath = Join-Path (Split-Path -Parent $unityModManagerPath) 'Mods\GJKen-CustomMapMultiplayer'
 Write-Host "Updated copyable package $outputPath"
 
 if ($SkipDeploy) {

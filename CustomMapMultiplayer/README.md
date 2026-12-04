@@ -6,9 +6,7 @@
 
 <a id="当前状态"></a>
 
-当前版本为实验性 **0.5.6**，世界协议 **25**。包含特殊敌人召唤、接触伤害与榴弹效果的同步修复，并减少重复字段查询。已有定向联机验证，但尚未完成所有角色、形态和机关的验证。变更与验证边界见 [0.5.6 版本说明](docs/RELEASE-0.5.6.md)。
-
-当前构建标识、发行包信息和详细验证范围见[版本复核](docs/world-sync-coverage/recheck.md#基线和证据范围)。
+当前版本 **0.5.12**，世界协议 **30**。英雄使用原生弹体工厂与原生枪口，枪口RPC补偿已移除；修复已通过双端受控复验及用户人工测试，详见[枪口与射击修复记录](issues/ISSUES-2026-11-30-枪口闪光与实际发射对应.md)。双方须使用相同版本。
 
 ## 主要功能
 
@@ -77,7 +75,7 @@ UMM 左侧列表用于切换页面，右侧显示对应选项。
 - Desperabro 伙伴演奏结束和位置未正确同步。
 - BroveHeart 技能激活未正确同步，包括使用最后一发技能时。
 
-上述修复各有对应的验证范围。具体样本和边界见 [问题记录索引](issues/README.md) 与 [世界同步复核](docs/world-sync-coverage/recheck.md)。
+上述修复各有对应的验证范围。具体样本和边界见 [问题记录索引](issues/README.md) 与 [世界同步复核](materials/world-sync-coverage/recheck.md)。
 
 ## 已知限制
 
@@ -115,5 +113,5 @@ FRP 已验证三机基础联机，四机与完整人数边界尚未验证。**FR
 
 - [Workshop 地图与联机](docs/WORKSHOP.md) · [网络与房间](docs/NETWORKING.md)
 - [AFK 暂离](docs/AFK.md) · [中文聊天](docs/CHAT.md)
-- [问题记录](issues/README.md) · [世界同步修复与验证范围](docs/world-sync-coverage/recheck.md)
+- [问题记录](issues/README.md) · [世界同步修复与验证范围](materials/world-sync-coverage/recheck.md)
 - [构建与部署](docs/BUILD.md) · [开发文档](docs/DEVELOPMENT.md)

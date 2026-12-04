@@ -16,6 +16,7 @@ namespace CustomMapMultiplayer
             internal string Prefab, Type;
             internal int Owner, Player, Seed;
             internal float X, Y, VX, VY, Offset, Life;
+            internal float PacketTime, ReceivedAt;
             internal bool WarlockSetup;
             internal NID Warlock, Portal, Child;
             internal int TargetColumn, TargetRow, TargetPlayer;
@@ -100,7 +101,8 @@ namespace CustomMapMultiplayer
 
         private static void PatchWorldDamageContext(MethodBase method, string prefix)
         {
-            var postfix = prefix == "WorldProjectileEffectsPrefix" ? "WorldProjectileEffectsPostfix" : null;
+            var postfix = prefix == "WorldProjectileEffectsPrefix" ? "WorldProjectileEffectsPostfix" :
+                prefix == "WorldProjectileUpdatePrefix" ? "WorldProjectileUpdatePostfix" : null;
             var transpiler = prefix == "WorldProjectileEffectsPrefix" &&
                 (method.DeclaringType == typeof(Rocket) || method.DeclaringType == typeof(HeavyShell) ||
                  method.DeclaringType == typeof(PlasmaBullet) || method.DeclaringType == typeof(SachelPack) ||
@@ -725,14 +727,23 @@ namespace CustomMapMultiplayer
 
         private static void RecordWorldProjectileMotion(WorldEntry entry, WorldSnapshot state, float receivedAt)
         {
+            var projectile = entry.Object as Projectile;
+            var previousPosition = Vector2.zero;
+            float rotation;
+            if (entry.HasProjectileSpawnClock)
+                ApplyWorldProjectileMotion(projectile, entry, receivedAt, entry.Last, out previousPosition, out rotation);
             if (entry.ProjectileMotion == null) entry.ProjectileMotion = new List<WorldProjectileSample>(6);
-            if (!entry.HasProjectileClockOffset)
+            if (!entry.HasProjectileSpawnClock && !entry.HasProjectileClockOffset)
             {
                 entry.ProjectileClockOffset = receivedAt - state.SentAt;
                 entry.HasProjectileClockOffset = true;
             }
 
-            var time = state.SentAt + entry.ProjectileClockOffset;
+            // The RPC stamp describes the frame whose projectile position was captured.
+            // SentAt can already be in the next frame, especially after a long frame.
+            // Both packet stamps belong to the sender; only their difference crosses clocks.
+            var time = entry.HasProjectileSpawnClock ? entry.ProjectileSpawnTime +
+                (state.PacketTime - entry.ProjectileSpawnStamp) : state.SentAt + entry.ProjectileClockOffset;
             var samples = entry.ProjectileMotion;
             if (samples.Count == 0)
             {
@@ -747,11 +758,41 @@ namespace CustomMapMultiplayer
                 time = samples[samples.Count - 1].Time + 0.001f;
             }
 
+            var velocity = new Vector2(state.VX, state.VY) * (projectile.doubleSpeed ? 2f : 1f);
+            if (entry.HasProjectileSpawnClock)
+            {
+                var previous = samples[samples.Count - 1];
+                // Rate uses two real position-capture times. Connect.Timef (RPC stamps)
+                // can update between spawn/Update callbacks and is not a physical timestep.
+                var duration = state.SentAt - previous.CapturedAt;
+                // Positions include the owner's actual substeps, time scaling and doubleSpeed.
+                // Momentum still supplies the latest direction, including a real reflection.
+                var displacement = new Vector2(state.X - previous.X, state.Y - previous.Y);
+                var speed = previous.Captured && duration > 0.0011f ? displacement.magnitude / duration :
+                    new Vector2(previous.VX, previous.VY).magnitude;
+                velocity = velocity.magnitude > 0f ? velocity * (speed / velocity.magnitude) :
+                    previous.Captured && duration > 0.0011f ? displacement * (1f / duration) : Vector2.zero;
+            }
             samples.Add(new WorldProjectileSample
             {
-                Time = time, X = state.X, Y = state.Y, VX = state.VX, VY = state.VY, Rotation = state.Rotation
+                Time = time, X = state.X, Y = state.Y,
+                CapturedAt = state.SentAt, Captured = true,
+                VX = entry.HasProjectileSpawnClock ? velocity.x : state.VX,
+                VY = entry.HasProjectileSpawnClock ? velocity.y : state.VY, Rotation = state.Rotation
             });
             if (samples.Count > 6) samples.RemoveAt(0);
+            if (entry.HasProjectileSpawnClock)
+            {
+                Vector2 position;
+                GetWorldProjectileMotion(projectile, entry, receivedAt, state, out position, out rotation);
+                // A sender long frame can clamp physical deltaTime while its RPC clock advances.
+                // Preserve presentation continuity, then converge without clamping world positions.
+                entry.ProjectileCorrection = previousPosition - position;
+                entry.ProjectileCorrectionAt = receivedAt;
+                var speed = velocity.magnitude;
+                entry.ProjectileCorrectionDuration = Mathf.Max(WorldSendInterval,
+                    2f * entry.ProjectileCorrection.magnitude / Mathf.Max(1f, speed));
+            }
         }
 
         private static void ResetWorldProjectileMotion(WorldEntry entry)
@@ -760,9 +801,33 @@ namespace CustomMapMultiplayer
             entry.ProjectileMotion = null;
             entry.ProjectileClockOffset = 0f;
             entry.HasProjectileClockOffset = false;
+            entry.HasProjectileSpawnClock = false;
+            entry.ProjectileEarlyMotionSamples = 0;
+            entry.ProjectileSpawnTime = entry.ProjectileSpawnStamp = 0f;
+            entry.ProjectileCorrection = Vector2.zero;
+            entry.ProjectileCorrectionAt = entry.ProjectileCorrectionDuration = 0f;
         }
 
-        private static void ApplyWorldProjectileMotion(Projectile projectile, WorldEntry entry, float now,
+        private static void WorldProjectileUpdatePostfix(Projectile __instance, MethodBase __originalMethod,
+            WorldDamageContext __state, bool __runOriginal)
+        {
+            // Overrides can call base.Update. Publish after the outermost real update only.
+            if (!__runOriginal || __instance == null || !__instance.IsMine ||
+                __state.Previous == __instance || __originalMethod.Name != "Update" ||
+                _worldEpoch == 0 || !IsWorldSession() || !WorldProjectileSpawns.ContainsKey(__instance.Nid.BaseID)) return;
+            var entry = RegisterWorldObject(__instance);
+            entry.ProjectileCapturedAt = Time.unscaledTime;
+            if (entry.ProjectileEarlyMotionSamples >= 2) return;
+            entry.ProjectileEarlyMotionSamples++;
+            var state = CaptureWorldState(entry);
+            state.Revision = ++_worldSequence;
+            entry.Last = state;
+            entry.SentAt = Time.unscaledTime;
+            SendWorldStates(new[] { state }, PID.TargetOthers, true);
+            _worldHitMessagesPending = true;
+        }
+
+        private static void GetWorldProjectileMotion(Projectile projectile, WorldEntry entry, float now,
             WorldSnapshot state, out Vector2 position, out float rotation)
         {
             if (TryGetWorldSpearTerminalMotion(projectile, entry, out position, out rotation)) return;
@@ -774,7 +839,7 @@ namespace CustomMapMultiplayer
                     projectile.doubleSpeed, out position, out rotation)) return;
             }
             var samples = entry.ProjectileMotion;
-            if (samples == null || samples.Count < 2)
+            if (samples == null || samples.Count == 0)
             {
                 var age = now - entry.ReceivedAt;
                 var fraction = Mathf.Clamp01(age / WorldSendInterval);
@@ -785,6 +850,19 @@ namespace CustomMapMultiplayer
                 return;
             }
 
+            if (entry.HasProjectileSpawnClock)
+            {
+                // Follow measured owner motion, not a class-specific VX-to-speed assumption.
+                // A packet can map slightly ahead of now when its latency is below the spawn's;
+                // presentation correction absorbs that change without an interpolation pause.
+                // Keep travelling until authoritative removal. Predicting lifetime here
+                // pins short-lived bullets while their removal packet is still in flight.
+                var linear = samples[samples.Count - 1];
+                position = new Vector2(linear.X, linear.Y) + new Vector2(linear.VX, linear.VY) *
+                    (now - linear.Time);
+                rotation = linear.Rotation;
+                return;
+            }
             var renderTime = now - WorldSendInterval;
             var first = samples[0];
             if (renderTime <= first.Time)
@@ -811,6 +889,15 @@ namespace CustomMapMultiplayer
             position = new Vector2(latest.X, latest.Y) +
                 new Vector2(latest.VX, latest.VY) * extrapolation * (projectile.doubleSpeed ? 2f : 1f);
             rotation = latest.Rotation;
+        }
+
+        private static void ApplyWorldProjectileMotion(Projectile projectile, WorldEntry entry, float now,
+            WorldSnapshot state, out Vector2 position, out float rotation)
+        {
+            GetWorldProjectileMotion(projectile, entry, now, state, out position, out rotation);
+            if (entry.HasProjectileSpawnClock && entry.ProjectileCorrectionDuration > 0f)
+                position += entry.ProjectileCorrection * (1f - Mathf.Clamp01(
+                    (now - entry.ProjectileCorrectionAt) / entry.ProjectileCorrectionDuration));
         }
 
         private static bool TryGetWorldSpearMotion(List<WorldProjectileSample> samples, float renderTime,
@@ -1050,11 +1137,7 @@ namespace CustomMapMultiplayer
         private static bool WorldSpawnProjectilePrefix(object[] __args, ref Projectile __result)
         {
             var actor = __args[1] as BroforceObject;
-            // Heroes are excluded from world-state snapshots, but their locally spawned
-            // projectiles still need a shared identity before Fire can hit anything.
-            var hero = actor as Unit;
-            if (_worldEpoch == 0 || !IsWorldSession() || actor == null || actor.Nid == NID.NoID ||
-                !IsWorldObject(actor) && (hero == null || !hero.IsHero)) return true;
+            if (_worldEpoch == 0 || !IsWorldSession() || !IsWorldObject(actor)) return true;
             var prefab = (Projectile)__args[0];
             WorldProjectilePrefabs[prefab.GetType().FullName + "|" + prefab.name] = prefab;
             var position = new Vector3((float)__args[2], (float)__args[3], 0f);
@@ -1098,7 +1181,31 @@ namespace CustomMapMultiplayer
                 warlock.Setup((Warlock)Registry.GetObject(spawn.Warlock), new GridPoint(spawn.TargetColumn, spawn.TargetRow),
                     spawn.TargetPlayer, spawn.Portal, spawn.Child);
             projectile.Fire(spawn.X, spawn.Y, spawn.VX, spawn.VY, spawn.Offset, spawn.Player, actor);
-            RegisterWorldObject(projectile);
+            var entry = RegisterWorldObject(projectile);
+            if (projectile.IsMine) entry.ProjectileCapturedAt = Time.unscaledTime;
+            if (!projectile.IsMine && entry.Last == null)
+            {
+                // Start the replica clock at spawn, so its first Update advances too.
+                entry.Last = CaptureWorldState(entry);
+                entry.LerpFrom = new Vector2(projectile.X, projectile.Y);
+                entry.LerpRotation = projectile.transform.eulerAngles.z;
+                entry.ReceivedAt = Time.unscaledTime - WorldSendInterval;
+            }
+            if (!projectile.IsMine && !(projectile is PredabroSpear))
+            {
+                // All factory-described projectiles share one timeline. Native spear motion
+                // retains its dedicated 60 Hz samples and terminal attachment handling.
+                entry.HasProjectileSpawnClock = true;
+                entry.ProjectileSpawnTime = spawn.ReceivedAt;
+                entry.ProjectileSpawnStamp = spawn.PacketTime;
+                entry.ProjectileMotion = new List<WorldProjectileSample>(6);
+                entry.ProjectileMotion.Add(new WorldProjectileSample
+                {
+                    Time = spawn.ReceivedAt, X = spawn.X, Y = spawn.Y,
+                    VX = projectile.xI * (projectile.doubleSpeed ? 2f : 1f),
+                    VY = projectile.yI * (projectile.doubleSpeed ? 2f : 1f), Rotation = projectile.transform.eulerAngles.z
+                });
+            }
             return projectile;
         }
 
@@ -1141,6 +1248,7 @@ namespace CustomMapMultiplayer
         private static void SendWorldProjectileSpawn(WorldSpawn spawn, PID target)
         {
             SendWorldSpawn(spawn, spawn.Offset, target, new RpcSignature<long, byte[]>(ReceiveWorldProjectileRPC));
+            _worldHitMessagesPending = true;
         }
 
         private static void SendWorldProjectileSpawns(PID target)
@@ -1168,6 +1276,8 @@ namespace CustomMapMultiplayer
             if (!IsWorldRpcObject(spawn.Id, spawn.Owner)) return;
             if (spawn.WarlockSetup && (spawn.Warlock.Sid != Connect.SessionID ||
                 spawn.Portal.Sid != Connect.SessionID || spawn.Child.Sid != Connect.SessionID)) return;
+            spawn.PacketTime = (float)RPCController.CurrentRPC.messageInfo.TimeStamp;
+            spawn.ReceivedAt = Time.unscaledTime;
             if (!TryCreateWorldProjectile(spawn) && WorldPendingProjectiles.Count < 256) WorldPendingProjectiles[spawn.Id] = spawn;
         }
 

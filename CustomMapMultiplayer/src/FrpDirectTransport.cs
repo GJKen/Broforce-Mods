@@ -8,7 +8,7 @@ using Lidgren.Network;
 
 namespace CustomMapMultiplayer
 {
-    internal sealed class FrpDirectTransport : IDisposable
+    internal sealed partial class FrpDirectTransport : IDisposable
     {
         private const string ApplicationIdentifier = "CustomMapMultiplayer.FrpDirect.v1";
         private const string ProtocolMagic = "BFOD-FRP";
@@ -41,10 +41,14 @@ namespace CustomMapMultiplayer
         private int _suppressedInvalidPackets;
         private DateTime _nextInvalidPacketLogAtUtc;
         private FrpDirectConfiguration _pendingConfiguration;
+        private FrpDirectConfiguration _activeConfiguration;
 
         internal string Status { get; private set; }
         internal bool IsEnabled { get; private set; }
         internal bool IsHost { get { return _role == FrpRole.Host; } }
+        internal bool IsClientRunning { get { return !IsHost && _peer != null; } }
+        internal bool IsConnectionRejected { get { return _fatalConnectionError; } }
+        internal IPEndPoint RemoteEndpoint { get { return _remoteEndpoint; } }
         internal int PlayerLimit { get; private set; }
         internal bool IsHandshakeComplete
         {
@@ -318,6 +322,7 @@ namespace CustomMapMultiplayer
             try
             {
                 var now = DateTime.UtcNow;
+                UpdateLanDiscovery();
                 HandleMainThreadStall(now);
                 NetIncomingMessage message;
                 while ((message = _peer.ReadMessage()) != null)
@@ -363,6 +368,7 @@ namespace CustomMapMultiplayer
 
         private void Start(FrpDirectConfiguration settings)
         {
+            _activeConfiguration = settings;
             _role = settings.Role;
             _roomPassword = settings.RoomPassword;
             PlayerLimit = settings.PlayerLimit;
@@ -371,23 +377,16 @@ namespace CustomMapMultiplayer
 
             try
             {
-                if (_role == FrpRole.Client)
+                if (_role == FrpRole.Client && !string.IsNullOrEmpty(settings.ServerAddress))
                 {
-                    if (string.IsNullOrEmpty(settings.ServerAddress) || settings.ServerPort == 0)
+                    try
                     {
-                        Status = "Server endpoint must use host:port";
-                        DiagnosticLog.Warning(
-                            "FRP_DIRECT client did not start because the server endpoint is invalid.");
-                        return;
+                        _remoteEndpoint = NetUtility.Resolve(settings.ServerAddress, settings.ServerPort);
                     }
-
-                    _remoteEndpoint = NetUtility.Resolve(settings.ServerAddress, settings.ServerPort);
-                    if (_remoteEndpoint == null)
+                    catch (System.Net.Sockets.SocketException exception)
                     {
-                        Status = "Server address could not be resolved";
-                        DiagnosticLog.Warning(
-                            "FRP_DIRECT client could not resolve the configured server address.");
-                        return;
+                        DiagnosticLog.Warning("FRP_DIRECT server resolution failed; LAN discovery remains available; error=" +
+                            exception.SocketErrorCode + ".");
                     }
                 }
 
@@ -404,6 +403,7 @@ namespace CustomMapMultiplayer
 
                 _peer = new NetPeer(configuration);
                 _peer.Start();
+                StartLanDiscovery();
 
                 if (_role == FrpRole.Host)
                 {
@@ -417,7 +417,7 @@ namespace CustomMapMultiplayer
                 }
                 else
                 {
-                    Status = "Connecting";
+                    Status = _remoteEndpoint == null ? "Ready for LAN discovery" : "Connecting";
                     DiagnosticLog.Info(
                         "FRP_DIRECT client started; protocol=" + ProtocolVersion +
                         "; remoteUdpPort=" + settings.ServerPort +
@@ -437,6 +437,7 @@ namespace CustomMapMultiplayer
 
         private void Stop(string reason)
         {
+            StopLanDiscovery();
             var disconnectedMachineIds = new List<string>();
             foreach (var remote in _peers)
             {
@@ -1526,6 +1527,14 @@ namespace CustomMapMultiplayer
                             roleEndpoint,
                             configuration.RoomPassword
                         }));
+                return configuration;
+            }
+
+            internal FrpDirectConfiguration WithEndpoint(IPEndPoint endpoint)
+            {
+                var configuration = (FrpDirectConfiguration)MemberwiseClone();
+                configuration.ServerAddress = endpoint.Address.ToString();
+                configuration.ServerPort = endpoint.Port;
                 return configuration;
             }
 

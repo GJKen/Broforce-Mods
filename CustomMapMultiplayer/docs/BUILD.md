@@ -32,7 +32,7 @@ powershell -ExecutionPolicy Bypass -File .\BuildAndDeploy.ps1 -Configuration Rel
 
 ```text
 <项目根目录>\Release\UMM\Mods\CustomMapMultiplayer\CustomMapMultiplayer.dll
-<本机 UMM_PROFILE_DIR>\Mods\GJKen-CustomMapMultiplayer\CustomMapMultiplayer\CustomMapMultiplayer.dll
+<本机 UMM_PROFILE_DIR>\Mods\GJKen-CustomMapMultiplayer\CustomMapMultiplayer.dll
 ```
 
 脚本读取并保留 `Release\UMM\Mods\CustomMapMultiplayer\Info.json`，输出 `Release\CustomMapMultiplayer.zip` 并嵌入 `Build hash`，覆盖同一目录下的 DLL；项目安装包固定包含顶层 `manifest.json`、`README.md`、`icon.png`，以及 UMM 子目录中的 `Info.json`。部署目标的 `Info.json` 每次均从该构建元数据文件同步，DLL 程序集版本也从该文件的版本生成。对于 UNC 测试部署目标，脚本先按主机名检查 TCP 445；目标机器不通时只跳过该远端部署并继续完成构建和本机部署，目标机器可达但目录创建或复制失败时仍视为部署失败，不得继续双端测试。
@@ -71,7 +71,7 @@ ZIP 导入到 r2modman 后，插件 DLL 位于 `UMM\Mods\CustomMapMultiplayer`�
 
 ## 相关约定
 
-- 当前发行版本为0.5.6、世界协议25；DLL、Info.json及ZIP已核对一致并完成定向双端验证，范围见 [0.5.6版本说明](RELEASE-0.5.6.md)。历史检查数保留各自构建归属，不代表当前构建重跑全部矩阵。
+- 当前发行版本为 0.5.12、世界协议 30；相关修复与验收边界见[问题索引](../issues/README.md)。[0.5.6 版本说明](../materials/world-sync-coverage/RELEASE-0.5.6.md)仅记录该历史版本的定向双端验证，不代表当前构建重跑全部矩阵。
 
 - `LocalBroforcePath.props` 包含机器专用路径，不应提交。
 - 标准构建完成后只做基本结果确认。

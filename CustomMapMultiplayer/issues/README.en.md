@@ -2,19 +2,25 @@
 
 > [Chinese](README.md)
 
-This directory contains issue records, conclusions, boundaries, and acceptance entry points. Runtime evidence is kept under `docs/evidence/`. Historical records that have completed their corresponding test scope are moved to `archive/`. Archived documents may contain reverted code, old parameters, or plans that were incomplete at the time. Current usage and valid implementation are defined by the project root `README.en.md` and `docs/DEVELOPMENT.md`.
+This directory contains issue Markdown files and bilingual indexes, with no subdirectories. Records describe the problem, changes, and necessary verification limits. Historical completion status is listed below. Raw and process materials belong in `materials/`; public records do not depend on local-only files. For the current implementation, use the project root `README.en.md` and `docs/DEVELOPMENT.md`.
 
 ## Current Status Summary
 
-- The current release is **0.5.6**, world protocol **25**. It retains fixes for Warlock summons, Lost Soul contact damage, Screecher/Baneling terminal effects, and inherited grenade effects, with representative two-peer checks. See the [issue record (Chinese)](ISSUES-2026-11-22-特殊敌人与榴弹效果同步.md) and [release notes (Chinese)](../docs/RELEASE-0.5.6.md).
+- The current release is **0.5.12**, world protocol **30**. The standalone DemolitionBro post-throw pose fix passed user testing. Projectile spawn-to-motion continuity passed targeted regression and two-peer sustained-fire checks; the user accepted the current behavior after manual testing. The native hero firing repair passed controlled two-peer checks and user testing; its scope is recorded in the issue record. It retains fixes for Warlock summons, Lost Soul contact damage, Screecher/Baneling terminal effects, and inherited grenade effects; their historical checks are recorded in the [issue record (Chinese)](ISSUES-2026-11-22-特殊敌人与榴弹效果同步.md) and [release notes (Chinese)](../materials/world-sync-coverage/RELEASE-0.5.6.md).
 - The current transport is Steam Lobby/Steam P2P. The user verified single-joining-player host migration; additional peers, four-player play, capacity boundaries, and dynamic changes remain incompletely tested.
 - Earlier G1–G7 counts and character/mechanism samples retain their recorded build attribution and were not all rerun on this release. Controlled Mega stage preparation does not verify natural stage entry; Acid0 coverage is not proof of additional acid damage.
-- Expanded character/form/mechanism testing has stopped, and custom adaptation was outside this round. Existing subsequent Desperabro and BroveHeart fixes retain their own records. Historical transition/join issues and untested combinations are not assumed to reproduce in this release; see the [world-sync review](../docs/world-sync-coverage/recheck.md).
+- Expanded character/form/mechanism testing has stopped, and custom adaptation was outside this round. Existing subsequent Desperabro and BroveHeart fixes retain their own records. Historical transition/join issues and untested combinations are not assumed to reproduce in this release; see the [world-sync review](../materials/world-sync-coverage/recheck.md).
 
 ## Current Records
 
 | Document | Status | Reading notes |
 | --- | --- | --- |
+| [Wrong level after selecting an offline custom campaign (Chinese)](ISSUES-2026-12-04-离线自定义地图进入错误关卡.md) | Fixed; Release build, local deployment, and user retest passed | Skip room-exit map cleanup when no FRP room exists, preserving native offline campaign selection; multiplayer was not retested. |
+| [Projectile spawn messages flushed at frame end](ISSUES-2026-11-30-弹体生成消息帧末刷新.md) | Restored; 22 checks and two-peer sender-side comparison passed | Batch flush reduces extra queuing; this does not verify end-to-end display latency. |
+| [DemolitionBro post-throw pose (Chinese)](ISSUES-2026-11-30-DemolitionBro投弹后动作.md) | Fixed; build, 22 checks, and user testing passed | Native throw/detonate animations and held-detonator state; no general rendering modules. |
+| [Muzzle flash follows actual firing (Chinese)](ISSUES-2026-11-30-枪口闪光与实际发射对应.md) | Fixed; controlled two-peer checks and user testing passed | Native hero projectiles, muzzle flashes, and Puffs; extra muzzle RPC removed, other world projectile synchronization retained. |
+| [Projectile spawn-to-motion continuity (Chinese)](ISSUES-2026-11-30-弹体出生与运动衔接.md) | Fixed; 126 checks and eight seconds of sustained fire in each direction passed; accepted after user testing | Shared spawn/state timeline and measured velocity; removed the lifetime clamp that caused terminal pauses. Other rendering modules excluded. |
+| [RC car position conflicts and display pauses](ISSUES-2026-11-30-遥控炸弹车位置争写与显示停顿.md) | Fixed, deployed to both peers, and tested in four targeted combinations | Unified replica position updates and reduced playback delay; no endpoint waiting or pullback in sampled windows. Delay varies with packet arrival; entry behavior is unchanged. |
 | [Special-enemy summons, contact damage, and inherited grenade effects](ISSUES-2026-11-22-特殊敌人与榴弹效果同步.md) | Fixed in 0.5.2–0.5.4; retained with targeted regression in 0.5.6 | Warlock setup/portal/summon/launch, one source-matched Lost Soul Melee4, acid coverage, and controlled matching-NID Mega effects/removal; natural stage and other limits remain. |
 | [Duplicate terrain mine damage and delayed side-effects checks](ISSUES-2026-11-17-地形埋雷重复伤害与延迟副作用核验.md) | Stepping routing and self-collapse countdown fixes deployed and retested | Protocol 24; 245+9 checks. Shared block identity resolves the correct Mine despite differing keys, with one hit per Owner target in both directions. Repeats, negative controls, immediate collapse, and actual hero damage passed. Earlier replacement/support/countdown samples retain their build attribution; no global spawn prohibition. |
 | [Direct Unit damage and ordered gib routing](ISSUES-2026-11-17-直接Unit伤害与碎尸顺序转交.md) | Fixed, deployed to both peers, and tested in controlled cases in both directions | Protocol 22; 221+9 checks. The final build passed Owner execution counts, parameters, and terminal states for ordinary/special TeleFrag targets, Brobocop, BroDredd's additional Plasma hit, and public multi-hit controls. Failed samples and complete-input/Boss-AI/audiovisual limits remain recorded. |
@@ -56,27 +62,27 @@ The following records completed their respective user-testing scope. Their origi
 
 | Document | Archive status | Verified scope |
 | --- | --- | --- |
-| `archive/ISSUES-2026-08-19 联机问题记录与修复.md` | Archived | Early multiplayer fixes, remote joining, late joining, and host-migration-related flows were tested in later work. |
-| `archive/ISSUES-2026-08-20-角色退出重入后无法操作.md` | Archived | Character exit, re-entry, and input recovery were tested in later work. |
-| `archive/ISSUES-2026-08-20-返回大厅和主菜单动画问题.md` | Archived | Workshop Esc return-to-lobby and lobby-to-main-menu animation were tested. |
-| `archive/ISSUES-2026-08-24-联机加入方重复角色与AFK开关编译测试记录.md` | Archived | Duplicate-character fix, remote joining, and the AFK toggle were tested. |
-| `archive/ISSUES-2026-08-24-FRP内网穿透联机方案.md` | Archived | FRP Direct public-network two-sided basic play, Workshop loading, and the player list were tested; extended capabilities described in the document are not automatically complete. |
-| `archive/ISSUES-2026-08-26-FRP多客户端与地图内动态房间人数上限.md` | Archived | Three-player basic play and the static full-room notice for a `1`-player room were verified; four-player play, `2` to `4` capacity boundaries, dynamic capacity adjustment, and other extended scenarios still require testing. |
-| `archive/ISSUES-2026-08-28-关闭Workshop注入后恢复官方地图.md` | Archived | Clearing runtime state after disabling Workshop injection and restoring the official map flow were verified by the user. |
-| `archive/ISSUES-2026-08-28-DemolitionBro炸弹主动引爆联机同步.md` | Archived | `DemolitionBro.currentBomb` self-detonation synchronization was implemented and verified in two-sided multiplayer testing; the user confirmed no issue. |
-| `archive/ISSUES-2026-08-28-投掷物主动引爆与重复地形伤害.md` | Archived | Preserves the historical self-detonation and duplicate terrain-damage analysis; the document explicitly retains the current source/build re-verification boundary. |
-| `archive/ISSUES-2026-08-30-Workshop联机酸液池导致双方一起死亡.md` | Archived | Two-sided acid-pool death isolation was verified in-game; thrown-acid hits have a separate record. |
-| `archive/ISSUES-2026-08-31-FRP断线后主菜单动画变慢与残留对象.md` | Archived | The root cause and formal fix are recorded; the low-probability disconnect reproduction boundary remains in the document. |
-| `archive/ISSUES-2026-09-01-新增ESC菜单主动AFK按钮.md` | Archived | Manual AFK, the single-player notice, re-entry recovery, and Esc-menu language switching completed their corresponding in-game acceptance. |
-| `archive/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md` | Archived | The pre-load interception and post-load protection for missing Workshop maps are recorded. |
-| `archive/ISSUES-2026-09-04-Workshop缺图运行时提示未按语言切换.md` | Archived | Bilingual missing-map prompts and the host Workshop ID display passed two-sided testing. |
-| `archive/ISSUES-2026-09-05-联机聊天输入框长按删除与光标移动.md` | Archived | Long-press deletion, caret movement, and the real multiplayer input regression are recorded. |
-| `archive/ISSUES-2026-09-05-联机聊天输入框长消息可视滚动效果不理想.md` | Archived | The core viewport fix passed real-keyboard validation; full input-matrix boundaries remain in the document. |
-| `archive/ISSUES-2026-09-05-联机聊天中文输入法支持与关键改动.md` | Archived | Chinese IME, candidate submission, numeric input, and reopening chat passed real-keyboard validation. |
-| `archive/ISSUES-2026-09-06-联机聊天输入框上下方向键跨视觉行移动.md` | Archived | The key viewport and visual-line Up/Down regression passed; full input-matrix boundaries remain in the document. |
-| `archive/ISSUES-2026-09-06-联机聊天输入框右下角字数显示.md` | Archived | The lower-right character counter passed real-keyboard acceptance. |
-| `archive/ISSUES-2026-09-06-联机聊天长消息发送后历史显示被隐藏.md` | Archived | Input, sending, and clearing were verified; the remaining chat-history boundary is retained in the document. |
-| `archive/ISSUES-2026-09-07-联机聊天输入框激活时角色仍可操作.md` | Archived | Control-input blocking while the chat box is active passed real-keyboard acceptance. |
+| `ISSUES-2026-08-19-联机问题记录与修复.md` | Archived | Early multiplayer fixes, remote joining, late joining, and host-migration-related flows were tested in later work. |
+| `ISSUES-2026-08-20-角色退出重入后无法操作.md` | Archived | Character exit, re-entry, and input recovery were tested in later work. |
+| `ISSUES-2026-08-20-返回大厅和主菜单动画问题.md` | Archived | Workshop Esc return-to-lobby and lobby-to-main-menu animation were tested. |
+| `ISSUES-2026-08-24-联机加入方重复角色与AFK开关编译测试记录.md` | Archived | Duplicate-character fix, remote joining, and the AFK toggle were tested. |
+| `ISSUES-2026-08-24-FRP内网穿透联机方案.md` | Archived | FRP Direct public-network two-sided basic play, Workshop loading, and the player list were tested; extended capabilities described in the document are not automatically complete. |
+| `ISSUES-2026-08-26-FRP多客户端与地图内动态房间人数上限.md` | Archived | Three-player basic play and the static full-room notice for a `1`-player room were verified; four-player play, `2` to `4` capacity boundaries, dynamic capacity adjustment, and other extended scenarios still require testing. |
+| `ISSUES-2026-08-28-关闭Workshop注入后恢复官方地图.md` | Archived | Clearing runtime state after disabling Workshop injection and restoring the official map flow were verified by the user. |
+| `ISSUES-2026-08-28-DemolitionBro炸弹主动引爆联机同步.md` | Archived | `DemolitionBro.currentBomb` self-detonation synchronization was implemented and verified in two-sided multiplayer testing; the user confirmed no issue. |
+| `ISSUES-2026-08-28-投掷物主动引爆与重复地形伤害.md` | Archived | Preserves the historical self-detonation and duplicate terrain-damage analysis; the document explicitly retains the current source/build re-verification boundary. |
+| `ISSUES-2026-08-30-Workshop联机酸液池导致双方一起死亡.md` | Archived | Two-sided acid-pool death isolation was verified in-game; thrown-acid hits have a separate record. |
+| `ISSUES-2026-08-31-FRP断线后主菜单动画变慢与残留对象.md` | Archived | The root cause and formal fix are recorded; the low-probability disconnect reproduction boundary remains in the document. |
+| `ISSUES-2026-09-01-新增ESC菜单主动AFK按钮.md` | Archived | Manual AFK, the single-player notice, re-entry recovery, and Esc-menu language switching completed their corresponding in-game acceptance. |
+| `ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md` | Archived | The pre-load interception and post-load protection for missing Workshop maps are recorded. |
+| `ISSUES-2026-09-04-Workshop缺图运行时提示未按语言切换.md` | Archived | Bilingual missing-map prompts and the host Workshop ID display passed two-sided testing. |
+| `ISSUES-2026-09-05-联机聊天输入框长按删除与光标移动.md` | Archived | Long-press deletion, caret movement, and the real multiplayer input regression are recorded. |
+| `ISSUES-2026-09-05-联机聊天输入框长消息可视滚动效果不理想.md` | Archived | The core viewport fix passed real-keyboard validation; full input-matrix boundaries remain in the document. |
+| `ISSUES-2026-09-05-联机聊天中文输入法支持与关键改动.md` | Archived | Chinese IME, candidate submission, numeric input, and reopening chat passed real-keyboard validation. |
+| `ISSUES-2026-09-06-联机聊天输入框上下方向键跨视觉行移动.md` | Archived | The key viewport and visual-line Up/Down regression passed; full input-matrix boundaries remain in the document. |
+| `ISSUES-2026-09-06-联机聊天输入框右下角字数显示.md` | Archived | The lower-right character counter passed real-keyboard acceptance. |
+| `ISSUES-2026-09-06-联机聊天长消息发送后历史显示被隐藏.md` | Archived | Input, sending, and clearing were verified; the remaining chat-history boundary is retained in the document. |
+| `ISSUES-2026-09-07-联机聊天输入框激活时角色仍可操作.md` | Archived | Control-input blocking while the chat box is active passed real-keyboard acceptance. |
 
 ## Reading Rules
 

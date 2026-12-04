@@ -6,9 +6,7 @@ Makes it easier to play Workshop maps together in the Steam version of Broforce,
 
 <a id="current-status"></a>
 
-The current version is experimental **0.5.6**, using world protocol **25**. It includes synchronization fixes for selected enemy summons, contact damage, and grenade effects, and reduces repeated field queries. Targeted multiplayer checks have been completed, but coverage of every character, form, and mechanism is incomplete. See the [0.5.6 release notes (Chinese)](docs/RELEASE-0.5.6.md) for changes and verification limits.
-
-Current build identifiers, package details, and verification scope are in the [version review](docs/world-sync-coverage/recheck.md#基线和证据范围).
+Version **0.5.12**, world protocol **30**. Heroes use native projectiles and muzzle flashes; the extra muzzle RPC module has been removed. The repair passed controlled two-peer checks and user testing; see the [firing repair record (Chinese)](issues/ISSUES-2026-11-30-枪口闪光与实际发射对应.md). Both peers need matching versions.
 
 ## Main Features
 
@@ -77,7 +75,7 @@ Fixes supported by recorded samples include:
 - Desperabro's companions not ending their performance or updating their positions correctly for other players.
 - BroveHeart's skill failing to activate for other players, including when using the last charge.
 
-Each fix has a specific verification scope. See the [issue index](issues/README.en.md) and [world-sync review](docs/world-sync-coverage/recheck.md) for samples and limits.
+Each fix has a specific verification scope. See the [issue index](issues/README.en.md) and [world-sync review](materials/world-sync-coverage/recheck.md) for samples and limits.
 
 ## Known Limits
 
@@ -115,5 +113,5 @@ Open the diagnostic log directory from UMM's Diagnostic Logs page. When reportin
 
 - [Workshop maps and multiplayer](docs/WORKSHOP.md) · [Networking and rooms](docs/NETWORKING.md)
 - [AFK spectator mode](docs/AFK.md) · [Chinese chat](docs/CHAT.md)
-- [Issue records](issues/README.en.md) · [World-sync fixes and verification scope](docs/world-sync-coverage/recheck.md)
+- [Issue records](issues/README.en.md) · [World-sync fixes and verification scope](materials/world-sync-coverage/recheck.md)
 - [Build and deployment](docs/BUILD.md) · [Developer documentation](docs/DEVELOPMENT.md)

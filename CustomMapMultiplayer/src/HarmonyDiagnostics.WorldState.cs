@@ -13,8 +13,10 @@ namespace CustomMapMultiplayer
     internal static partial class HarmonyDiagnostics
     {
         private const float WorldSendInterval = 1f / 12f;
+        private const float WorldRemoteCarSendInterval = 1f / 30f;
+        private const float WorldRemoteCarBufferDelay = .1f;
         private const float WorldSpearSyncInterval = 1f / 60f;
-        private const int WorldProtocol = 25;
+        private const int WorldProtocol = 30;
         private const BindingFlags WorldFields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Dictionary<NID, WorldEntry> WorldEntries = new Dictionary<NID, WorldEntry>();
         private static readonly Dictionary<NID, WorldSnapshot> WorldPending = new Dictionary<NID, WorldSnapshot>();
@@ -63,6 +65,7 @@ namespace CustomMapMultiplayer
             internal int Revision, Life, Owner, Health, MaxHealth, Action, Facing, Turn, Unfold, Player;
             internal short Input;
             internal float X, Y, VX, VY, Scale, Rotation, LifeTime, GroundHeight, SentAt;
+            internal float PacketTime;
             internal int Row, Column;
             internal NID Parent, Pilot, ReviveSource;
             internal WorldFlags Flags;
@@ -96,7 +99,14 @@ namespace CustomMapMultiplayer
         private struct WorldProjectileSample
         {
             internal float Time, X, Y, VX, VY, Rotation;
-            internal float LocalTime;
+            internal float LocalTime, CapturedAt;
+            internal bool Captured;
+        }
+
+        private struct WorldRemoteCarSample
+        {
+            internal float Time;
+            internal Vector2 Position;
         }
 
         private sealed class WorldEntry
@@ -110,6 +120,10 @@ namespace CustomMapMultiplayer
             internal int DeathLife = -1;
             internal float SentAt, ReceivedAt, CheckAt;
             internal Vector2 LerpFrom;
+            internal List<WorldRemoteCarSample> RemoteCarMotion;
+            internal float RemoteCarClockOffset;
+            internal double RemoteCarPlaybackTime;
+            internal float RemoteCarRenderedAt;
             internal bool Dirty = true;
             internal SpriteSM Sprite;
             internal bool Gibbed;
@@ -121,6 +135,12 @@ namespace CustomMapMultiplayer
             internal List<WorldProjectileSample> ProjectileMotion;
             internal float ProjectileClockOffset;
             internal bool HasProjectileClockOffset;
+            internal bool HasProjectileSpawnClock;
+            internal int ProjectileEarlyMotionSamples;
+            internal float ProjectileCapturedAt;
+            internal float ProjectileSpawnTime, ProjectileSpawnStamp;
+            internal Vector2 ProjectileCorrection;
+            internal float ProjectileCorrectionAt, ProjectileCorrectionDuration;
             internal List<WorldProjectileSample> SpearMotion;
             internal int SpearEffectFrame = -1;
             internal bool SpearEnding;
@@ -258,6 +278,8 @@ namespace CustomMapMultiplayer
             PatchWorldMethod(typeof(NetworkObject).GetMethod("OnDestroy", WorldFields), "WorldNetworkDestroyPrefix", null);
             PatchWorldMethod(typeof(NetworkObject).GetMethod("RunSync", WorldFields), "WorldNativeSyncPrefix", null);
             PatchWorldMethod(typeof(NetworkObject).GetMethod("AddState", WorldFields), "WorldNativeStatePrefix", null);
+            PatchWorldMethod(typeof(RemoteControlExplosiveCar).GetMethod("Update", WorldFields | BindingFlags.DeclaredOnly),
+                null, "WorldRemoteCarUpdatePostfix");
             PatchWorldMethod(WorldDisarmShield, "WorldShieldDisarmPrefix", "WorldShieldDisarmPostfix");
             PatchWorldMethod(typeof(Unit).GetMethod("DeathRPC", WorldFields), "WorldDeathRpcPrefix", null);
             PatchWorldMethod(typeof(Unit).GetMethod("QuietDeathRPC", WorldFields), "WorldDeathRpcPrefix", null);
@@ -660,7 +682,12 @@ namespace CustomMapMultiplayer
                 if (block.disturbed) state.Flags |= WorldFlags.Disturbed;
             }
             var projectile = obj as Projectile;
-            if (projectile != null) state.LifeTime = projectile.life;
+            if (projectile != null)
+            {
+                state.LifeTime = projectile.life;
+                // A scan before projectile.Update still sees the previous update's position.
+                if (entry.ProjectileCapturedAt > 0f) state.SentAt = entry.ProjectileCapturedAt;
+            }
             var grenade = obj as Grenade;
             if (grenade != null) state.LifeTime = grenade.life;
             var pickup = obj as Pickupable;
@@ -708,6 +735,7 @@ namespace CustomMapMultiplayer
             {
                 _worldServer = PID.ServerID.AsInt;
                 _worldEpoch = 0;
+                DemolitionHeldBombs.Clear();
                 ClearWorldPersistentEffects();
                 _worldRequestAt = 0f;
                 _worldSpearSyncAt = 0f;
@@ -766,6 +794,8 @@ namespace CustomMapMultiplayer
                     continue;
                 }
                 WorldCandidates[activeCount++] = entry;
+                // Live RC cars publish after their own Update, independently of this 12Hz batch.
+                if (obj.GetType() == typeof(RemoteControlExplosiveCar) && obj.health > 0) continue;
                 if (!IsWorldObject(obj) || !obj.IsMine || IsCaptiveWorldVillager(obj) ||
                     (!entry.Dirty && now < entry.CheckAt)) continue;
                 var moving = obj is Unit || entry.Transient || obj is FallingBlock && ((Block)obj).disturbed ||
@@ -822,6 +852,7 @@ namespace CustomMapMultiplayer
             if (_worldEpoch == epoch) return;
             ClearWorldPersistentEffects();
             _worldEpoch = epoch;
+            DemolitionHeldBombs.Clear();
             _worldServer = PID.ServerID.AsInt;
             _worldSpearSyncAt = 0f;
             _worldSpearLoggedFirstSend = false;
@@ -859,6 +890,7 @@ namespace CustomMapMultiplayer
             SendWorldGrenadeSpawns(target);
             SendWorldStates(states, target, true);
             SendWorldPersistentEffects(target);
+            SendDemolitionPoseBaseline(target);
         }
 
         private static void WriteWorldId(BinaryWriter writer, NID id)
@@ -1016,6 +1048,7 @@ namespace CustomMapMultiplayer
                 while (stream.Position < stream.Length)
                 {
                     var state = ReadWorldState(reader);
+                    state.PacketTime = (float)RPCController.CurrentRPC.messageInfo.TimeStamp;
                     state.StatusReceivedAt = Time.time;
                     if (!IsWorldRpcObject(state.Id, state.Owner)) continue;
                     if (!TryApplyWorldState(state) && WorldPending.Count < 4096)
@@ -1047,7 +1080,10 @@ namespace CustomMapMultiplayer
             if (entry == null || state.Life < entry.Life || entry.Last != null &&
                 (entry.Last.Life > state.Life || entry.Last.Life == state.Life && entry.Last.Revision >= state.Revision)) return true;
             var obj = entry.Object;
-            if (obj != null && entry.RegistrationFrame >= 0) return false;
+            // Fire and timeline initialization are complete for factory replicas.
+            // Apply owner removal immediately rather than rendering another birth frame.
+            if (obj != null && entry.RegistrationFrame >= 0 &&
+                !((state.Flags & WorldFlags.Removed) != 0 && obj is Projectile && entry.HasProjectileSpawnClock)) return false;
             if (obj != null && (!IsWorldObject(obj) || obj.IsMine || obj.GetType().Name != state.Type || obj.Owner.AsInt != state.Owner)) return true;
             if (entry.Last != null && (entry.Last.Flags & WorldFlags.Removed) != 0 &&
                 (entry.Last.Type != state.Type || entry.Last.Owner != state.Owner ||
@@ -1161,7 +1197,16 @@ namespace CustomMapMultiplayer
             var pickup = obj as Pickupable;
             var smoothPickup = pickup != null && pickup.gameObject.activeSelf && (predictedDrop || entry.Last != null &&
                 (entry.Last.Flags & WorldFlags.PickupActive) != 0);
-            if (!(obj is Projectile) && !(obj is Pickupable) || entry.Last == null)
+            var liveRemoteCar = obj.GetType() == typeof(RemoteControlExplosiveCar) && state.Health > 0 &&
+                (state.Flags & (WorldFlags.Dead | WorldFlags.Destroyed | WorldFlags.Removed)) == 0;
+            var smoothRemoteCar = liveRemoteCar && entry.Last != null && entry.Last.Life == state.Life;
+            if (liveRemoteCar) RecordWorldRemoteCarMotion(entry, state, smoothRemoteCar);
+            else entry.RemoteCarMotion = null;
+            // Seed the first RC-car target at its actual initialized position.
+            // Later packets leave position to the existing LateUpdate interpolator.
+            if (obj.GetType() == typeof(RemoteControlExplosiveCar) && entry.Last == null)
+                entry.LerpFrom = new Vector2(state.X, state.Y);
+            if (!(obj is Projectile) && !(obj is Pickupable) && !smoothRemoteCar || entry.Last == null)
                 obj.SetPosition(new Vector3(state.X, state.Y, obj.transform.position.z));
             var dog = obj as MookDog;
             if (dog != null && (state.Flags & WorldFlags.Mega) != 0 && !dog.isMegaDog) dog.TransformIntoMegaDog();
@@ -1245,7 +1290,8 @@ namespace CustomMapMultiplayer
             var grenade = obj as Grenade;
             if (grenade != null) grenade.life = state.LifeTime;
             if (pickup != null) ApplyWorldPickupState(pickup, state);
-            if (projectile == null && pickup == null) obj.SetPosition(new Vector3(state.X, state.Y, obj.transform.position.z));
+            if (projectile == null && pickup == null && !smoothRemoteCar)
+                obj.SetPosition(new Vector3(state.X, state.Y, obj.transform.position.z));
             if (pickup != null && !smoothPickup)
             {
                 pickup.SetPosition(new Vector3(state.X, state.Y, pickup.transform.position.z));
@@ -1274,6 +1320,94 @@ namespace CustomMapMultiplayer
                 gun.gameObject.SetActive(state.PoseGunActive);
         }
 
+        private static void WorldRemoteCarUpdatePostfix(RemoteControlExplosiveCar __instance)
+        {
+            if (_worldApplying != 0 || _worldEpoch == 0 || !IsWorldSession() || !__instance.IsMine ||
+                __instance.GetType() != typeof(RemoteControlExplosiveCar) || __instance.health <= 0) return;
+            var entry = RegisterWorldObject(__instance);
+            if (entry == null) return;
+            var now = Time.unscaledTime;
+            if (now < entry.CheckAt) return;
+            entry.CheckAt = now + WorldRemoteCarSendInterval;
+            var state = CaptureWorldState(entry);
+            var important = WorldCriticalChanged(entry.Last, state);
+            if (!important && !WorldMotionChanged(entry.Last, state) && now - entry.SentAt < 1f) return;
+            state.Revision = ++_worldSequence;
+            entry.Last = state;
+            entry.SentAt = now;
+            entry.Dirty = false;
+            SendWorldStates(new[] { state }, PID.TargetOthers, important);
+        }
+
+        private static void RecordWorldRemoteCarMotion(WorldEntry entry, WorldSnapshot state, bool continuous)
+        {
+            if (!continuous || entry.RemoteCarMotion == null)
+            {
+                entry.RemoteCarMotion = new List<WorldRemoteCarSample>(8);
+                entry.RemoteCarClockOffset = Time.unscaledTime - state.SentAt;
+                entry.RemoteCarPlaybackTime = Time.unscaledTime - WorldRemoteCarBufferDelay;
+                entry.RemoteCarRenderedAt = Time.unscaledTime;
+            }
+            var samples = entry.RemoteCarMotion;
+            var time = state.SentAt + entry.RemoteCarClockOffset;
+            var sample = new WorldRemoteCarSample { Time = time, Position = new Vector2(state.X, state.Y) };
+            if (samples.Count > 0)
+            {
+                var last = samples[samples.Count - 1];
+                if (time <= last.Time)
+                {
+                    sample.Time = last.Time;
+                    samples[samples.Count - 1] = sample;
+                    return;
+                }
+                // Stationary objects send sparsely. Preserve the idle hold instead
+                // of spreading the first movement over the entire silent interval.
+                if (time - last.Time > WorldRemoteCarSendInterval * 2f && entry.Last.VX == 0f && entry.Last.VY == 0f)
+                    samples.Add(new WorldRemoteCarSample { Time = time - WorldRemoteCarSendInterval, Position = last.Position });
+            }
+            samples.Add(sample);
+            while (samples.Count > 8) samples.RemoveAt(0);
+        }
+
+        private static Vector2 GetWorldRemoteCarPosition(WorldEntry entry, float now)
+        {
+            var samples = entry.RemoteCarMotion;
+            var time = entry.RemoteCarPlaybackTime;
+            var target = now - WorldRemoteCarBufferDelay;
+            // Skip only already-known stationary segments, so an idle heartbeat
+            // cannot leave a second of old playback queued before the next start.
+            for (var i = 1; i < samples.Count; i++)
+                if (time >= samples[i - 1].Time && time < samples[i].Time &&
+                    samples[i - 1].Position == samples[i].Position)
+                    time = System.Math.Max(time, System.Math.Min(target, samples[i].Time));
+            var elapsed = System.Math.Max(0d, now - entry.RemoteCarRenderedAt);
+            var remaining = samples[samples.Count - 1].Time - time;
+            // Consume a shrinking fraction near the latest received target instead
+            // of reaching it and stopping. New packets permit at most 25% catch-up.
+            // Playback never rewinds or predicts past received positions.
+            time += System.Math.Max(0d, System.Math.Min(target - time, System.Math.Min(elapsed * 1.25d,
+                remaining * (1d - System.Math.Exp(-elapsed / .075d)))));
+            entry.RemoteCarPlaybackTime = time;
+            entry.RemoteCarRenderedAt = now;
+            return SampleWorldRemoteCarPosition(entry, time);
+        }
+
+        private static Vector2 SampleWorldRemoteCarPosition(WorldEntry entry, double time)
+        {
+            var samples = entry.RemoteCarMotion;
+            var previous = samples[0];
+            if (time <= previous.Time) return previous.Position;
+            for (var i = 1; i < samples.Count; i++)
+            {
+                var next = samples[i];
+                if (time <= next.Time)
+                    return Vector2.Lerp(previous.Position, next.Position,
+                        (float)((time - previous.Time) / (next.Time - previous.Time)));
+                previous = next;
+            }
+            return previous.Position;
+        }
+
         internal static void LateUpdateWorldReplicas()
         {
             if (_worldEpoch == 0 || !IsWorldSession()) return;
@@ -1293,8 +1427,9 @@ namespace CustomMapMultiplayer
                 }
                 if (!unit.enabled || !unit.gameObject.activeInHierarchy || unit.IsMine || unit.IsHero ||
                     state == null || (state.Flags & WorldFlags.Removed) != 0) continue;
-                var xy = Vector2.Lerp(entry.LerpFrom, new Vector2(state.X, state.Y),
-                    Mathf.Clamp01((now - entry.ReceivedAt) / WorldSendInterval));
+                var xy = entry.RemoteCarMotion != null ? GetWorldRemoteCarPosition(entry, now) :
+                    Vector2.Lerp(entry.LerpFrom, new Vector2(state.X, state.Y),
+                        Mathf.Clamp01((now - entry.ReceivedAt) / WorldSendInterval));
                 unit.SetPosition(new Vector3(xy.x, xy.y, unit.transform.position.z));
                 unit.health = state.Health;
                 unit.actionState = (ActionState)state.Action;
@@ -1311,6 +1446,7 @@ namespace CustomMapMultiplayer
         private static void ClearEntityFinalStateSynchronizationState()
         {
             WorldEntries.Clear(); WorldCandidates.Clear(); WorldUnits.Clear(); WorldPending.Clear();
+            DemolitionHeldBombs.Clear(); _replayingDemolition = null;
             WorldRegistrations.Clear(); WorldRetiredObjects.Clear();
             ClearWorldPersistentEffects();
             WorldMotionBatch.Clear(); WorldCriticalBatch.Clear();

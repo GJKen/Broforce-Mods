@@ -22,6 +22,10 @@ namespace CustomMapMultiplayer
         private bool _clientJoined;
         private bool _roomReady;
         private bool _roomQueryPending;
+        private float _roomQueryEndsAt;
+        private float _manualQueryEndsAt;
+        private bool _joinPending;
+        private float _joinEndsAt;
         private bool _disposed;
         private float _nextOnlinePlayerListUpdateAt;
 
@@ -33,7 +37,7 @@ namespace CustomMapMultiplayer
             }
 
             _transport = transport;
-            _localId = new IDWrapper(FormatMachineId(transport.LocalMachineId), PID.NoID, true);
+            _localId = new FrpDirectIdWrapper(FormatMachineId(transport.LocalMachineId));
             Subscribe();
             DiagnosticLog.Info(
                 "FRP_DIRECT game RPC uses FRP transport; custom Workshop content uses Steam loading.");
@@ -45,7 +49,7 @@ namespace CustomMapMultiplayer
         public override bool IsOnlineRoomReady { get { return _roomReady; } }
         public override bool ReadyToFindLobby
         {
-            get { return !_transport.IsHost && _transport.IsHandshakeComplete; }
+            get { return _transport.IsClientRunning; }
         }
         public override bool CanInviteFriends { get { return false; } }
         public override bool CanEditLobbyName { get { return true; } }
@@ -125,16 +129,18 @@ namespace CustomMapMultiplayer
             queryCancelled = false;
             matchQueryHandled = false;
             DebugLobby.state = MatchMakingState.FindingMatch;
-            _roomQueryPending = !_transport.IsHost;
-            if (_transport.IsHost || !_transport.RequestRoomState())
+            _roomQueryPending = _transport.IsClientRunning;
+            if (_roomQueryPending)
+            {
+                _roomQueryEndsAt = Time.unscaledTime + 2f;
+                _manualQueryEndsAt = Time.unscaledTime + 15f;
+                _transport.DiscoverLanRooms();
+                _transport.RequestRoomState();
+            }
+            else
             {
                 matchQueryHandled = true;
                 OnReceiveLobbyListing(LobbyList);
-                if (!_transport.IsHandshakeComplete)
-                {
-                    DiagnosticLog.Warning(
-                        "FRP_DIRECT room query is waiting for the transport handshake.");
-                }
             }
         }
 
@@ -146,17 +152,21 @@ namespace CustomMapMultiplayer
         {
             Plugin.ClearFrpDirectNotice();
             var frpRoom = room as FrpDirectRoomInfo;
-            if (_transport.IsHost || frpRoom == null || !_transport.IsHandshakeComplete)
+            if (frpRoom == null || !_transport.SelectRoomEndpoint(frpRoom.Endpoint))
             {
                 OnFailedToJoinGame();
                 return;
             }
 
             SetNewLobbyRoom(frpRoom);
+            _roomQueryPending = false;
             _roomReady = false;
+            _joinPending = true;
+            _joinEndsAt = Time.unscaledTime + 30f;
             connectionState = ConnectionState.Connecting;
-            if (!_transport.RequestJoin())
+            if (_transport.IsHandshakeComplete && !_transport.RequestJoin())
             {
+                ResetRoomState();
                 base.LeaveMatch(controllerId);
                 OnFailedToJoinGame();
             }
@@ -168,9 +178,9 @@ namespace CustomMapMultiplayer
             if (Room != null)
             {
                 _transport.SendLeaveNotice();
+                HarmonyDiagnostics.PrepareFrpDirectRoomExit("local LeaveMatch");
             }
 
-            HarmonyDiagnostics.PrepareFrpDirectRoomExit("local LeaveMatch");
             ResetRoomState();
             base.LeaveMatch(controllerId);
             OnGameDestroyed();
@@ -187,6 +197,25 @@ namespace CustomMapMultiplayer
         {
             base.Update();
             var now = Time.unscaledTime;
+            var waitingForManualHost = _roomQueryPending && LobbyList.Count == 0 && _transport.RemoteEndpoint != null &&
+                !_transport.IsHandshakeComplete && !_transport.IsConnectionRejected && now < _manualQueryEndsAt;
+            if (_roomQueryPending && (queryCancelled || (now >= _roomQueryEndsAt && !waitingForManualHost)))
+            {
+                _roomQueryPending = false;
+                matchQueryHandled = true;
+                if (!queryCancelled)
+                {
+                    DiagnosticLog.Info("FRP_LAN room search completed; rooms=" + LobbyList.Count + ".");
+                    OnReceiveLobbyListing(LobbyList);
+                }
+            }
+            if (_joinPending && (_transport.IsConnectionRejected || now >= _joinEndsAt))
+            {
+                DiagnosticLog.Warning("FRP_DIRECT selected room connection failed or timed out.");
+                ResetRoomState();
+                base.LeaveMatch(-1);
+                OnFailedToJoinGame();
+            }
             if (now < _nextOnlinePlayerListUpdateAt)
             {
                 return;
@@ -449,15 +478,17 @@ namespace CustomMapMultiplayer
             _departedRemoteMachineIds.Remove(machineId);
             if (!_transport.IsHost && _roomQueryPending)
             {
+                // A slow FRP handshake must still leave time for the authenticated room reply.
+                _roomQueryEndsAt = global::System.Math.Max(_roomQueryEndsAt, Time.unscaledTime + 2f);
                 _transport.RequestRoomState();
             }
-            if (IsHost && Room != null)
+            if (_joinPending)
             {
-                var room = Room as FrpDirectRoomInfo;
-                if (room != null)
-                {
-                    _transport.SendRoomState(true, room.EncodeForPeer(), machineId);
-                }
+                _transport.RequestJoin();
+            }
+            if (_transport.IsHost && Room != null)
+            {
+                OnRoomQueryReceived(machineId);
             }
         }
 
@@ -470,6 +501,34 @@ namespace CustomMapMultiplayer
                 return;
             }
             _transport.SendRoomState(true, room.EncodeForPeer(), machineId);
+        }
+
+        private void OnLanRoomQueryReceived(System.Net.IPEndPoint endpoint, string queryId)
+        {
+            var room = Room as FrpDirectRoomInfo;
+            if (_transport.IsHost && _roomReady && room != null)
+            {
+                room.PushUpdatedInfo(true, false);
+                _transport.ReplyLanRoom(endpoint, queryId, room.EncodeForPeer());
+            }
+        }
+
+        private void OnRoomDiscovered(string machineId, System.Net.IPEndPoint endpoint, string encodedRoom)
+        {
+            if (!_roomQueryPending || queryCancelled)
+            {
+                return;
+            }
+            var room = new FrpDirectRoomInfo(this, encodedRoom);
+            if (room.invalidInfo)
+            {
+                return;
+            }
+            room.MachineId = machineId;
+            room.Endpoint = endpoint;
+            LobbyList.RemoveAll(item => ((FrpDirectRoomInfo)item).MachineId == machineId);
+            LobbyList.Add(room);
+            DiagnosticLog.Info("FRP_DIRECT room listed; host=" + room.HostName + "; endpoint=" + endpoint + ".");
         }
 
         private void OnRoomStateReceived(
@@ -491,25 +550,9 @@ namespace CustomMapMultiplayer
                 return;
             }
 
-            if (!_roomQueryPending)
+            if (hasRoom && !LobbyList.Exists(item => ((FrpDirectRoomInfo)item).MachineId == machineId))
             {
-                return;
-            }
-
-            LobbyList.Clear();
-            if (hasRoom)
-            {
-                var room = new FrpDirectRoomInfo(this, encodedRoom);
-                if (!room.invalidInfo)
-                {
-                    LobbyList.Add(room);
-                }
-            }
-            matchQueryHandled = true;
-            _roomQueryPending = false;
-            if (!queryCancelled)
-            {
-                OnReceiveLobbyListing(LobbyList);
+                OnRoomDiscovered(machineId, _transport.RemoteEndpoint, encodedRoom);
             }
         }
 
@@ -551,7 +594,7 @@ namespace CustomMapMultiplayer
 
         private void OnJoinAcceptedReceived(string machineId, string encodedRoom)
         {
-            if (IsHost || (_clientJoined && _roomReady))
+            if (_transport.IsHost || !_joinPending)
             {
                 return;
             }
@@ -568,6 +611,7 @@ namespace CustomMapMultiplayer
 
             hostId.ProcessConnected();
             Plugin.ClearFrpDirectNotice();
+            _joinPending = false;
             _clientJoined = true;
             Connect.PlayerLimit = NormalizePlayerLimit(room.Capacity);
             SetNewLobbyRoom(room);
@@ -786,6 +830,7 @@ namespace CustomMapMultiplayer
             _clientJoined = false;
             _roomReady = false;
             _roomQueryPending = false;
+            _joinPending = false;
             _joinedRemoteMachineIds.Clear();
             _departedRemoteMachineIds.Clear();
             foreach (var remoteId in _remoteIds.Values)
@@ -838,7 +883,7 @@ namespace CustomMapMultiplayer
             IDWrapper remoteId;
             if (!_remoteIds.TryGetValue(machineId, out remoteId))
             {
-                remoteId = new IDWrapper(FormatMachineId(machineId), PID.NoID, true);
+                remoteId = new FrpDirectIdWrapper(FormatMachineId(machineId));
                 _remoteIds.Add(machineId, remoteId);
             }
             return remoteId;
@@ -847,6 +892,22 @@ namespace CustomMapMultiplayer
         private static string GetMachineId(IDWrapper wrapper)
         {
             return wrapper == null ? string.Empty : ParseMachineId(wrapper.UnderlyingID);
+        }
+
+        private sealed class FrpDirectIdWrapper : IDWrapper
+        {
+            internal FrpDirectIdWrapper(string underlyingId)
+                : base(underlyingId, PID.NoID, true)
+            {
+            }
+
+            public override bool InitiateHandshakeWithLocalMachine()
+            {
+                // Like SteamIDWrapper, leave object sync to GameState.LoadLevel.
+                // PID registration can occur in MainMenu; replaying there sends
+                // the baseline before the new scene resets its Registry.
+                return false;
+            }
         }
 
         private static string ParseMachineId(string underlyingId)
@@ -872,6 +933,8 @@ namespace CustomMapMultiplayer
             _transport.RemoteDisconnected += OnRemoteDisconnected;
             _transport.RoomQueryReceived += OnRoomQueryReceived;
             _transport.RoomStateReceived += OnRoomStateReceived;
+            _transport.LanRoomQueryReceived += OnLanRoomQueryReceived;
+            _transport.LanRoomDiscovered += OnRoomDiscovered;
             _transport.JoinRequestReceived += OnJoinRequestReceived;
             _transport.JoinAcceptedReceived += OnJoinAcceptedReceived;
             _transport.JoinRejectedReceived += OnJoinRejectedReceived;
@@ -888,6 +951,8 @@ namespace CustomMapMultiplayer
             _transport.RemoteDisconnected -= OnRemoteDisconnected;
             _transport.RoomQueryReceived -= OnRoomQueryReceived;
             _transport.RoomStateReceived -= OnRoomStateReceived;
+            _transport.LanRoomQueryReceived -= OnLanRoomQueryReceived;
+            _transport.LanRoomDiscovered -= OnRoomDiscovered;
             _transport.JoinRequestReceived -= OnJoinRequestReceived;
             _transport.JoinAcceptedReceived -= OnJoinAcceptedReceived;
             _transport.JoinRejectedReceived -= OnJoinRejectedReceived;

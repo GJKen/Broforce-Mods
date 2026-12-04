@@ -97,6 +97,7 @@ namespace CustomMapMultiplayer
         internal string FrpServerEndpoint;
         internal string FrpRoomPassword;
         internal string FrpStatus;
+        internal string FrpStatusLanReady;
         internal string FrpStatusDisabled;
         internal string FrpStatusListening;
         internal string FrpStatusWaiting;
@@ -196,7 +197,7 @@ namespace CustomMapMultiplayer
             WorkshopMapStatusCampaignUnreadable = "Downloaded, but no readable campaign file was found locally.",
             WorkshopIdPrefix = "Workshop ID:",
             WorkshopAdvancedTitle = "Other map settings",
-            FrpIntro = "Configure the optional direct transport and its connection role.",
+            FrpIntro = "Direct networking with automatic LAN room discovery and optional FRP server address.",
             FrpEnabled = "Enabled FRP Direct networking",
             FrpDisabled = "Disabled FRP Direct networking",
             FrpEnabledHelp = "FRP Direct transport is active.",
@@ -208,7 +209,8 @@ namespace CustomMapMultiplayer
             Client = "Client",
             LocalUdpPort = "Local UDP listen port",
             FrpPlayerLimit = "FRP room player limit (applies immediately)",
-            FrpServerEndpoint = "FRP server endpoint (host:port)",
+            FrpServerEndpoint = "FRP server endpoint (host:port, optional for LAN)",
+            FrpStatusLanReady = "Ready to discover LAN rooms in the online lobby",
             FrpRoomPassword = "FRP room password (optional)",
             FrpStatus = "FRP Direct status: ",
             FrpStatusDisabled = "Disabled",
@@ -319,7 +321,7 @@ namespace CustomMapMultiplayer
             WorkshopMapStatusCampaignUnreadable = "已下载，但本机找不到或无法读取有效战役文件。",
             WorkshopIdPrefix = "Workshop ID：",
             WorkshopAdvancedTitle = "其它地图设置",
-            FrpIntro = "配置可选的直连传输方式和连接角色。",
+            FrpIntro = "支持内网自动发现房间，也可填写 FRP 地址跨网联机。",
             FrpEnabled = "已启用 FRP 直连网络",
             FrpDisabled = "已禁用 FRP 直连网络",
             FrpEnabledHelp = "当前使用 FRP 直连传输。",
@@ -331,7 +333,8 @@ namespace CustomMapMultiplayer
             Client = "加入方",
             LocalUdpPort = "本地 UDP 监听端口",
             FrpPlayerLimit = "FRP 房间人数上限（立即生效）",
-            FrpServerEndpoint = "FRP 服务器地址（host:port）",
+            FrpServerEndpoint = "FRP 服务器地址（host:port，内网可留空）",
+            FrpStatusLanReady = "等待进入线上大厅搜索内网房间",
             FrpRoomPassword = "FRP 房间密码（可选）",
             FrpStatus = "FRP 直连状态：",
             FrpStatusDisabled = "已关闭",

@@ -29,6 +29,7 @@ $declarations = @(
     Read-Declaration $projectileSource 'private static void SendWorldSpawn('
     Read-Declaration $projectileSource 'private static WorldSpawn ReadWorldSpawn('
     Read-Declaration $projectileSource 'private static void SendWorldProjectileSpawn('
+    Read-Declaration $projectileSource 'private static void FlushWorldHitMessages('
     Read-Declaration $projectileSource 'private static void ReceiveWorldProjectileRPC('
     Read-Declaration $grenadeSource 'private static void SendWorldGrenadeSpawn('
     Read-Declaration $grenadeSource 'private static void ReceiveWorldGrenadeSpawnRPC('
@@ -57,18 +58,21 @@ public struct NID {
  public NID(SID s,PID p,uint g,ushort c){Sid=s;OwnerID=p;GameObjectID=g;ComponentID=c;}
 }
 public static class Connect { public static SID SessionID=new SID(5); }
-public class MessageInfo { public PID Sender=new PID(2); }
+public class MessageInfo { public PID Sender=new PID(2); public double TimeStamp=123.25; }
+public static class Time { public static float unscaledTime=12.5f; }
 public class RpcObject { public MessageInfo messageInfo=new MessageInfo(); }
 public static class RPCController { public static RpcObject CurrentRPC=new RpcObject(); }
 namespace Networking {
  public delegate void RpcSignature<T1,T2>(T1 a,T2 b);
+ public static class RPCBatcher { public static int Flushes; public static void FlushQueue(){Flushes++;} }
  public static class Networking {
-  public static byte[] Packet; public static string Method; public static long Epoch; public static PID Target; public static bool Immediate;
-  public static void RPC<T1,T2>(PID target,RpcSignature<T1,T2> method,T1 a,T2 b,bool immediate){Packet=(byte[])(object)b;Method=method.Method.Name;Epoch=Convert.ToInt64(a);Target=target;Immediate=immediate;}
+  public static byte[] Packet; public static string Method; public static long Epoch; public static PID Target; public static bool Immediate; public static int Calls;
+  public static void RPC<T1,T2>(PID target,RpcSignature<T1,T2> method,T1 a,T2 b,bool immediate){Calls++;Packet=(byte[])(object)b;Method=method.Method.Name;Epoch=Convert.ToInt64(a);Target=target;Immediate=immediate;}
  }
 }
 public static class Fixture {
  private static long _worldEpoch=123;
+ private static bool _worldHitMessagesPending;
  private static bool Online=true,CreateAllowed=true;
  private static bool IsWorldSession(){return Online;}
  private static WorldSpawn Received;
@@ -82,15 +86,23 @@ __DECLARATIONS__
  private static string Hex(byte[] bytes){return BitConverter.ToString(bytes).Replace("-","");}
  public static void Main(){
   var s=new WorldSpawn {Id=new NID(new SID(5),new PID(2),0x12345678,0x1234),Actor=new NID(new SID(5),new PID(2),0x87654321,0x5678),Prefab="P",Type="T",Owner=2,Player=1,Seed=-23,X=1.25f,Y=-2.5f,VX=300.5f,VY=-42.25f,Offset=7.5f,Life=3.25f};
-  // Fixed protocol-24 packets from the original two serializers, including distinct final floats.
+  // Protocol 25 packets from the original serializers, including distinct final floats.
   SendWorldProjectileSpawn(s,PID.TargetOthers);var projectile=Networking.Networking.Packet;
-  Check(Hex(projectile)=="05027856341234120502214365877856015001540201000000E9FFFFFF0000A03F000020C000409643000029C20000F040","projectile packet retains the original byte layout");
+  Check(Hex(projectile)=="05027856341234120502214365877856015001540201000000E9FFFFFF0000A03F000020C000409643000029C2000000F040","projectile packet retains the protocol-25 byte layout");
+  Check(_worldHitMessagesPending,"projectile spawn schedules the shared frame-end flush");
   Check(Networking.Networking.Method=="ReceiveWorldProjectileRPC"&&Networking.Networking.Target==PID.TargetOthers&&Networking.Networking.Epoch==123&&Networking.Networking.Immediate,"projectile keeps its RPC endpoint and immediate delivery");
+  SendWorldProjectileSpawn(s,PID.TargetOthers);
+  Check(Networking.Networking.Calls==2&&Networking.RPCBatcher.Flushes==0,"multiple projectile spawns remain queued without per-projectile flushes");
+  FlushWorldHitMessages();
+  Check(!_worldHitMessagesPending&&Networking.RPCBatcher.Flushes==1,"one shared frame-end flush sends the queued projectile messages");
+  FlushWorldHitMessages();
+  Check(Networking.RPCBatcher.Flushes==1,"an empty pending flag does not flush again");
   ReceiveWorldProjectileRPC(123,projectile);
+  Check(Received.PacketTime==123.25f&&Received.ReceivedAt==12.5f,"spawn keeps sender RPC stamp and local receipt time");
   Check(Received.Id.GameObjectID==0x12345678&&Received.Actor.ComponentID==0x5678&&Received.Prefab=="P"&&Received.Type=="T"&&Received.Owner==2&&Received.Player==1&&Received.Seed==-23,"projectile identity and factory parameters survive decoding");
   Check(Received.X==1.25f&&Received.Y==-2.5f&&Received.VX==300.5f&&Received.VY==-42.25f&&Received.Offset==7.5f&&Received.Life==0,"projectile offset is independent of grenade lifetime");
   SendWorldGrenadeSpawn(s,PID.ServerID);var grenade=Networking.Networking.Packet;
-  Check(Hex(grenade)=="05027856341234120502214365877856015001540201000000E9FFFFFF0000A03F000020C000409643000029C200005040","grenade packet retains the original byte layout");
+  Check(Hex(grenade)=="05027856341234120502214365877856015001540201000000E9FFFFFF0000A03F000020C000409643000029C20000005040","grenade packet retains the protocol-25 byte layout");
   Check(Networking.Networking.Method=="ReceiveWorldGrenadeSpawnRPC"&&Networking.Networking.Target==PID.ServerID&&Networking.Networking.Epoch==123&&Networking.Networking.Immediate,"grenade keeps its RPC endpoint and immediate delivery");
   ReceiveWorldGrenadeSpawnRPC(123,grenade);
   Check(Received.Life==3.25f&&Received.Offset==0&&Received.Seed==-23&&Received.Owner==2,"grenade lifetime is independent of projectile offset");
@@ -99,6 +111,7 @@ __DECLARATIONS__
   RPCController.CurrentRPC.messageInfo.Sender=new PID(3);ReceiveWorldProjectileRPC(123,projectile);ReceiveWorldGrenadeSpawnRPC(123,grenade);Check(Received==null,"foreign owner cannot create objects");
   RPCController.CurrentRPC.messageInfo.Sender=new PID(2);Connect.SessionID=new SID(4);ReceiveWorldProjectileRPC(123,projectile);ReceiveWorldGrenadeSpawnRPC(123,grenade);Check(Received==null,"foreign session cannot create objects");Connect.SessionID=new SID(5);
   CreateAllowed=false;ReceiveWorldProjectileRPC(123,projectile);ReceiveWorldGrenadeSpawnRPC(123,grenade);Check(WorldPendingProjectiles.Count==1&&WorldPendingGrenades.Count==1,"unready objects retain separate pending queues");
+  Check(WorldPendingProjectiles[Received.Id].PacketTime==123.25f&&WorldPendingProjectiles[Received.Id].ReceivedAt==12.5f,"pending spawn retains its original timeline");
   CreateAllowed=true;s.Owner=PID.TargetServer.AsInt;RPCController.CurrentRPC.messageInfo.Sender=PID.ServerID;SendWorldGrenadeSpawn(s,PID.TargetOthers);Received=null;ReceiveWorldGrenadeSpawnRPC(123,Networking.Networking.Packet);Check(Received!=null&&Received.Owner==PID.TargetServer.AsInt,"server-owned object resolves to the real server sender");
   // Rejected RPC contexts must return before touching even an invalid payload.
   Received=null;var savedRpc=RPCController.CurrentRPC;RPCController.CurrentRPC=null;
