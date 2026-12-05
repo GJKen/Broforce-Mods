@@ -25,6 +25,7 @@
 | `AlienEggCleanupFix.cs` | `AlienEggCleanup` | `EnableAlienEggCleanupFix` | [卵与 Listener 换关清理](../issues/ISSUES-2026-11-18-AlienEgg换关清理空引用.md) |
 | `SandstormSetupFix.cs` | `SandstormSetup` | `EnableSandstormSetupFix` | [沙尘暴切图初始化](../issues/ISSUES-2026-11-21-沙尘暴切图初始化空引用.md) |
 | `BroCeasarAudioFix.cs` | `BroCeasarAudio` | `EnableBroCeasarAudioFix` | [Bro Caesar 枪管循环声](../issues/ISSUES-2026-11-30-BroCaesar技能后枪管循环声残留.md) |
+| `BlockCacheInitializationFix.cs` | `BlockCacheInitialization` | `EnableBlockCacheInitializationFix` | [地图缓存初始化中断](../issues/ISSUES-2026-12-05-地图缓存重载后地形初始化中断.md) |
 
 各修复使用独立补丁类和 Harmony ID；卸载只移除本插件自己的补丁，保留其它 Mod。调用链、具体修复机制和验收边界统一维护在表中的问题记录。
 
@@ -83,6 +84,7 @@ powershell -ExecutionPolicy Bypass -File .\BuildAndDeploy.ps1
 | [卵与 Listener 换关清理](../issues/ISSUES-2026-11-18-AlienEgg换关清理空引用.md) | `0.4.0`/`0.4.1` 受控空集合对照及离线/Steam 自然重载；首轮精简构建的原生重载清理 | 不追溯证明原始现场的具体发起者，也不扩展为其它野生物或全部地图的回归结论 |
 | [沙尘暴切图初始化](../issues/ISSUES-2026-11-21-沙尘暴切图初始化空引用.md) | `0.5.0` 离线及 Steam 两端各 20 项定向检查、真实加入/重开，官方 `MuscleTemple_3` 两关的风暴同步、原版关间切换及结尾 | 官方战役使用辅助移动、短暂无敌及防坠落，分段验证；不是无辅助连续通关，也未覆盖全部敌人、桥梁及触发器 |
 | [Bro Caesar 枪管循环声](../issues/ISSUES-2026-11-30-BroCaesar技能后枪管循环声残留.md) | `0.6.0` 已构建部署；此前 CMM 临时载体获用户声音正常反馈 | 迁入通用插件后，待用户禁用 CMM 做离线验证，再验证联机及普通释放；旧载体结果不视为迁移后验收 |
+| [地图缓存初始化中断](../issues/ISSUES-2026-12-05-地图缓存重载后地形初始化中断.md) | `0.7.0` 双端部署；联机两端及禁用 CMM 的离线模式各 10 项受控检查，FRP 同图、普通重开、缓存复用及缓存缺项重载通过 | 不含全部地图、全部地形子类或离线完整关卡回归；首次自动加入超时后使用原生加入请求恢复，详见问题记录 |
 
 2026-11-21 首轮精简构建还通过了开关与配置重载检查。该轮旧修复回归与随后 `0.5.0` 沙尘暴构建的定向验收分别记录；后续源码调整不自动继承首轮结果，不据此声称 `0.5.0` 已完整重验全部旧修复。
 
