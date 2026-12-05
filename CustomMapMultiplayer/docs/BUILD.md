@@ -73,7 +73,7 @@ ZIP 导入到 r2modman 后，插件 DLL 位于 `UMM\Mods\CustomMapMultiplayer`�
 
 ## 相关约定
 
-- 当前发行版本为 0.5.12、世界协议 30；相关修复与验收边界见[问题索引](../issues/README.md)。[0.5.6 版本说明](../materials/world-sync-coverage/RELEASE-0.5.6.md)仅记录该历史版本的定向双端验证，不代表当前构建重跑全部矩阵。
+- 当前发行版本为 0.5.12、世界协议 31；相关修复与验收边界见[问题索引](../issues/README.md)。[0.5.6 版本说明](../materials/world-sync-coverage/RELEASE-0.5.6.md)仅记录该历史版本的定向双端验证，不代表当前构建重跑全部矩阵。
 
 - `LocalBroforcePath.props` 包含机器专用路径，不应提交。
 - 标准构建完成后只做基本结果确认。

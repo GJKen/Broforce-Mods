@@ -16,7 +16,7 @@ namespace CustomMapMultiplayer
         private const float WorldRemoteCarSendInterval = 1f / 30f;
         private const float WorldRemoteCarBufferDelay = .1f;
         private const float WorldSpearSyncInterval = 1f / 60f;
-        private const int WorldProtocol = 30;
+        private const int WorldProtocol = 31;
         private const BindingFlags WorldFields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Dictionary<NID, WorldEntry> WorldEntries = new Dictionary<NID, WorldEntry>();
         private static readonly Dictionary<NID, WorldSnapshot> WorldPending = new Dictionary<NID, WorldSnapshot>();
@@ -74,7 +74,7 @@ namespace CustomMapMultiplayer
             internal DamageType GibType;
             internal Vector2 PosePixel;
             internal Vector3 PoseOffset;
-            internal bool Electrified, PoseGunActive;
+            internal bool Electrified, PoseGunActive, ParachuteActive;
             internal float BlindTime, ScaredTime;
             internal int Mental;
             internal float PickupDelay;
@@ -632,6 +632,7 @@ namespace CustomMapMultiplayer
             if (tvd != null)
             {
                 state.Input = tvd.InputBits;
+                state.ParachuteActive = tvd.IsParachuteActive;
                 state.GroundHeight = tvd.groundHeight;
                 state.Parent = Registry.GetNID(tvd.SyncParent);
                 state.Pilot = Registry.GetNID(tvd.pilottedUnit);
@@ -707,7 +708,7 @@ namespace CustomMapMultiplayer
                 a.ArmourDamage != b.ArmourDamage || a.FireDamage != b.FireDamage || a.Invulnerable != b.Invulnerable || a.BossDamaged != b.BossDamaged ||
                 a.GunnerEjected != b.GunnerEjected || WorldDoodadChanged(a, b) ||
                 WorldPersistentStatusChanged(a, b) ||
-                a.Electrified != b.Electrified ||
+                a.Electrified != b.Electrified || a.ParachuteActive != b.ParachuteActive ||
                 a.BurnDamage != b.BurnDamage || a.Oily != b.Oily || (a.BurnTime > 0f) != (b.BurnTime > 0f) ||
                 (a.BurnExplosion > 0f) != (b.BurnExplosion > 0f) ||
                 a.Mental != b.Mental || (a.BlindTime > 0f) != (b.BlindTime > 0f) || (a.ScaredTime > 0f) != (b.ScaredTime > 0f) ||
@@ -914,7 +915,7 @@ namespace CustomMapMultiplayer
             w.Write(s.BlindTime); w.Write(s.ScaredTime); w.Write(s.Mental);
             WriteWorldPersistentStatus(w, s);
             w.Write(s.ArmourDamage); w.Write(s.FireDamage); w.Write(s.ArmourKnocks); w.Write(s.ShieldTime); w.Write(s.Invulnerable); w.Write(s.BossDamaged);
-            w.Write(s.GunnerEjected); w.Write(s.Electrified);
+            w.Write(s.GunnerEjected); w.Write(s.Electrified); w.Write(s.ParachuteActive);
             w.Write(s.BurnTime); w.Write(s.BurnDamage); w.Write(s.Oily); w.Write(s.BurnExplosion);
             w.Write(s.DoodadVisual);
             if (s.DoodadVisual != 0)
@@ -954,7 +955,7 @@ namespace CustomMapMultiplayer
             s.BlindTime = r.ReadSingle(); s.ScaredTime = r.ReadSingle(); s.Mental = r.ReadInt32();
             ReadWorldPersistentStatus(r, s);
             s.ArmourDamage = r.ReadInt32(); s.FireDamage = r.ReadInt32(); s.ArmourKnocks = r.ReadInt32(); s.ShieldTime = r.ReadSingle(); s.Invulnerable = r.ReadBoolean(); s.BossDamaged = r.ReadBoolean();
-            s.GunnerEjected = r.ReadBoolean(); s.Electrified = r.ReadBoolean();
+            s.GunnerEjected = r.ReadBoolean(); s.Electrified = r.ReadBoolean(); s.ParachuteActive = r.ReadBoolean();
             s.BurnTime = r.ReadSingle(); s.BurnDamage = r.ReadInt32(); s.Oily = r.ReadBoolean(); s.BurnExplosion = r.ReadSingle();
             s.DoodadVisual = r.ReadByte();
             if (s.DoodadVisual != 0)
@@ -1239,6 +1240,10 @@ namespace CustomMapMultiplayer
             }
             if (tvd != null)
             {
+                // Replicas skip RunMovement/Land; replay the owner's parachute transition
+                // through the native setter to restore both the canopy and fall speed.
+                if (tvd.IsParachuteActive != state.ParachuteActive)
+                    tvd.IsParachuteActive = state.ParachuteActive;
                 tvd.InputBits = state.Input;
                 tvd.groundHeight = state.GroundHeight;
                 tvd.SyncParent = Registry.GetObject(state.Parent) as Transform;

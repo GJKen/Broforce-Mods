@@ -61,7 +61,7 @@ See the [FRP setup guide on GitHub (Chinese)](https://github.com/GJKen/Broforce-
 
 ## Current Status and Limitations
 
-Version **0.5.12** uses world protocol **30**. Heroes use native projectiles and muzzle flashes; the extra muzzle RPC module has been removed. The repair passed controlled two-peer checks and user testing; see the [firing repair record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-11-30-枪口闪光与实际发射对应.md). Both peers need matching versions. These checks do not cover every character, skill, map mechanism, or long-session scenario; compatibility with custom characters is not guaranteed.
+Version **0.5.12** uses world protocol **31**. Heroes use native projectiles and muzzle flashes; the extra muzzle RPC module has been removed. The repair passed controlled two-peer checks and user testing; see the [firing repair record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-11-30-枪口闪光与实际发射对应.md). Both peers need matching versions. These checks do not cover every character, skill, map mechanism, or long-session scenario; compatibility with custom characters is not guaranteed.
 
 ## Troubleshooting and Support
 

@@ -44,7 +44,7 @@ static class Fixture {
  static void Main(){
   var projectile=new WorldSnapshot {Type="BulletTimeBro",LifeTime=.005f,SentAt=123.5f,
    Row=17,Column=19,GroundHeight=23,Flags=WorldFlags.SpritePose|WorldFlags.Pickup,
-   PoseFrame=7,PoseOffset=new Vector3(1,2,3),PickupType=5,PickupDelay=.75f,StatusMaterial="test"};
+   PoseFrame=7,PoseOffset=new Vector3(1,2,3),PickupType=5,PickupDelay=.75f,StatusMaterial="test",ParachuteActive=true};
   var removed=new WorldSnapshot {Type="Projectile",Flags=WorldFlags.Removed,Revision=42,LifeTime=-.01f};
   using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream)){
    WriteWorldState(writer,projectile);WriteWorldState(writer,removed);writer.Flush();
@@ -55,6 +55,7 @@ static class Fixture {
    stream.Position=0;
    using(var reader=new BinaryReader(stream)){
     var a=ReadWorldState(reader);var b=ReadWorldState(reader);
+    Check(a.ParachuteActive&&!b.ParachuteActive,"open and closed parachutes round-trip in adjacent states");
     Check(a.LifeTime==.005f&&a.SentAt==123.5f,"existing lifetime and capture fields round-trip");
     Check(a.Row==17&&a.Column==19&&a.GroundHeight==23&&a.PoseFrame==7&&a.PoseOffset.z==3&&
      a.PickupDelay==.75f&&a.StatusMaterial=="test","following and optional fields remain aligned");
@@ -62,7 +63,7 @@ static class Fixture {
      "adjacent terminal state remains aligned");
    }
   }
-  Console.WriteLine("PASS: 4 production projectile state codec checks");
+  Console.WriteLine("PASS: 5 production projectile/parachute state codec checks");
  }
 }
 '@

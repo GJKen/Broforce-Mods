@@ -6,7 +6,7 @@ Makes it easier to play Workshop maps together in the Steam version of Broforce,
 
 <a id="current-status"></a>
 
-Version **0.5.12**, world protocol **30**. Heroes use native projectiles and muzzle flashes; the extra muzzle RPC module has been removed. The repair passed controlled two-peer checks and user testing; see the [firing repair record (Chinese)](issues/ISSUES-2026-11-30-枪口闪光与实际发射对应.md). Both peers need matching versions.
+Version **0.5.12**, world protocol **31**. Heroes use native projectiles and muzzle flashes; the extra muzzle RPC module has been removed. The repair passed controlled two-peer checks and user testing; see the [firing repair record (Chinese)](issues/ISSUES-2026-11-30-枪口闪光与实际发射对应.md). Both peers need matching versions.
 
 ## Main Features
 
