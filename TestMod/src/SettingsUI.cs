@@ -191,16 +191,8 @@ namespace TestMod
                 chinese ? "选择玩家，设置无敌、无限技能和复活功能。可同时对多名玩家启用。" :
                 "Choose a player to control invincibility, specials and revival. Multiple players can be enabled.");
             BeginSettingsSection(chinese ? "指定玩家" : "Target player");
-            GUILayout.BeginHorizontal();
-            for (var playerNumber = 0; playerNumber < 4; playerNumber++)
-            {
-                var active = HeroController.IsPlaying(playerNumber);
-                var label = "P" + (playerNumber + 1) + (active ? "" : (chinese ? "（未加入）" : " (inactive)"));
-                if (GUILayout.Button(label, _cheatPlayerNumber == playerNumber ?
-                    _uiStyles.SelectedButton : _uiStyles.Button, GUILayout.ExpandWidth(true)))
-                    _cheatPlayerNumber = playerNumber;
-            }
-            GUILayout.EndHorizontal();
+            DrawPlayerButtons(_cheatPlayerNumber, delegate(int player) { _cheatPlayerNumber = player; },
+                chinese ? "（未加入）" : " (inactive)");
             GUILayout.EndVertical();
             GUILayout.Space(10f);
 
@@ -361,15 +353,7 @@ namespace TestMod
             if (Connect.IsOffline)
             {
                 GUILayout.Label(chinese ? "本地玩家" : "Local player", _uiStyles.Label);
-                GUILayout.BeginHorizontal();
-                for (var playerNumber = 0; playerNumber < 4; playerNumber++)
-                {
-                    var label = "P" + (playerNumber + 1);
-                    if (GUILayout.Button(label, Settings.CameraPlayerNumber == playerNumber ?
-                        _uiStyles.SelectedButton : _uiStyles.Button, GUILayout.ExpandWidth(true)))
-                        SetCameraFollowPlayer(playerNumber);
-                }
-                GUILayout.EndHorizontal();
+                DrawPlayerButtons(Settings.CameraPlayerNumber, SetCameraFollowPlayer, "");
                 GUILayout.Label(chinese ? "离线本地玩家共用同一画面；选择后，镜头只跟随所选玩家。" :
                     "Local players share one view. The camera follows the selected player.", _uiStyles.Help);
             }
@@ -469,12 +453,7 @@ namespace TestMod
             var enabled = GUILayout.Toggle(Settings.EnableSmallerHud,
                 chinese ? "启用 HUD 调整" : "Enable HUD adjustment", _uiStyles.Toggle);
             if (enabled != Settings.EnableSmallerHud) SetSmallerHudEnabled(enabled);
-            GUILayout.BeginHorizontal();
-            for (var playerNumber = 0; playerNumber < 4; playerNumber++)
-                if (GUILayout.Button("P" + (playerNumber + 1), _hudPlayerNumber == playerNumber ?
-                    _uiStyles.SelectedButton : _uiStyles.Button, GUILayout.ExpandWidth(true)))
-                    _hudPlayerNumber = playerNumber;
-            GUILayout.EndHorizontal();
+            DrawPlayerButtons(_hudPlayerNumber, delegate(int player) { _hudPlayerNumber = player; }, "");
             var hud = Settings.PlayerHuds[_hudPlayerNumber];
             GUILayout.Label((chinese ? "当前调整：P" : "Editing: P") + (_hudPlayerNumber + 1), _uiStyles.Label);
             GUILayout.Space(5f);
@@ -542,6 +521,22 @@ namespace TestMod
                 "Only affects this computer's display. Settings are saved.", _uiStyles.Help);
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
+        }
+
+        private static void DrawPlayerButtons(int selected, System.Action<int> select, string inactiveSuffix)
+        {
+            GUILayout.BeginHorizontal();
+            for (var playerNumber = 0; playerNumber < 4; playerNumber++)
+            {
+                var label = "P" + (playerNumber + 1) + (HeroController.IsPlaying(playerNumber) ? "" : inactiveSuffix);
+                if (GUILayout.Button(label, selected == playerNumber ? _uiStyles.SelectedButton :
+                    _uiStyles.Button, GUILayout.ExpandWidth(true)))
+                {
+                    select(playerNumber);
+                    selected = playerNumber;
+                }
+            }
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawResolutionSettings(bool chinese)

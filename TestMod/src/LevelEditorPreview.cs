@@ -16,9 +16,7 @@ namespace TestMod
         private static UnityEngine.Object _prefab;
         private static readonly List<Part> Parts = new List<Part>();
         private static Rect _bounds;
-        private static EditorClipboardData _clipboardData;
         private static ThemeHolder _clipboardTheme;
-        private static readonly List<Part> ClipboardParts = new List<Part>();
         private static readonly Dictionary<EditorClipboardData, List<Part>> ClipboardCache = new Dictionary<EditorClipboardData, List<Part>>();
 
         private struct Part
@@ -92,15 +90,13 @@ namespace TestMod
                 area.center.y + _bounds.center.y * scale), scale);
         }
 
-        private static void BuildClipboard(EditorClipboardData data)
+        private static List<Part> BuildClipboard(EditorClipboardData data)
         {
-            if (_clipboardData == data && _clipboardTheme == Map.Instance.activeTheme) return;
             if (_clipboardTheme != Map.Instance.activeTheme) ClipboardCache.Clear();
-            _clipboardData = data;
             _clipboardTheme = Map.Instance.activeTheme;
-            ClipboardParts.Clear();
             List<Part> cached;
-            if (ClipboardCache.TryGetValue(data, out cached)) { ClipboardParts.AddRange(cached); return; }
+            if (ClipboardCache.TryGetValue(data, out cached)) return cached;
+            var result = new List<Part>();
             var tiles = new Dictionary<int, Part[]>();
             for (var layer = 0; layer < 2; layer++)
                 for (var y = 0; y < data.Height; y++)
@@ -121,7 +117,7 @@ namespace TestMod
                         {
                             var part = original;
                             part.TopLeft += new Vector2(x * 16f, y * 16f);
-                            ClipboardParts.Add(part);
+                            result.Add(part);
                         }
                     }
             foreach (var item in data.Objects)
@@ -132,36 +128,35 @@ namespace TestMod
                 {
                     var part = original;
                     part.TopLeft += new Vector2(item.Column * 16f, item.Row * 16f);
-                    ClipboardParts.Add(part);
+                    result.Add(part);
                 }
             }
             // The normal hover preview shares the native sprite-reading helpers.
             _tooltip = null;
-            ClipboardCache[data] = new List<Part>(ClipboardParts);
+            ClipboardCache.Add(data, result);
+            return result;
         }
 
         internal static void ClearClipboardCache()
         {
             ClipboardCache.Clear();
-            ClipboardParts.Clear();
-            _clipboardData = null;
             _clipboardTheme = null;
         }
 
         internal static void DrawClipboard(EditorClipboardData data, Rect area)
         {
-            BuildClipboard(data);
+            var parts = BuildClipboard(data);
             var scale = Mathf.Min(area.width / (data.Width * 16f), area.height / (data.Height * 16f));
-            DrawParts(ClipboardParts, new Vector2(area.center.x - (data.Width - 1) * 8f * scale,
+            DrawParts(parts, new Vector2(area.center.x - (data.Width - 1) * 8f * scale,
                 area.center.y + (data.Height - 1) * 8f * scale), scale);
         }
 
         internal static void DrawClipboardAtMouse(EditorClipboardData data, int column, int row)
         {
-            BuildClipboard(data);
+            var parts = BuildClipboard(data);
             var origin = Camera.main.WorldToScreenPoint(new Vector3(Map.GetBlockCenterX(column), Map.GetBlockCenterY(row), 0));
             var next = Camera.main.WorldToScreenPoint(new Vector3(Map.GetBlockCenterX(column) + 16f, Map.GetBlockCenterY(row), 0));
-            DrawParts(ClipboardParts, new Vector2(origin.x, Screen.height - origin.y), (next.x - origin.x) / 16f);
+            DrawParts(parts, new Vector2(origin.x, Screen.height - origin.y), (next.x - origin.x) / 16f);
         }
 
         private static void DrawParts(List<Part> parts, Vector2 origin, float scale)

@@ -129,13 +129,16 @@ namespace TestMod
                     method.Name.StartsWith("SelectList", StringComparison.Ordinal) ||
                     method.Name == "OnCheckboxItemGUI")
                     yield return method;
-            foreach (var type in typeof(TriggerActionInfo).Assembly.GetTypes())
-                if (!type.IsAbstract && typeof(TriggerActionInfo).IsAssignableFrom(type))
-                {
-                    var method = type.GetMethod("ShowGUI", BindingFlags.Public |
-                        BindingFlags.Instance | BindingFlags.DeclaredOnly);
-                    if (method != null) yield return method;
-                }
+            // Include mod action GUIs and shared base GUIs, without patching other mod menus.
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                foreach (var type in AccessTools.GetTypesFromAssembly(assembly))
+                    if (typeof(TriggerActionInfo).IsAssignableFrom(type))
+                        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
+                            BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                            if (!method.IsAbstract && (method.Name == "ShowGUI" ||
+                                (type.FullName == "RocketLib.CustomTriggers.CustomTriggerActionInfo" &&
+                                 method.Name == "ShowGridPointOption")))
+                                yield return method;
             // RocketLib replaces the native trigger menu from a prefix and skips its body.
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
                 if (assembly.GetName().Name == "RocketLib")
@@ -181,6 +184,18 @@ namespace TestMod
                     continue;
                 }
                 var method = instruction.operand as MethodInfo;
+                var field = instruction.operand as FieldInfo;
+                if ((instruction.opcode == OpCodes.Ldfld && field != null &&
+                     field.DeclaringType.FullName == "RocketLib.CustomTriggers.CustomTrigger" &&
+                     (field.Name == "ActionName" || field.Name == "Tag")) ||
+                    (method != null && method.DeclaringType.FullName == "RocketLib.CustomTriggers.CustomTriggerManager" &&
+                     method.Name == "GetCustomActionType"))
+                {
+                    // Translate registered names only as they enter the editor's display path.
+                    yield return instruction;
+                    yield return new CodeInstruction(OpCodes.Call, text);
+                    continue;
+                }
                 if (contentPending && instruction.Calls(button))
                 {
                     instruction.operand = contentButton;

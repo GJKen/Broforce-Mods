@@ -69,7 +69,7 @@ namespace TestMod
             return Plugin.IsChinese() ? chinese : english;
         }
 
-        // Inserted after FILE, inside the native navigation row.
+        // Inserted between META and CAMPAIGN, inside the native navigation row.
         internal static void DrawTab(LevelEditorGUI editor)
         {
             if (!Map.isEditing || Map.MapData == null) return;
@@ -553,18 +553,15 @@ namespace TestMod
             var found = false;
             var foundTab = false;
             var space = AccessTools.Method(typeof(GUILayout), "Space", new[] { typeof(float) }, null);
-            var endRow = AccessTools.Method(typeof(GUILayout), "EndHorizontal", Type.EmptyTypes, null);
             var button = AccessTools.Method(typeof(GUILayout), "Button", new[] { typeof(string), typeof(GUIStyle), typeof(GUILayoutOption[]) }, null);
             var previousWasMenuSpace = false;
             var tabRow = false;
-            var fileRow = false;
             foreach (var instruction in instructions)
             {
                 if (instruction.opcode == OpCodes.Ldstr && (string)instruction.operand == "TERRAIN") tabRow = true;
-                if (instruction.opcode == OpCodes.Ldstr && (string)instruction.operand == "FILE") fileRow = true;
                 if (tabRow && instruction.Calls(button))
                     instruction.operand = AccessTools.Method(typeof(EditorClipboard), "TabButton", null, null);
-                if (fileRow && instruction.Calls(endRow))
+                if (instruction.opcode == OpCodes.Ldstr && (string)instruction.operand == "CAMPAIGN")
                 {
                     var loadEditor = new CodeInstruction(OpCodes.Ldarg_0, null);
                     loadEditor.labels.AddRange(instruction.labels);
@@ -572,7 +569,6 @@ namespace TestMod
                     yield return loadEditor;
                     yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(EditorClipboard), "DrawTab", null, null));
                     foundTab = true;
-                    fileRow = false;
                 }
                 yield return instruction;
                 if (previousWasMenuSpace && instruction.Calls(space))
