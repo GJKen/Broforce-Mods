@@ -59,6 +59,7 @@
     <Compile Include="src\FrameRateDisplay.cs" />
     <Compile Include="src\FrameRateController.cs" />
     <Compile Include="src\SettingsUI.cs" />
+    <Compile Include="src\EditorEnhancements.cs" />
     <Compile Include="src\LevelEditorLocalization.cs" />
     <Compile Include="src\LevelEditorChinese.cs" />
     <Compile Include="src\LevelEditorPreview.cs" />

@@ -306,6 +306,7 @@ namespace TestMod
                 _behaviour.gameObject.tag = "Unpausable";
                 _harmony = new Harmony("GJKen.TestMod.GameSpeed");
                 _harmony.PatchAll(typeof(Plugin).Assembly);
+                ApplyEditorEnhancements();
                 _speedController = _behaviour.gameObject.AddComponent<GameSpeedController>();
                 _speedController.ApplySettings();
                 _behaviour.gameObject.AddComponent<FrameRateDisplay>();

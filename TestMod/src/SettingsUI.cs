@@ -10,6 +10,7 @@ namespace TestMod
         private static List<Resolution> _availableResolutions;
         private static Vector2 _resolutionScroll;
         private static Vector2 _hudScroll;
+        private static Vector2 _editorScroll;
         private static string _targetFrameRateText;
         private static int _cheatPlayerNumber;
         private static int _hudPlayerNumber;
@@ -273,8 +274,9 @@ namespace TestMod
         private static void DrawEditorSettings(UnityModManager.ModEntry modEntry, bool chinese)
         {
             DrawPageHeading(chinese ? "地图编辑器增强" : "Editor Enhancements",
-                chinese ? "管理编辑器中文界面、物件与地形预览，以及实战地图物件名称显示。" :
-                "Manage the editor language, object and terrain previews, and in-game map object names.");
+                chinese ? "管理编辑器语言、隐藏功能、悬浮预览和地图物件名称显示。" :
+                "Manage the editor language, hidden options, hover previews and map object names.");
+            _editorScroll = GUILayout.BeginScrollView(_editorScroll);
             BeginSettingsSection(chinese ? "中文界面" : "Editor language");
             GUILayout.Label(chinese ? "当前使用中文。菜单、地形、物件、触发器和帮助已汉化，搜索支持中文或原英文名称。" :
                 "The editor currently uses English. Select Chinese on the Language page to translate menus, terrain, objects, triggers and help.",
@@ -282,6 +284,17 @@ namespace TestMod
             GUILayout.Label(chinese ? "地图名称、标签和自填文字保留原文。" :
                 "Map names, tags and authored text retain their original content.",
                 _uiStyles.Help);
+            GUILayout.EndVertical();
+            GUILayout.Space(10f);
+            BeginSettingsSection(chinese ? "隐藏编辑器功能" : "Hidden editor options");
+            var smokingGun = GUILayout.Toggle(Settings.EnableSmokingGun,
+                chinese ? "自动启用 smokinggun（静默）" : "Automatically enable smokinggun (silent)", _uiStyles.Toggle);
+            if (smokingGun != Settings.EnableSmokingGun) SetSmokingGunEnabled(smokingGun);
+            GUILayout.Label(chinese ? "开放隐藏物件、关卡选项和执行函数动作。开关会保存，下次启动自动启用，不播放提示音。" :
+                "Unlock hidden objects, level options and execute-function actions. Saves this setting and activates it automatically without a sound.",
+                _uiStyles.Help);
+            GUILayout.Label(chinese ? "若已进入编辑器，请重新进入以刷新物件列表。" :
+                "Re-enter an already open editor to refresh its object lists.", _uiStyles.Help);
             GUILayout.EndVertical();
             GUILayout.Space(10f);
             BeginSettingsSection(chinese ? "物件与地形预览" : "Object and terrain previews");
@@ -307,6 +320,7 @@ namespace TestMod
                 "Show visible map objects' names, variants and tags during gameplay or editor playtests. Labels follow objects. Disabled by default; bind a key to toggle them.",
                 _uiStyles.Help);
             GUILayout.EndVertical();
+            GUILayout.EndScrollView();
         }
 
         private static void DrawLanguageSettings(UnityModManager.ModEntry modEntry, bool chinese)
