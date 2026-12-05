@@ -22,12 +22,14 @@ Workshop 专用行为必须同时满足有效的 Workshop 注入配置、线上�
 - `src/Plugin.cs`：UMM 加载、设置界面、保存、启用/禁用和游戏内通知入口。
 - `src/SettingsUiText.cs`：UMM 设置界面及游戏内提示的中英文文案和系统语言选择。
 - `src/DiagnosticSettings.cs`：Workshop、会话、当前页面、语言、FRP 和日志类别配置。旧的折叠状态字段仅为迁移兼容保留。
+- `src/HarmonyDiagnostics.RoomNotices.cs`：可选的进房／离房通知，默认关闭，各端独立设置；启用时每 500 毫秒比较成员姓名快照，地图重载保留基线。
 - `src/DiagnosticLog.cs`：普通会话日志、Harmony 追踪、分类过滤和刷新。
 - `src/DiagnosticsBehaviour.cs`：场景、Unity 错误和英雄生成状态观察。
 - `src/HarmonyDiagnostics.cs`：大厅、关卡切换、Workshop 加载、玩家和英雄流程。
 - `src/HarmonyDiagnostics.SteamHost.cs`：同帧 Steam 房主身份查询缓存及回调失效；复用原版结果，不改变敌人更新范围。
 - `src/WorkshopMapDirectory.cs`：枚举 Steam 已订阅项目、读取本地地图状态、查询 Workshop 标题并维护选择页目录。
 - `src/HarmonyDiagnostics.WorkshopIdentity.cs`：房主地图身份发布、加入方会话配置采用、Steam 订阅检测和缺图加载保护。
+- `src/HarmonyDiagnostics.WorkshopSwitch.cs`：图内由房主请求切换 Workshop 地图，确认所有成员可读后广播新战役身份，并复用原生切关；检查失败保留原地图。
 - `src/HarmonyDiagnostics.WorkshopPlayer.cs`：Workshop 本地玩家请求、控制器所有权、掉线重入和英雄类型恢复；死亡主动 AFK 返回不补生命或生成角色，并恢复原死亡头像；每次本地 `Player.Start` 成功后释放已完成的加入请求，保留进行中的重复请求保护。
 - `src/HarmonyDiagnostics.Lifecycle.cs`：Workshop 会话及场景生命周期清理，包括死亡 AFK 返回标记和掉线头像缓存，避免影响下一回合出生。
 - `src/HarmonyDiagnostics.WorkshopSpawn.cs`：Workshop 首次稳定出生点记录、异常 DropInDuringGame 复活位置修复、远端角色初次位置校正和出生点重广播。

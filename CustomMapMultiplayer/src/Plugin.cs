@@ -577,6 +577,20 @@ namespace CustomMapMultiplayer
             DrawIndentedHelp(text.OnlineKickFixHelp);
             GUILayout.Space(10f);
 
+            var roomMemberNotificationsEnabled = DrawSettingsToggle(
+                Settings.EnableRoomMemberNotifications,
+                Settings.EnableRoomMemberNotifications
+                    ? text.RoomMemberNotificationsEnabled
+                    : text.RoomMemberNotificationsDisabled,
+                GetSettingsToggleStyle());
+            if (roomMemberNotificationsEnabled != Settings.EnableRoomMemberNotifications)
+            {
+                Settings.EnableRoomMemberNotifications = roomMemberNotificationsEnabled;
+                SaveSettings(modEntry);
+            }
+            DrawIndentedHelp(text.RoomMemberNotificationsHelp);
+            GUILayout.Space(10f);
+
             var overlapMeleeEnabled = DrawSettingsToggle(
                 Settings.DisablePlayerOverlapHighFive,
                 Settings.DisablePlayerOverlapHighFive
@@ -690,6 +704,7 @@ namespace CustomMapMultiplayer
 
             GUILayout.Space(9f);
             GUILayout.Label(text.WorkshopMapSelectLabel, GetSettingsLabelStyle(), GUILayout.ExpandWidth(true));
+            DrawWorkshopMapSwitch(text);
 
             if (WorkshopMapDirectory.Items.Count == 0)
             {
@@ -939,6 +954,7 @@ namespace CustomMapMultiplayer
                 }
             }
             GUILayout.EndScrollView();
+            DrawWorkshopMapSwitch(text);
         }
 
         private static void DrawWorkshopMapFilterTab(Rect rect, int filter, string label)
@@ -951,6 +967,20 @@ namespace CustomMapMultiplayer
             {
                 _workshopMapFilter = filter;
             }
+        }
+
+        private static void DrawWorkshopMapSwitch(SettingsUiText text)
+        {
+            if (!HarmonyDiagnostics.WorkshopMapSwitchVisible) return;
+            GUILayout.Space(8f);
+            GUILayout.Label(text.WorkshopSwitchHelp, GetSettingsHelpStyle(), GUILayout.ExpandWidth(true));
+            var previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && HarmonyDiagnostics.CanSwitchWorkshopMap(Settings.WorkshopId);
+            if (GUILayout.Button(
+                    HarmonyDiagnostics.WorkshopMapSwitchBusy ? text.WorkshopSwitchChecking : text.WorkshopSwitchButton,
+                    GetSettingsButtonStyle(), GUILayout.ExpandWidth(true)))
+                HarmonyDiagnostics.RequestWorkshopMapSwitch();
+            GUI.enabled = previousEnabled;
         }
 
         private static void DrawWorkshopMapGridItem(

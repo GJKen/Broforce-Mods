@@ -26,8 +26,10 @@ The mod does not automatically subscribe to Workshop maps. Steam and Broforce ha
 ## Features
 
 - **Subscribed-map browser:** Search by title or ID, save favorites, and revisit recently played multiplayer maps.
+- **Switch maps in the same room:** Once everyone has entered a Workshop map, the host can select another map in CMM and click **Switch to selected map**. All members must have the target map installed; a failed readiness check keeps the current map.
 - **Follow the host's map settings:** Joining players use the host's Workshop map ID automatically. They must still subscribe to and download the host's map themselves.
 - **Player latency:** View connection latency in the in-game Esc player list.
+- **Optional join/leave notifications:** Enable in Multiplayer Options to show who entered or left the room. Off by default; each player controls their own notifications.
 - **Improved chat:** Chinese text input and support for long messages.
 - **Multiplayer options:** Prioritize melee over automatic high fives when players overlap, and correct selected abnormal Workshop respawn positions.
 - **AFK spectator mode:** Temporarily step away and return. Automatic AFK is a separate setting controlled by each player; returning from AFK does not revive a player who was already dead.

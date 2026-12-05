@@ -158,6 +158,12 @@ namespace CustomMapMultiplayer
 
             var scene = GetWorkshopLobbyData(WorkshopLobbySceneKey).Trim();
             var campaign = GetWorkshopLobbyData(WorkshopLobbyCampaignKey).Trim();
+            // The switch RPC can arrive before asynchronous lobby metadata catches up.
+            if (!string.IsNullOrEmpty(_workshopMapSwitchIdentity))
+            {
+                if (!string.Equals(workshopId, _workshopMapSwitchIdentity, StringComparison.Ordinal)) return;
+                _workshopMapSwitchIdentity = null;
+            }
             var identityChanged = !_sessionWorkshopIdentityAdopted ||
                 !string.Equals(_sessionWorkshopId, workshopId, StringComparison.Ordinal) ||
                 !string.Equals(_sessionWorkshopScene, scene, StringComparison.Ordinal) ||
@@ -423,6 +429,10 @@ namespace CustomMapMultiplayer
 
         private static void ClearWorkshopIdentityState()
         {
+            _workshopMapSwitchRequest = null;
+            _workshopMapSwitchLoading = false;
+            _workshopMapSwitchIdentity = null;
+            ClearWorkshopMapSwitchProbe();
             _sessionWorkshopIdentityAdopted = false;
             _sessionWorkshopId = string.Empty;
             _sessionWorkshopScene = string.Empty;

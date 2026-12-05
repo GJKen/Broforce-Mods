@@ -616,6 +616,8 @@ namespace CustomMapMultiplayer
         {
             ObserveOnlineHostRole();
             TrySynchronizeClientWorkshopIdentity(false, "periodic room check");
+            UpdateWorkshopMapSwitch();
+            UpdateRoomMemberNotices();
             var acidAuthorityStartedAt = PerformanceTelemetry.Begin();
             TryApplyWorkshopRemoteHeroAcid();
             PerformanceTelemetry.End(PerformanceMetric.AcidAuthority, acidAuthorityStartedAt);

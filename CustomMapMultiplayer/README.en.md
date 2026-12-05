@@ -15,6 +15,7 @@ Version **0.5.12**, world protocol **31**. Heroes use native projectiles and muz
 | Steam multiplayer | Uses the game's existing Steam rooms and invitations |
 | Workshop maps | Select subscribed maps, search, save favorites, and view recently played maps |
 | Follow the host's map | Joining players adopt the host's map settings without copying the map ID |
+| Change maps in the same room | The host selects another map in CMM and switches everyone to its first level |
 | Multiplayer information and chat | Shows player latency in the Esc menu and supports Chinese input and long messages |
 | Multiplayer options | Prioritizes melee when players overlap and corrects selected abnormal respawn positions |
 | AFK spectator mode | Lets you leave temporarily and return, with a separate automatic AFK setting |
@@ -30,7 +31,7 @@ Version **0.5.12**, world protocol **31**. Heroes use native projectiles and muz
    - The map selection page supports title/ID search, all maps, recent multiplayer maps, starred maps, refresh, and favorites. In the starred filter, an `×` appears beside the tab when starred maps exist; it clears all stars without unsubscribing from Steam. Selecting a map changes only the Workshop ID, leaving campaign and scene names unchanged. Use the upper-right `X` to return to configuration.
    - Joining players do not need to enter the Workshop ID. The host's published map ID is adopted when joining, even if a different ID is saved locally.
    - If a joining player has not subscribed to the host's map, a message appears at the top of the screen. Follow it to complete the subscription.
-   - The Mod does not subscribe, search the community, or actively download maps. Broforce and Steam handle downloads. To return to official maps, disable Workshop injection and FRP Direct, leave the current room, and create a new official Arcade online lobby.
+   - The Mod does not subscribe or search the community. Broforce and Steam APIs handle downloads; switching maps in a room first reads the subscribed map's content. To return to official maps, disable Workshop injection and FRP Direct, leave the current room, and create a new official Arcade online lobby.
    - Configuration illustration:
 
      ![UMM settings](https://github.com/user-attachments/assets/a39d9e2c-c5e0-48fd-a3a4-67731b9a61c8)
@@ -43,6 +44,7 @@ Use the list on the left to select a page; its options appear on the right.
 
 - **Workshop Map Configuration**: Map injection, selection, search, favorites, and recently played maps.
 - **Multiplayer Options**: Melee priority when players overlap, Workshop respawn-position repair, and automatic AFK.
+- **Player join/leave notifications**: Enable in Multiplayer Options to show player names when others enter or leave. Off by default; each device controls its own display.
 - **FRP Direct**: Host or Client role and direct-connection settings.
 - **Language**: Follow system, English, or Chinese.
 - **Diagnostic Logs**: Diagnostic session ID, log presets, and diagnostic categories.

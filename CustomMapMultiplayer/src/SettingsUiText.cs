@@ -33,6 +33,11 @@ namespace CustomMapMultiplayer
         internal string OnlineKickFixEnabled;
         internal string OnlineKickFixDisabled;
         internal string OnlineKickFixHelp;
+        internal string RoomMemberNotificationsEnabled;
+        internal string RoomMemberNotificationsDisabled;
+        internal string RoomMemberNotificationsHelp;
+        internal string RoomMemberJoinedNotice;
+        internal string RoomMemberLeftNotice;
         internal string ManualAfkButton;
         internal string AfkEnteredNotice;
         internal string ManualAfkSinglePlayerNotice;
@@ -55,6 +60,21 @@ namespace CustomMapMultiplayer
         internal string WorkshopRefreshTooltip;
         internal string WorkshopMapSelectLabel;
         internal string WorkshopMapSelectionIntro;
+        internal string WorkshopSwitchButton;
+        internal string WorkshopSwitchHelp;
+        internal string WorkshopSwitchChecking;
+        internal string WorkshopSwitchPreparing;
+        internal string WorkshopSwitchLoading;
+        internal string WorkshopSwitchFailed;
+        internal string WorkshopSwitchNotReady;
+        internal string WorkshopSwitchMissingSubscription;
+        internal string WorkshopSwitchDetailsFailed;
+        internal string WorkshopSwitchDownloadFailed;
+        internal string WorkshopSwitchReadFailed;
+        internal string WorkshopSwitchLeft;
+        internal string WorkshopSwitchJoined;
+        internal string WorkshopSwitchTimedOut;
+        internal string WorkshopSwitchSessionChanged;
         internal string WorkshopMapCloseTooltip;
         internal string WorkshopMapSelectionCurrent;
         internal string WorkshopMapSelectionManual;
@@ -174,7 +194,27 @@ namespace CustomMapMultiplayer
             WorkshopTitleReadFailed = "Some Workshop titles could not be read; their full IDs remain available.",
             WorkshopRefreshTooltip = "Refresh subscribed Workshop maps",
             WorkshopMapSelectLabel = "Choose a subscribed map",
-            WorkshopMapSelectionIntro = "Choose a subscribed Workshop map. Selecting a map only changes the Workshop ID.",
+            WorkshopMapSelectionIntro = "Choose a subscribed Workshop map. In an active room, the host can then use Switch map to take everyone to it.",
+            WorkshopSwitchButton = "Switch to selected map",
+            WorkshopSwitchHelp = "After entering a Workshop map, only the host can switch everyone to the first level of another map. All members must have that map installed and readable.",
+            WorkshopSwitchChecking = "Checking members and preparing map switch...",
+            WorkshopSwitchPreparing = "The host is preparing to switch to Workshop map {id}. Checking all members...",
+            WorkshopSwitchLoading = "All members are ready. Switching to Workshop map {id}...",
+            WorkshopSwitchFailed = "Switch to Workshop map {id} cancelled: {reason}.",
+            WorkshopSwitchNotReady = "{players} has not finished loading or changing the current level",
+            WorkshopSwitchMissingSubscription = "{players} has not subscribed to this map",
+            WorkshopSwitchDetailsFailed = "{players} could not retrieve this map's details",
+            WorkshopSwitchDownloadFailed = "{players} could not download this map",
+            WorkshopSwitchReadFailed = "{players} could not read this map's content",
+            WorkshopSwitchLeft = "{players} left during the map check",
+            WorkshopSwitchJoined = "{players} joined during the map check; please try again",
+            WorkshopSwitchTimedOut = "no reply from {players} within 30 seconds",
+            WorkshopSwitchSessionChanged = "the current map or host changed during the check",
+            RoomMemberNotificationsEnabled = "Player join/leave notifications: on",
+            RoomMemberNotificationsDisabled = "Player join/leave notifications: off",
+            RoomMemberNotificationsHelp = "Show player names when others join or leave the room. This setting applies to this device and is off by default.",
+            RoomMemberJoinedNotice = "{player} joined the room.",
+            RoomMemberLeftNotice = "{player} left the room.",
             WorkshopMapCloseTooltip = "Back to map settings",
             WorkshopMapSelectionCurrent = "Selected map: {title} (Workshop ID: {id})",
             WorkshopMapSelectionManual = "Current Workshop ID: {id} (not in the subscribed list)",
@@ -303,7 +343,27 @@ namespace CustomMapMultiplayer
             WorkshopTitleReadFailed = "部分 Workshop 标题读取失败，仍可使用完整 ID。",
             WorkshopRefreshTooltip = "刷新已订阅 Workshop 地图",
             WorkshopMapSelectLabel = "选择已订阅地图",
-            WorkshopMapSelectionIntro = "选择一张已订阅的 Workshop 地图。选择地图只会修改 Workshop ID。",
+            WorkshopMapSelectionIntro = "选择一张已订阅的 Workshop 地图。房间内由房主点击“切换到已选地图”，带全员前往。",
+            WorkshopSwitchButton = "切换到已选地图",
+            WorkshopSwitchHelp = "进入 Workshop 地图后，仅房主可带全员切换到另一张地图的第一关；所有成员须已安装且能读取该地图。",
+            WorkshopSwitchChecking = "正在确认成员并准备切换地图…",
+            WorkshopSwitchPreparing = "房主准备切换到 Workshop 地图 {id}，正在检查所有成员…",
+            WorkshopSwitchLoading = "所有成员已就绪，正在切换到 Workshop 地图 {id}…",
+            WorkshopSwitchFailed = "切换到 Workshop 地图 {id} 已取消：{reason}。",
+            WorkshopSwitchNotReady = "玩家 {players} 尚未完成当前地图加载或切关",
+            WorkshopSwitchMissingSubscription = "玩家 {players} 尚未订阅该地图",
+            WorkshopSwitchDetailsFailed = "玩家 {players} 获取地图信息失败",
+            WorkshopSwitchDownloadFailed = "玩家 {players} 下载地图失败",
+            WorkshopSwitchReadFailed = "玩家 {players} 无法读取地图内容",
+            WorkshopSwitchLeft = "玩家 {players} 在地图检查期间离开了房间",
+            WorkshopSwitchJoined = "玩家 {players} 在地图检查期间加入了房间，请重新切换",
+            WorkshopSwitchTimedOut = "等待玩家 {players} 回复超时（30 秒）",
+            WorkshopSwitchSessionChanged = "检查期间当前地图或房主发生变化",
+            RoomMemberNotificationsEnabled = "玩家进房／离房通知：开",
+            RoomMemberNotificationsDisabled = "玩家进房／离房通知：关",
+            RoomMemberNotificationsHelp = "其他玩家进入或离开房间时显示姓名通知，仅影响本机，默认关闭。",
+            RoomMemberJoinedNotice = "玩家 {player} 进入了房间。",
+            RoomMemberLeftNotice = "玩家 {player} 离开了房间。",
             WorkshopMapCloseTooltip = "返回配置",
             WorkshopMapSelectionCurrent = "当前已选择：{title}（Workshop ID：{id}）",
             WorkshopMapSelectionManual = "当前 Workshop ID：{id}（不在已订阅列表中）",

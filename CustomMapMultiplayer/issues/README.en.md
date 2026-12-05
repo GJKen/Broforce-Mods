@@ -15,6 +15,7 @@ This directory contains issue Markdown files and bilingual indexes, with no subd
 
 | Document | Status | Reading notes |
 | --- | --- | --- |
+| [Switch Workshop maps in the current room (Chinese)](ISSUES-2026-12-06-房间内切换Workshop地图.md) | Implemented, deployed to both peers, and checked in targeted FRP Direct gameplay | Named failure notices reach everyone; ordinary join/leave notices are optional and off by default. Rejoining after a switch passed; Steam Lobby and additional peers remain untested. |
 | [Paratrooper parachutes remain visible after landing (Chinese)](ISSUES-2026-12-06-降落伞兵落地后加入方降落伞残留.md) | Fixed, deployed to both peers, and checked in targeted FRP Direct gameplay | World protocol 31; synchronize the authoritative parachute switch and native fall-speed limit. User acceptance remains pending. |
 | [Wrong level after selecting an offline custom campaign (Chinese)](ISSUES-2026-12-04-离线自定义地图进入错误关卡.md) | Fixed; Release build, local deployment, and user retest passed | Skip room-exit map cleanup when no FRP room exists, preserving native offline campaign selection; multiplayer was not retested. |
 | [Projectile spawn messages flushed at frame end](ISSUES-2026-11-30-弹体生成消息帧末刷新.md) | Restored; 22 checks and two-peer sender-side comparison passed | Batch flush reduces extra queuing; this does not verify end-to-end display latency. |

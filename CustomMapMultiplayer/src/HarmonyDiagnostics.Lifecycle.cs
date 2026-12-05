@@ -891,6 +891,11 @@ namespace CustomMapMultiplayer
 
                 if (isConfiguredWorkshopScene)
                 {
+                    if (_workshopMapSwitchLoading && LevelSelectionController.currentCampaign != null)
+                        GameState.Instance.campaignName = LevelSelectionController.currentCampaign.name;
+                    _workshopMapSwitchLoading = false;
+                    if (_sessionIsHost && GameState.Instance.loadCustomCampaign)
+                        RememberWorkshopMapIdentity(GameState.Instance.customLevelID, configuredScene, GetConfiguredWorkshopCampaignName());
                     ResetWorkshopSpawnTracking("Workshop scene loaded");
                     ResetStalePauseStateForWorkshopSession("Workshop scene loaded");
                     NormalizeLocalWorkshopPlayerControlState("Workshop scene loaded");
