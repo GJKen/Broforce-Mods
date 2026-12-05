@@ -2,7 +2,7 @@
   "Id": "TestMod",
   "DisplayName": "Test Mod",
   "Author": "GJKen",
-  "Version": "0.4.1",
+  "Version": "0.4.18",
   "AssemblyName": "TestMod.dll",
   "EntryMethod": "TestMod.Plugin.Load"
 }

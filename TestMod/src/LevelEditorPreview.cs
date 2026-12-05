@@ -16,6 +16,10 @@ namespace TestMod
         private static UnityEngine.Object _prefab;
         private static readonly List<Part> Parts = new List<Part>();
         private static Rect _bounds;
+        private static EditorClipboardData _clipboardData;
+        private static ThemeHolder _clipboardTheme;
+        private static readonly List<Part> ClipboardParts = new List<Part>();
+        private static readonly Dictionary<EditorClipboardData, List<Part>> ClipboardCache = new Dictionary<EditorClipboardData, List<Part>>();
 
         private struct Part
         {
@@ -99,6 +103,96 @@ namespace TestMod
                 GUI.color = color;
                 GUI.matrix = matrix;
             }
+        }
+
+        private static void BuildClipboard(EditorClipboardData data)
+        {
+            if (_clipboardData == data && _clipboardTheme == Map.Instance.activeTheme) return;
+            if (_clipboardTheme != Map.Instance.activeTheme) ClipboardCache.Clear();
+            _clipboardData = data;
+            _clipboardTheme = Map.Instance.activeTheme;
+            ClipboardParts.Clear();
+            List<Part> cached;
+            if (ClipboardCache.TryGetValue(data, out cached)) { ClipboardParts.AddRange(cached); return; }
+            var tiles = new Dictionary<int, Part[]>();
+            for (var layer = 0; layer < 2; layer++)
+                for (var y = 0; y < data.Height; y++)
+                    for (var x = 0; x < data.Width; x++)
+                    {
+                        var index = y * data.Width + x;
+                        if (data.SelectedCells != null && !data.SelectedCells[index]) continue;
+                        var type = layer == 0 ? data.Background[index] : data.Foreground[index];
+                        if (type == (int)TerrainType.Empty || type == (int)TerrainType.Air) continue;
+                        Part[] parts;
+                        if (!tiles.TryGetValue(type, out parts))
+                        {
+                            BuildTerrain(GetTerrainPrefab((TerrainType)type) as Block);
+                            parts = Parts.ToArray();
+                            tiles.Add(type, parts);
+                        }
+                        foreach (var original in parts)
+                        {
+                            var part = original;
+                            part.TopLeft += new Vector2(x * 16f, y * 16f);
+                            ClipboardParts.Add(part);
+                        }
+                    }
+            foreach (var item in data.Objects)
+            {
+                var type = (DoodadType)item.Type;
+                Build(GetPrefab(type, item.Variation), type);
+                foreach (var original in Parts)
+                {
+                    var part = original;
+                    part.TopLeft += new Vector2(item.Column * 16f, item.Row * 16f);
+                    ClipboardParts.Add(part);
+                }
+            }
+            // The normal hover preview shares the native sprite-reading helpers.
+            _tooltip = null;
+            ClipboardCache[data] = new List<Part>(ClipboardParts);
+        }
+
+        internal static void ClearClipboardCache()
+        {
+            ClipboardCache.Clear();
+            ClipboardParts.Clear();
+            _clipboardData = null;
+            _clipboardTheme = null;
+        }
+
+        internal static void DrawClipboard(EditorClipboardData data, Rect area)
+        {
+            BuildClipboard(data);
+            var scale = Mathf.Min(area.width / (data.Width * 16f), area.height / (data.Height * 16f));
+            DrawClipboardParts(new Vector2(area.center.x - (data.Width - 1) * 8f * scale,
+                area.center.y + (data.Height - 1) * 8f * scale), scale);
+        }
+
+        internal static void DrawClipboardAtMouse(EditorClipboardData data, int column, int row)
+        {
+            BuildClipboard(data);
+            var origin = Camera.main.WorldToScreenPoint(new Vector3(Map.GetBlockCenterX(column), Map.GetBlockCenterY(row), 0));
+            var next = Camera.main.WorldToScreenPoint(new Vector3(Map.GetBlockCenterX(column) + 16f, Map.GetBlockCenterY(row), 0));
+            DrawClipboardParts(new Vector2(origin.x, Screen.height - origin.y), (next.x - origin.x) / 16f);
+        }
+
+        private static void DrawClipboardParts(Vector2 origin, float scale)
+        {
+            var matrix = GUI.matrix;
+            var color = GUI.color;
+            foreach (var part in ClipboardParts)
+            {
+                var transform = Matrix4x4.identity;
+                transform.SetColumn(0, new Vector4(part.Right.x * scale, -part.Right.y * scale, 0, 0));
+                transform.SetColumn(1, new Vector4(part.Down.x * scale, -part.Down.y * scale, 0, 0));
+                transform.SetColumn(3, new Vector4(origin.x + part.TopLeft.x * scale, origin.y - part.TopLeft.y * scale, 0, 1));
+                GUI.matrix = matrix * transform;
+                GUI.color = color * part.Color;
+                GUI.DrawTextureWithTexCoords(new Rect(0, 0, 1, 1), part.Texture, part.Uv, true);
+            }
+            GUI.matrix = matrix;
+            GUI.color = color;
         }
 
         private static void Build(UnityEngine.Object prefab, DoodadType type)
@@ -359,6 +453,7 @@ namespace TestMod
 
         internal static void Release()
         {
+            ClearClipboardCache();
             Parts.Clear();
             _theme = null;
             _tooltip = null;

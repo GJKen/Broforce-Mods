@@ -321,6 +321,7 @@ namespace TestMod
         private static void Stop()
         {
             _bindingTarget = 0;
+            EditorClipboard.Release();
             LevelEditorLocalization.Release();
             LevelEditorPreview.Release();
             StopPlayerCheats();

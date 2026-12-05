@@ -21,6 +21,7 @@ $outputPath = Join-Path $packagePath 'TestMod.dll'
 $references = @(
     (Join-Path $frameworkPath 'mscorlib.dll'),
     (Join-Path $frameworkPath 'System.dll'),
+    (Join-Path $frameworkPath 'System.Xml.dll'),
     $systemCore,
     (Join-Path $managedPath 'UnityEngine.dll'),
     (Join-Path $managedPath 'UnityEngine.CoreModule.dll'),

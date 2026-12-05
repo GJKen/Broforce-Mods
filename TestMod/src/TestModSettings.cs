@@ -9,6 +9,7 @@ namespace TestMod
         public string Language;
         public bool EnableEditorPreview;
         public bool EnableSmokingGun;
+        public bool ClipboardSingleColumn;
         public bool ShowMapObjectNames;
         public KeyCode MapObjectNamesKey;
         public string SettingsPanel;

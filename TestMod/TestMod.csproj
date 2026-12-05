@@ -60,6 +60,10 @@
     <Compile Include="src\FrameRateController.cs" />
     <Compile Include="src\SettingsUI.cs" />
     <Compile Include="src\EditorEnhancements.cs" />
+    <Compile Include="src\EditorClipboard.cs" />
+    <Compile Include="src\EditorClipboardStore.cs" />
+    <Compile Include="src\EditorClipboardLibrary.cs" />
+    <Compile Include="src\EditorClipboardUndo.cs" />
     <Compile Include="src\LevelEditorLocalization.cs" />
     <Compile Include="src\LevelEditorChinese.cs" />
     <Compile Include="src\LevelEditorPreview.cs" />
