@@ -78,7 +78,7 @@ namespace EnemyAIEnhancement
 
         internal static void RememberAlert(PolymorphicAI ai, Mook mook, float x, float y, int player)
         {
-            if (!Supported(ai, mook)) return;
+            if (!Supported(ai, mook) || !Targets.Alive(player)) return;
             EnemyKind kind = Kind(ai, mook);
             if (kind == EnemyKind.Scout || kind == EnemyKind.Xenomorph ||
                 kind == EnemyKind.Dog || IsUndead(kind) || AggressiveGround(ai, mook) ||
@@ -169,9 +169,16 @@ namespace EnemyAIEnhancement
             }
 
             int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(mook.X, mook.Y, 0,
+            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0,
                 (float)ai.sightRangeX, (float)ai.sightRangeY, ref target);
-            if (visible && target >= 0 && target < 4 && HeroController.PlayerIsAlive(target))
+            Vector2 point = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
+            if (PreferNativeNPC(ai, mook, visible, point))
+            {
+                if (flight) RestoreJetpackHeight((MookJetpack)mook);
+                memories.Remove(ai);
+                return false;
+            }
+            if (visible)
             {
                 seenPlayer = target;
                 memory.Player = target;
@@ -190,7 +197,7 @@ namespace EnemyAIEnhancement
             }
 
             if (Plugin.Settings.RememberTargets && memory.Player >= 0 &&
-                HeroController.PlayerIsAlive(memory.Player) && now - memory.SeenAt <= MemorySeconds)
+                Targets.Alive(memory.Player) && now - memory.SeenAt <= MemorySeconds)
             {
                 if (flight) return JetpackSearch(ai, (MookJetpack)mook, memory, force);
                 if (Plugin.Settings.PursueTargets && TryPursue(ai, mook, memory)) return true;
@@ -198,6 +205,13 @@ namespace EnemyAIEnhancement
                 return true;
             }
 
+            // Sound/NPC alerts have no enhanced player memory. Let native AI finish them.
+            if (memory.Player < 0)
+            {
+                if (flight) RestoreJetpackHeight((MookJetpack)mook);
+                memories.Remove(ai);
+                return false;
+            }
             // Expire knowledge explicitly, including the queued fire/movement, and replicate the transition.
             if (flight) RestoreJetpackHeight((MookJetpack)mook);
             memory.Player = -1;

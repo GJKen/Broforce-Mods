@@ -9,8 +9,7 @@ namespace EnemyAIEnhancement
         {
             if (!Supported(ai, mook) || GroundNativePhase(ai, mook)) return false;
             int player = -1;
-            if (HeroController.CanSeePlayer(mook.X, mook.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, ref player) &&
-                player >= 0 && player < 4 && HeroController.PlayerIsAlive(player))
+            if (Targets.Sight(mook, mook.X, mook.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, ref player))
             {
                 Vector2 point = HeroController.GetPlayerPosition(player);
                 ai.FullyAlert(point.x, point.y, player);
@@ -30,8 +29,7 @@ namespace EnemyAIEnhancement
             Memory memory = GetMemory(ai, mook);
             float now = Time.time;
             int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(mook.X, mook.Y, 0, ai.sightRangeX, ai.flyingSightYRange, ref target) &&
-                target >= 0 && target < 4 && HeroController.PlayerIsAlive(target) && GameModeController.DoesPlayerNumDamage(mook.playerNum, target);
+            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.flyingSightYRange, ref target);
             if (visible)
             {
                 Vector2 position = HeroController.GetPlayerPosition(target);
@@ -47,7 +45,7 @@ namespace EnemyAIEnhancement
                 }
                 seenPlayer = target;
             }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player) || now - memory.SeenAt > MemorySeconds)
+            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds)
             {
                 memory.Player = -1; memory.Plan = Plan.None; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.3f);

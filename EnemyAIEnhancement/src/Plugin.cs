@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityModManagerNet;
 
 [assembly: AssemblyTitle("EnemyAIEnhancement")]
-[assembly: AssemblyVersion("0.19.4.0")]
+[assembly: AssemblyVersion("0.19.5.0")]
 
 namespace EnemyAIEnhancement
 {
@@ -37,7 +37,7 @@ namespace EnemyAIEnhancement
                 entry.OnGUI = Draw;
                 entry.OnSaveGUI = delegate(UnityModManager.ModEntry mod) { Settings.Save(mod); };
                 Enabled = true;
-                entry.Logger.Log("Enemy AI Enhancement 0.19.4 loaded: exact native boss queries and action-specific movement checks.");
+                entry.Logger.Log("Enemy AI Enhancement 0.19.5 loaded: living target selection and native NPC target continuity.");
                 return true;
             }
             catch (Exception error)

@@ -104,7 +104,7 @@ namespace EnemyAIEnhancement
             int selected = -1; float best = float.MaxValue; Vector3 point = Vector3.zero;
             if (!memory.Npc) for (int i = 0; i < 4; i++)
             {
-                if (!HeroController.PlayerIsAlive(i) || !GameModeController.DoesPlayerNumDamage(body.playerNum, i) || HeroController.players[i].character.IsInStealthMode()) continue;
+                if (!Targets.Available(body.playerNum, i)) continue;
                 Vector3 candidate = HeroController.GetPlayerPosition(i); candidate.z = 0f;
                 Vector3 delta = candidate + Vector3.up * 8f - origin;
                 if (Mathf.Abs(delta.x) > ai.sightRangeX || Mathf.Abs(delta.y) > ai.sightRangeY || !Sight(body, origin, candidate)) continue;
@@ -126,7 +126,7 @@ namespace EnemyAIEnhancement
             else
             {
                 memory.Velocity = Vector3.zero;
-                if (memory.Npc || !Plugin.Settings.RememberTargets || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player) || now - memory.SeenAt > 6f)
+                if (memory.Npc || !Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > 6f)
                     memory.Player = -1;
                 memory.Aim = memory.Player < 0 ? new Vector3(body.X, body.Y, 0f) : memory.Position;
             }

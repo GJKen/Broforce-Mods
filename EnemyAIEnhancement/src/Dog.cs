@@ -84,8 +84,7 @@ namespace EnemyAIEnhancement
             float now = Time.time;
             if (!force && memory != null && now < memory.NextSense) return false;
             int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(dog.X, dog.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target) &&
-                target >= 0 && target < 4 && HeroController.PlayerIsAlive(target) && GameModeController.DoesPlayerNumDamage(dog.playerNum, target);
+            bool visible = Targets.Sight(dog, dog.X, dog.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
             Vector2 hero = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
             int npc = int.MinValue; float npcX = 0f, npcY = 0f;
             if (Map.CanSeeNPCEnemyUnit(dog.X, dog.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, dog.playerNum, ref npc, ref npcX, ref npcY) &&
@@ -114,7 +113,7 @@ namespace EnemyAIEnhancement
                 dogCooldowns[ai] = ai.actionQueue[ai.actionQueue.Count - 1];
                 return true;
             }
-            if (Plugin.Settings.RememberTargets && memory.Player >= 0 && HeroController.PlayerIsAlive(memory.Player) && now - memory.SeenAt <= MemorySeconds)
+            if (Plugin.Settings.RememberTargets && memory.Player >= 0 && Targets.Alive(memory.Player) && now - memory.SeenAt <= MemorySeconds)
             {
                 if (Plugin.Settings.PursueTargets && InterceptPursue(ai, dog, memory, false)) return true;
                 Search(ai, dog, memory, force); return true;

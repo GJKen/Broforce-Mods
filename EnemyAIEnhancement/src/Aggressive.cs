@@ -64,8 +64,7 @@ namespace EnemyAIEnhancement
             float now = Time.time;
             if (!force && memory != null && now < memory.NextSense) return false;
             int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target) &&
-                target >= 0 && target < 4 && HeroController.PlayerIsAlive(target) && GameModeController.DoesPlayerNumDamage(mook.playerNum, target);
+            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
             Vector2 position = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
             if (PreferNativeNPC(ai, mook, visible, position))
             { memories.Remove(ai); return false; }
@@ -76,7 +75,7 @@ namespace EnemyAIEnhancement
             {
                 seenPlayer = target; memory.Player = target; memory.LastSeen = position; memory.SeenAt = now;
             }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player) || now - memory.SeenAt > MemorySeconds)
+            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds)
             {
                 Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;

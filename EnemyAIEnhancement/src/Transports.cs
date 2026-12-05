@@ -72,7 +72,7 @@ namespace EnemyAIEnhancement
             bool npc = tank.enemyAI != null && Controller.PreferNativeNPC(tank.enemyAI, tank, false, Vector2.zero);
             for (int i = 0; !npc && i < 4; i++)
             {
-                if (!HeroController.PlayerIsAlive(i) || !GameModeController.DoesPlayerNumDamage(tank.playerNum, i) || HeroController.players[i].character.IsInStealthMode()) continue;
+                if (!Targets.Available(tank.playerNum, i)) continue;
                 Vector3 candidate = HeroController.GetPlayerPosition(i); candidate.z = 0f;
                 Vector3 delta = candidate + Vector3.up * 8f - origin;
                 if (Mathf.Abs(delta.x) > rangeX || Mathf.Abs(delta.y) > rangeY || !VehicleController.ClearSight(tank, origin, candidate)) continue;
@@ -89,7 +89,7 @@ namespace EnemyAIEnhancement
             else
             {
                 memory.Velocity = Vector3.zero;
-                if (npc || !Plugin.Settings.RememberTargets || now - memory.SeenAt > 6f || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player)) memory.Player = -1;
+                if (npc || !Plugin.Settings.RememberTargets || now - memory.SeenAt > 6f || memory.Player < 0 || !Targets.Alive(memory.Player)) memory.Player = -1;
             }
             // Only the body owner observes. The host may consume this copy when native spawning belongs to it.
             if (!Connect.IsOffline && tank.Nid.GameObjectID != 0 && now >= memory.NextSend)

@@ -36,7 +36,7 @@ namespace EnemyAIEnhancement
             Memory memory;
             // Native unknown targets use -10; failed sight checks can also leave -1.
             if (seenPlayer < 0 && Cooperative(ai, mook) && memories.TryGetValue(ai, out memory) &&
-                memory.SharedPending && memory.Player >= 0 && HeroController.PlayerIsAlive(memory.Player) &&
+                memory.SharedPending && memory.Player >= 0 && Targets.Alive(memory.Player) &&
                 Time.time - memory.SeenAt <= MemorySeconds && !PreferNativeNPC(ai, mook, false, Vector2.zero))
                 seenPlayer = memory.Player;
         }
@@ -49,17 +49,9 @@ namespace EnemyAIEnhancement
 
         internal static bool PreferNativeNPC(PolymorphicAI ai, Unit mook, bool visible, Vector2 player)
         {
-            int npc = int.MinValue; float x = 0f, y = 0f;
-            if (!Map.CanSeeNPCEnemyUnit(mook.X, mook.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, mook.playerNum, ref npc, ref x, ref y)) return false;
-            // Resolve the actual native result: villagers can use faction 5 or a player's faction.
-            for (int i = Map.units.Count - 1; i >= 0; i--)
-            {
-                Unit unit = Map.units[i];
-                if (unit == null || unit.health <= 0 || unit.playerNum != npc || unit.X != x || unit.Y != y || unit.IsInStealthMode()) continue;
-                if (npc >= 0 && npc < 4 && HeroController.players[npc] != null && HeroController.players[npc].character == unit) return false;
-                return !visible || Vector2.Distance(new Vector2(mook.X, mook.Y), new Vector2(x, y)) < Vector2.Distance(new Vector2(mook.X, mook.Y), player);
-            }
-            return false;
+            Unit npc = Targets.NPC(mook.X, mook.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, mook.playerNum);
+            return npc != null && (!visible || Vector2.Distance(new Vector2(mook.X, mook.Y), new Vector2(npc.X, npc.Y)) <
+                Vector2.Distance(new Vector2(mook.X, mook.Y), player));
         }
 
         internal static bool GeneralSpawnAllowed(MookGeneral mook)
@@ -82,8 +74,7 @@ namespace EnemyAIEnhancement
             if (now < memory.NextIntelSense) return;
             memory.NextIntelSense = now + SenseInterval;
             int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target) &&
-                target >= 0 && target < 4 && HeroController.PlayerIsAlive(target) && GameModeController.DoesPlayerNumDamage(mook.playerNum, target);
+            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
             Vector2 point = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
             if (PreferNativeNPC(ai, mook, visible, point)) { memories.Remove(ai); return; }
             if (visible)
@@ -93,7 +84,7 @@ namespace EnemyAIEnhancement
                 if (!ai.IsAlerted()) { ai.SetMentalState(MentalState.Alerted); memory.SharedPending = true; }
             }
             if (!Plugin.Settings.RememberTargets || !memory.DirectObservation || memory.Player < 0 ||
-                !HeroController.PlayerIsAlive(memory.Player) || now - memory.SeenAt > MemorySeconds || now < memory.NextReport) return;
+                !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds || now < memory.NextReport) return;
             memory.NextReport = now + 1f;
             ShareObservation(ai, mook, memory);
         }
@@ -114,7 +105,7 @@ namespace EnemyAIEnhancement
                 Vector3 delta = new Vector3(receiver.X, receiver.Y + 8f, 0f) - origin;
                 if (Physics.Raycast(origin, delta.normalized, delta.magnitude, Map.groundLayer | Map.fragileLayer)) continue;
                 int ownTarget = ai.GetSeenPlayerNum();
-                if (HeroController.CanSeePlayer(receiver.X, receiver.Y, 0, ai.sightRangeX, ai.sightRangeY, ref ownTarget)) continue;
+                if (Targets.Sight(receiver, receiver.X, receiver.Y, 0, ai.sightRangeX, ai.sightRangeY, ref ownTarget)) continue;
                 if (PreferNativeNPC(ai, receiver, false, Vector2.zero)) continue;
                 Memory memory = GetMemory(ai, receiver);
                 if (memory.IntelFaction != receiver.playerNum || memory.SeenAt >= report.SeenAt) continue;
@@ -171,11 +162,10 @@ namespace EnemyAIEnhancement
             if (!force && Time.time < memory.NextSense) return false;
             memory.NextSense = Time.time + SenseInterval; memory.SharedPending = false;
             int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target) &&
-                target >= 0 && target < 4 && HeroController.PlayerIsAlive(target) && GameModeController.DoesPlayerNumDamage(mook.playerNum, target);
+            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
             if (PreferNativeNPC(ai, mook, visible, visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero)) { memories.Remove(ai); return false; }
             if (visible) { seenPlayer = target; memory.Player = target; memory.LastSeen = HeroController.GetPlayerPosition(target); memory.SeenAt = Time.time; memory.DirectObservation = true; }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player) || Time.time - memory.SeenAt > MemorySeconds)
+            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || Time.time - memory.SeenAt > MemorySeconds)
             { Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10; ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true; }
             if (!visible) { if (Plugin.Settings.PursueTargets && GroundPursue(ai, mook, memory)) return true; Search(ai, mook, memory, force); return true; }
             float distance = Mathf.Abs(memory.LastSeen.x - mook.X);
@@ -213,11 +203,10 @@ namespace EnemyAIEnhancement
             if (!force && Time.time < memory.NextSense) return false;
             memory.NextSense = Time.time + SenseInterval;
             int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target) &&
-                target >= 0 && target < 4 && HeroController.PlayerIsAlive(target) && GameModeController.DoesPlayerNumDamage(mook.playerNum, target);
+            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
             if (PreferNativeNPC(ai, mook, visible, visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero)) { memories.Remove(ai); return false; }
             if (visible) { seenPlayer = target; memory.Player = target; memory.LastSeen = HeroController.GetPlayerPosition(target); memory.SeenAt = Time.time; }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player) || Time.time - memory.SeenAt > MemorySeconds)
+            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || Time.time - memory.SeenAt > MemorySeconds)
             { Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10; ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true; }
             float dx = Mathf.Abs(memory.LastSeen.x - mook.X), dy = memory.LastSeen.y - mook.Y;
             bool rockets = (int)eliteIndex.GetValue(ai) % 4 == 0;

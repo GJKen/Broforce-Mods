@@ -75,7 +75,7 @@ namespace EnemyAIEnhancement
             int layers = Map.groundLayer | Map.fragileLayer;
             if (Physics.SphereCast(new Ray(muzzle, Vector3.right * direction), 3f, 24f, layers)) return false;
             if (mook.GetType() == typeof(MookJetpackBazooka))
-                return memory.Player >= 0 && HeroController.PlayerIsAlive(memory.Player) &&
+                return memory.Player >= 0 && Targets.Alive(memory.Player) &&
                     Vector2.Distance(memory.LastSeen, new Vector2(mook.X, mook.Y)) >= 80f;
             return Mathf.Abs(memory.LastSeen.y - mook.Y) <= 20f && distance >= 24f &&
                 !Physics.SphereCast(new Ray(muzzle, Vector3.right * direction), 2f, Mathf.Max(0f, distance - 8f), layers);

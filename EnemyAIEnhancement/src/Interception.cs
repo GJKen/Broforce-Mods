@@ -121,8 +121,7 @@ namespace EnemyAIEnhancement
             float now = Time.time;
             if (!force && memory != null && now < memory.NextSense) return false;
             int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target) &&
-                target >= 0 && target < 4 && HeroController.PlayerIsAlive(target) && GameModeController.DoesPlayerNumDamage(mook.playerNum, target);
+            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
             Vector2 point = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
             int npc = int.MinValue; float npcX = 0f, npcY = 0f;
             if (Map.CanSeeNPCEnemyUnit(mook.X, mook.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, mook.playerNum, ref npc, ref npcX, ref npcY) &&
@@ -131,7 +130,7 @@ namespace EnemyAIEnhancement
             if (memory == null && !visible) return false;
             memory = GetMemory(ai, mook); memory.NextSense = now + SenseInterval;
             if (visible) { seenPlayer = target; SampleVisible(memory, target, point, now); }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player) || now - memory.SeenAt > MemorySeconds)
+            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds)
             {
                 Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;
@@ -175,15 +174,14 @@ namespace EnemyAIEnhancement
                 mook.blindTime > 0f || mook.burnTime > 0f || mook.tumbling || mook.frontSomersaulting || mook.backSomersaulting ||
                 (bool)faceUsing.GetValue(mook) || (float)mosquitoForced.GetValue(mook) > 0f) return false;
             Memory memory = GetMemory(ai, mook); float now = Time.time; int target = seenPlayer;
-            bool visible = HeroController.CanSeePlayer(mook.X, mook.Y, 0, ai.sightRangeX, ai.flyingSightYRange, ref target) &&
-                target >= 0 && target < 4 && HeroController.PlayerIsAlive(target) && GameModeController.DoesPlayerNumDamage(mook.playerNum, target);
+            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.flyingSightYRange, ref target);
             if (visible)
             {
                 seenPlayer = target;
                 if (now >= memory.NextSense)
                 { SampleVisible(memory, target, HeroController.GetPlayerPosition(target), now); memory.NextSense = now + SenseInterval; }
             }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player) || now - memory.SeenAt > MemorySeconds)
+            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds)
             {
                 memory.Player = -1; memory.Plan = Plan.None; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;

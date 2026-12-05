@@ -99,8 +99,7 @@ namespace EnemyAIEnhancement
             int selected = -1; Vector3 point = Vector3.zero; float best = float.MaxValue;
             for (int i = 0; i < 4; i++)
             {
-                if (!HeroController.PlayerIsAlive(i) || !GameModeController.DoesPlayerNumDamage(worm.playerNum, i) ||
-                    HeroController.players[i].character.IsInStealthMode() || !ClearSight(worm, x, y, HeroController.GetPlayerPosition(i))) continue;
+                if (!Targets.Available(worm.playerNum, i) || !ClearSight(worm, x, y, HeroController.GetPlayerPosition(i))) continue;
                 Vector3 candidate = HeroController.GetPlayerPosition(i);
                 candidate.z = 0f; // Native hero transforms have a small rendering-depth offset.
                 float distance = Vector2.Distance(new Vector2(x, y), candidate);
@@ -131,7 +130,7 @@ namespace EnemyAIEnhancement
             else
             {
                 memory.Velocity = Vector3.zero;
-                if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !HeroController.PlayerIsAlive(memory.Player) || now - memory.SeenAt > 6f)
+                if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > 6f)
                 { memory.Player = -1; memory.Aim = Vector3.zero; }
                 else memory.Aim = memory.Position;
             }

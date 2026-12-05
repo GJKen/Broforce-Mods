@@ -1,6 +1,6 @@
 # EnemyAIEnhancement
 
-Broforce 敌人 AI 增强插件，当前版本 **0.19.4**。支持单机、本地多人及联机；增强决策由实际拥有端执行，动作、武器和伤害继续使用原生流程。
+Broforce 敌人 AI 增强插件，当前版本 **0.19.5**。支持单机、本地多人及联机；增强决策由实际拥有端执行，动作、武器和伤害继续使用原生流程。
 
 当前实现覆盖已检查的 Utility Mod「Spawn Enemy」66个菜单项中的59项，其余7项不适用。覆盖数表示实现范围，不表示每项都完成所有方向和自然阶段的联机验证。具体范围见 [验证说明](docs/VALIDATION.md)。
 
@@ -26,7 +26,7 @@ UMM 面板提供目标记忆、追击和手雷避险三个独立开关。玩家�
 
 ## 安装与联机
 
-直接下载 [EnemyAIEnhancement.zip](Release/EnemyAIEnhancement.zip?raw=1)，其中已包含0.19.4的DLL、Info.json及安装说明，无需自行编译。
+直接下载 [EnemyAIEnhancement.zip](Release/EnemyAIEnhancement.zip?raw=1)，其中已包含0.19.5的DLL、Info.json及安装说明，无需自行编译。
 
 在r2modman的Broforce配置中安装UMM，再通过 Settings → Profile → Import local mod 导入ZIP，使用 Start modded 启动。手动安装时，先退出游戏，将ZIP内 `UMM/Mods/EnemyAIEnhancement` 整个目录复制到所用配置的 `UMM/Mods/` 下。无需替换游戏程序集或安装额外资源。
 
@@ -50,6 +50,8 @@ UMM 面板提供目标记忆、追击和手雷避险三个独立开关。玩家�
 ## 验证与限制
 
 已完成实现阶段的定向检查、代表性自然战斗及双端验证。近期精简复用了未变化的行为证据，并对补丁目标、关键决策和实际联机结果进行差分核对。
+
+0.19.5修复尸体候选阻断存活玩家、复活等待期间的空角色访问，以及NPC/声音警报被误清理后反复警觉。两台实机各通过63条回归断言，并在同一Workshop房间完成大个子目标与警觉循环的代表性验证；具体受控条件和未验边界见验证说明。
 
 Mega 榴弹阶段明确采用受控准备，不能视为完整自然阶段入口通过。部分方向、晚加入、混装、长会话和自然阶段仍未全面验证；本插件不承诺任意地图或所有技能组合均无差异。
 
