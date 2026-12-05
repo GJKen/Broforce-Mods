@@ -11,5 +11,6 @@ namespace BroforceBugFix
         public bool EnableAlienEggCleanupFix = true;
         public bool EnableSandstormSetupFix = true;
         public bool EnableBroCeasarAudioFix = true;
+        public bool EnableBlockCacheInitializationFix = true;
     }
 }

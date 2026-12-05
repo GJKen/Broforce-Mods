@@ -109,6 +109,8 @@ namespace BroforceBugFix
                 chinese ? "沙尘暴初始化等待地图数据就绪" : "Wait for map data before sandstorm setup");
             changed |= DrawToggle(ref Settings.EnableBroCeasarAudioFix,
                 chinese ? "修复 Bro Caesar 技能后枪管循环声残留" : "Stop Bro Caesar's gun loop after the special");
+            changed |= DrawToggle(ref Settings.EnableBlockCacheInitializationFix,
+                chinese ? "修复地图缓存重载后地形显示异常" : "Fix terrain initialization on cached map reloads");
 
             if (changed && !allFixesChanged)
             {
@@ -170,6 +172,11 @@ namespace BroforceBugFix
                 BroCeasarAudioFix.Apply();
             else
                 BroCeasarAudioFix.Remove();
+
+            if (enabled && settings.EnableBlockCacheInitializationFix)
+                BlockCacheInitializationFix.Apply();
+            else
+                BlockCacheInitializationFix.Remove();
         }
 
         private static void SetAllFixes(BugFixSettings settings, bool enabled)
@@ -180,6 +187,7 @@ namespace BroforceBugFix
             settings.EnableAlienEggCleanupFix = enabled;
             settings.EnableSandstormSetupFix = enabled;
             settings.EnableBroCeasarAudioFix = enabled;
+            settings.EnableBlockCacheInitializationFix = enabled;
         }
 
         private static bool AreAllFixesEnabled(BugFixSettings settings)
@@ -189,7 +197,8 @@ namespace BroforceBugFix
                    settings.EnableFaceHuggerDetachFix &&
                    settings.EnableAlienEggCleanupFix &&
                    settings.EnableSandstormSetupFix &&
-                   settings.EnableBroCeasarAudioFix;
+                   settings.EnableBroCeasarAudioFix &&
+                   settings.EnableBlockCacheInitializationFix;
         }
 
         private static void SaveSettings(UnityModManager.ModEntry modEntry)
