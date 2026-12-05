@@ -88,21 +88,8 @@ namespace TestMod
             }
             var area = new Rect(panel.x + 12, panel.y + 62, panel.width - 24, panel.height - 76);
             var scale = Mathf.Min(area.width / _bounds.width, area.height / _bounds.height, 4f);
-            foreach (var part in Parts)
-            {
-                var matrix = GUI.matrix;
-                var color = GUI.color;
-                var transform = Matrix4x4.identity;
-                transform.SetColumn(0, new Vector4(part.Right.x * scale, -part.Right.y * scale, 0, 0));
-                transform.SetColumn(1, new Vector4(part.Down.x * scale, -part.Down.y * scale, 0, 0));
-                transform.SetColumn(3, new Vector4(area.center.x + (part.TopLeft.x - _bounds.center.x) * scale,
-                    area.center.y - (part.TopLeft.y - _bounds.center.y) * scale, 0, 1));
-                GUI.matrix = matrix * transform;
-                GUI.color = color * part.Color;
-                GUI.DrawTextureWithTexCoords(new Rect(0, 0, 1, 1), part.Texture, part.Uv, true);
-                GUI.color = color;
-                GUI.matrix = matrix;
-            }
+            DrawParts(Parts, new Vector2(area.center.x - _bounds.center.x * scale,
+                area.center.y + _bounds.center.y * scale), scale);
         }
 
         private static void BuildClipboard(EditorClipboardData data)
@@ -165,7 +152,7 @@ namespace TestMod
         {
             BuildClipboard(data);
             var scale = Mathf.Min(area.width / (data.Width * 16f), area.height / (data.Height * 16f));
-            DrawClipboardParts(new Vector2(area.center.x - (data.Width - 1) * 8f * scale,
+            DrawParts(ClipboardParts, new Vector2(area.center.x - (data.Width - 1) * 8f * scale,
                 area.center.y + (data.Height - 1) * 8f * scale), scale);
         }
 
@@ -174,14 +161,14 @@ namespace TestMod
             BuildClipboard(data);
             var origin = Camera.main.WorldToScreenPoint(new Vector3(Map.GetBlockCenterX(column), Map.GetBlockCenterY(row), 0));
             var next = Camera.main.WorldToScreenPoint(new Vector3(Map.GetBlockCenterX(column) + 16f, Map.GetBlockCenterY(row), 0));
-            DrawClipboardParts(new Vector2(origin.x, Screen.height - origin.y), (next.x - origin.x) / 16f);
+            DrawParts(ClipboardParts, new Vector2(origin.x, Screen.height - origin.y), (next.x - origin.x) / 16f);
         }
 
-        private static void DrawClipboardParts(Vector2 origin, float scale)
+        private static void DrawParts(List<Part> parts, Vector2 origin, float scale)
         {
             var matrix = GUI.matrix;
             var color = GUI.color;
-            foreach (var part in ClipboardParts)
+            foreach (var part in parts)
             {
                 var transform = Matrix4x4.identity;
                 transform.SetColumn(0, new Vector4(part.Right.x * scale, -part.Right.y * scale, 0, 0));

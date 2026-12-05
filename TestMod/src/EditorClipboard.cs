@@ -335,7 +335,7 @@ namespace TestMod
             var row = Map.GetRow(world.y);
             var overMap = Input.mousePosition.x >= 0 && Input.mousePosition.x < Screen.width * (1f - (float)ControlWidth.GetValue(null)) &&
                 Input.mousePosition.y >= 0 && Input.mousePosition.y < Screen.height;
-            if (HandleShortcuts(editor, column, row, overMap)) return;
+            if (HandleShortcuts(editor)) return;
             if (CurrentMode != Mode) { _dragOrigin = null; SetClipboardCursor(ClipboardCursor.Arrow); return; }
             var alt = _selectionAlt || Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
             var control = _selectionControl || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
@@ -386,7 +386,7 @@ namespace TestMod
             }
         }
 
-        internal static void Paste(LevelEditorGUI editor, EditorClipboardData data, int column, int row)
+        private static void PasteTerrain(LevelEditorGUI editor, EditorClipboardData data, int column, int row)
         {
             for (var y = 0; y < data.Height; y++)
                 for (var x = 0; x < data.Width; x++)
@@ -401,6 +401,11 @@ namespace TestMod
             for (var y = -1; y <= data.Height; y += 3)
                 for (var x = -1; x <= data.Width; x += 3)
                     RefreshBlock.Invoke(editor, new object[] { column + x + 1, row + y + 1 });
+        }
+
+        internal static void Paste(LevelEditorGUI editor, EditorClipboardData data, int column, int row)
+        {
+            PasteTerrain(editor, data, column, row);
             foreach (var item in data.Objects)
             {
                 var doodad = new DoodadInfo(new GridPoint(column + item.Column, row + item.Row), (DoodadType)item.Type, item.Variation) {

@@ -73,12 +73,6 @@ namespace TestMod
 
         internal int KillVisibleEnemies()
         {
-            if (!Plugin.AutoKillEnabled)
-            {
-                LastKillCount = 0;
-                return 0;
-            }
-
             return KillVisibleEnemies(FindObjectsOfType<Mook>());
         }
 

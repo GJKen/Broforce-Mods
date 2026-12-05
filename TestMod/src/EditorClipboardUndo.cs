@@ -38,20 +38,7 @@ namespace TestMod
                 if (doodad.entity != null) UnityEngine.Object.Destroy(doodad.entity);
                 Map.MapData.DoodadList.Remove(doodad);
             }
-            var data = step.Before;
-            for (var y = 0; y < data.Height; y++)
-                for (var x = 0; x < data.Width; x++)
-                {
-                    var index = y * data.Width + x;
-                    if (data.SelectedCells != null && !data.SelectedCells[index]) continue;
-                    Map.ClearForegroundBlock(step.Column + x, step.Row + y);
-                    Map.ClearBackgroundBlock(step.Column + x, step.Row + y);
-                    Map.MapData.foregroundBlocks[step.Column + x, step.Row + y] = (TerrainType)data.Foreground[index];
-                    Map.MapData.backgroundBlocks[step.Column + x, step.Row + y] = (TerrainType)data.Background[index];
-                }
-            for (var y = -1; y <= data.Height; y += 3)
-                for (var x = -1; x <= data.Width; x += 3)
-                    RefreshBlock.Invoke(editor, new object[] { step.Column + x + 1, step.Row + y + 1 });
+            PasteTerrain(editor, step.Before, step.Column, step.Row);
             foreach (var doodad in step.Removed)
             {
                 doodad.entity = null;

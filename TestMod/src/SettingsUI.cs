@@ -46,7 +46,7 @@ namespace TestMod
             {
                 case "enemies": DrawEnemySettings(chinese); break;
                 case "cheats": DrawCheatSettings(chinese); break;
-                case "camera": DrawCameraSettings(modEntry, chinese); break;
+                case "camera": DrawCameraSettings(chinese); break;
                 case "resolution": DrawResolutionSettings(chinese); break;
                 case "fps": DrawFrameRateSettings(modEntry, chinese); break;
                 case "hud": DrawSmallerHudSettings(chinese); break;
@@ -348,7 +348,7 @@ namespace TestMod
             GUILayout.EndVertical();
         }
 
-        private static void DrawCameraSettings(UnityModManager.ModEntry modEntry, bool chinese)
+        private static void DrawCameraSettings(bool chinese)
         {
             DrawPageHeading(chinese ? "镜头跟随" : "Camera Follow",
                 chinese ? "让镜头只把指定的本地角色纳入跟随范围。" :
@@ -580,17 +580,9 @@ namespace TestMod
             var available = new List<Resolution>();
             foreach (var resolution in Screen.resolutions)
             {
-                var alreadyAdded = false;
-                for (var index = 0; index < available.Count; index++)
-                {
-                    if (available[index].width == resolution.width &&
-                        available[index].height == resolution.height)
-                    {
-                        alreadyAdded = true;
-                        break;
-                    }
-                }
-                if (!alreadyAdded) available.Add(resolution);
+                if (!available.Exists(delegate(Resolution item) {
+                    return item.width == resolution.width && item.height == resolution.height;
+                })) available.Add(resolution);
             }
             return available;
         }

@@ -110,7 +110,7 @@ namespace TestMod
             return path;
         }
 
-        private static bool HandleShortcuts(LevelEditorGUI editor, int column, int row, bool overMap)
+        private static bool HandleShortcuts(LevelEditorGUI editor)
         {
             if ((CurrentMode == Mode ? _textEditing : GUIUtility.keyboardControl != 0) || Plugin.CapturingHotkey || _dragOrigin != null ||
                 !(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))) return false;
@@ -318,7 +318,7 @@ namespace TestMod
             else
             {
                 var files = target == "history" ? HistoryStore.ListFiles() : Store.ListFiles();
-                foreach (var path in files) DeleteFiles(path);
+                foreach (var path in files) File.Delete(path);
                 RefreshLibrary();
             }
             var editor = UnityEngine.Object.FindObjectOfType<LevelEditorGUI>();
@@ -330,14 +330,9 @@ namespace TestMod
 
         private static void DeleteEntry(string path)
         {
-            DeleteFiles(path);
+            File.Delete(path);
             _deletePath = null;
             RefreshLibrary();
-        }
-
-        private static void DeleteFiles(string path)
-        {
-            File.Delete(path);
         }
 
         private static void ReleaseLibrary()
