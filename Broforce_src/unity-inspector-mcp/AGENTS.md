@@ -10,6 +10,7 @@ AI 客户端 --stdio/MCP--> wrapper.js --stdio--> index.js --TCP:9999--> Unity I
 
 - `wrapper.js`：热重载代理。在 AI 客户端与 `index.js` 之间转发 MCP 消息，注入 `restart_server` 工具。
 - `index.js`：实际的 MCP 服务器，包含所有工具实现。
+- `test-runner.js`：JSON 测试执行器；兼容旧步骤和结果统计，支持断言、状态轮询、清理、参数及报告。
 - `unity-connection.js`：TCP 连接与请求分发；唯一 ID、共享连接 Promise、UTF-8 单行解码、迟到响应丢弃、超时及运行时连接配置。
 - 部分工具仅在 Node.js 侧处理（文件操作、进程管理）；其余通过 TCP 转发给游戏。
 
@@ -74,3 +75,11 @@ AI 客户端 --stdio/MCP--> wrapper.js --stdio--> index.js --TCP:9999--> Unity I
 
 - 双端启动入口及环境变量配置见 [脚本说明](scripts/README.md)。机器地址、账户及本地任务材料不写入公开源码或指南；本机默认值可放在 Git 排除的 `start-dual-workshop.local.cmd` 中，不能随代码提交。
 - 普通 Node.js 脚本可直接导入 `unity-connection.js` 的 `UnityConnection`，无需 AI 客户端或 MCP 服务。TCP `execute_script` 须发送本地读取的源码及参数；进程启动由脚本调用快捷方式或远程计划任务，不能把 `launch_game` 当作游戏端 TCP 方法。
+
+## JSON 测试执行器
+
+- 格式及调用见 [脚本说明](scripts/README.md)。旧 `scripts/` 相对路径、绝对路径、`command/params/wait` 及步骤统计字段保持兼容；未知的脚本字段在运行前报错，不能静默忽略断言拼写错误。
+- `until` 只重复已收到结果但断言未满足的步骤；TCP 异常或超时立即结束该步骤，避免重复可能已经生效的操作。每次请求的超时不超过轮询剩余时间。
+- 主步骤停止后仍执行全部 `cleanup`；清理失败及报告的 `passed: false` 均使整轮失败。`run_test_script` 失败同时返回 MCP `isError: true`。
+- `UNITY_INSPECTOR_TEST_RESULTS_DIR` 指定完整 JSON 报告目录，默认项目内 `materials/test-results/`。报告写入失败必须明确失败，不能返回无效的 `resultsFile`。日志采集只读取本轮追加内容，不改 `watch_log` 游标；日志错误单独列出，不自动推断测试断言失败。
+- `npm test` 包含执行器边界测试、模拟游戏 TCP 的真实 MCP stdio 集成和现有 Steam/FRP 双端编排回归；离线通过不代表双端游戏实机验收。

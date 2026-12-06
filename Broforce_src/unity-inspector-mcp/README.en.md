@@ -185,7 +185,7 @@ BroMaker commands require the corresponding game-side handlers and BroMaker/Rock
 
 ### Test Automation
 - `list_test_scripts` - List all available test scripts
-- `run_test_script` - Execute a test script with a sequence of commands
+- `run_test_script` - Run JSON tests with assertions, state polling, cleanup, arguments and reports; legacy scripts remain supported
 - `list_scripts` - List the C# runtime script library
 - `compile_script` - Compile a C# runtime script without executing it
 - `execute_script` - Execute a C# runtime script
@@ -232,7 +232,7 @@ Test scripts allow you to automate sequences of commands for repeatable debuggin
 
 ### Creating Test Scripts
 
-Test scripts are JSON files stored in the `scripts/` directory. Each step's `command` is sent directly to a game-side handler. Call Node.js tools such as `configure_connection`, `connection_status` and `restart_server` separately; they cannot be JSON test steps. See the [test script guide](scripts/README.md).
+Test scripts are JSON files under `scripts/` or at an absolute path. Legacy `command/params/wait` scripts remain supported. New fields include `expect`, `until`, `cleanup` and parameterized `args`. Results preserve existing counts and add `passed`, failures, reports, incremental logs and a full JSON results file; failed runs also return an MCP tool error. See the [test script guide](scripts/README.md) for the format, log scope and invocation. Call Node.js connection and process tools separately.
 
 ```json
 {

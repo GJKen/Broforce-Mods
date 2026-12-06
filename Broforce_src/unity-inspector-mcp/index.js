@@ -9,6 +9,7 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { UnityConnection } from './unity-connection.js';
+import { runTestScript, TEST_SCRIPT_FEATURES } from './test-runner.js';
 import os from 'os';
 import { exec, execFile, spawn } from 'child_process';
 import { promisify } from 'util';
@@ -370,6 +371,7 @@ async function listTestScripts() {
           title: script.name || file,
           description: script.description || 'No description',
           steps: script.steps?.length || 0,
+          args: script.args || {},
         });
       } catch (err) {
         console.error(`Error reading script ${file}: ${err.message}`);
@@ -380,124 +382,13 @@ async function listTestScripts() {
       count: scripts.length,
       scripts: scripts,
       scriptsDirectory: SCRIPTS_DIR,
+      features: TEST_SCRIPT_FEATURES,
     };
   } catch (err) {
     return {
       error: err.message,
       count: 0,
       scripts: [],
-    };
-  }
-}
-
-async function runTestScript(scriptNameOrPath, unityClient) {
-  try {
-    let scriptPath;
-
-    if (path.isAbsolute(scriptNameOrPath)) {
-      scriptPath = scriptNameOrPath;
-    } else {
-      scriptPath = path.join(SCRIPTS_DIR, scriptNameOrPath);
-      if (!scriptPath.endsWith('.json')) {
-        scriptPath += '.json';
-      }
-    }
-
-    console.error(`Loading test script: ${scriptPath}`);
-    const content = await fs.readFile(scriptPath, 'utf-8');
-    const script = JSON.parse(content);
-
-    if (!script.steps || !Array.isArray(script.steps)) {
-      throw new Error('Script must have a "steps" array');
-    }
-
-    const results = [];
-    const startTime = Date.now();
-
-    console.error(`Executing script: ${script.name || scriptNameOrPath}`);
-    console.error(`Steps: ${script.steps.length}`);
-
-    for (let i = 0; i < script.steps.length; i++) {
-      const step = script.steps[i];
-      const stepStartTime = Date.now();
-
-      try {
-        console.error(`Step ${i + 1}/${script.steps.length}: ${step.command}`);
-
-        let stepResult = await unityClient.sendCommand(step.command, step.params || {});
-        if (step.command === 'take_screenshot' && stepResult && stepResult.path) {
-          stepResult.path = unityClient.translateScreenshotPath(stepResult.path);
-        }
-
-        // Check if the result indicates a failure (e.g., execute_code can return success: false)
-        const resultFailed = stepResult && typeof stepResult === 'object' && stepResult.success === false;
-
-        const stepDuration = Date.now() - stepStartTime;
-
-        if (resultFailed) {
-          // Command executed but reported failure
-          results.push({
-            step: i + 1,
-            command: step.command,
-            params: step.params,
-            success: false,
-            error: stepResult.error || 'Command reported failure',
-            result: stepResult,
-            duration: stepDuration,
-          });
-
-          console.error(`Step ${i + 1} failed: ${stepResult.error || 'Command reported failure'}`);
-          break;
-        } else {
-          // Command succeeded
-          results.push({
-            step: i + 1,
-            command: step.command,
-            params: step.params,
-            success: true,
-            result: stepResult,
-            duration: stepDuration,
-          });
-
-          if (step.wait) {
-            console.error(`Waiting ${step.wait}ms...`);
-            await new Promise(resolve => setTimeout(resolve, step.wait));
-          }
-        }
-      } catch (err) {
-        const stepDuration = Date.now() - stepStartTime;
-        results.push({
-          step: i + 1,
-          command: step.command,
-          params: step.params,
-          success: false,
-          error: err.message,
-          duration: stepDuration,
-        });
-
-        console.error(`Step ${i + 1} failed: ${err.message}`);
-        break;
-      }
-    }
-
-    const totalDuration = Date.now() - startTime;
-    const successCount = results.filter(r => r.success).length;
-
-    return {
-      scriptName: script.name || scriptNameOrPath,
-      description: script.description,
-      totalSteps: script.steps.length,
-      completedSteps: results.length,
-      successfulSteps: successCount,
-      failedSteps: results.length - successCount,
-      totalDuration: totalDuration,
-      results: results,
-    };
-  } catch (err) {
-    console.error(`Error running test script: ${err.message}`);
-    return {
-      error: err.message,
-      scriptPath: scriptNameOrPath,
     };
   }
 }
@@ -999,13 +890,18 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "run_test_script",
-        description: "Execute a test script containing a sequence of commands. Scripts are JSON files with command sequences that can include wait delays.",
+        description: "Run a JSON game test with assertions, bounded state polling, cleanup and reports. Accepts legacy command/params/wait scripts. Returns passed, step results, cleanup failures, new UMM log lines and resultsFile; assertion failures are tool errors. Script names resolve under scripts/, or use an absolute path.",
         inputSchema: {
           type: "object",
           properties: {
             script: {
               type: "string",
               description: "Script name (from scripts/ directory) or absolute file path",
+            },
+            args: {
+              type: "object",
+              description: "Overrides for arguments declared by the test script",
+              additionalProperties: true,
             },
           },
           required: ["script"],
@@ -1443,7 +1339,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (!args.script) {
           throw new Error("Script name or path is required");
         }
-        result = await runTestScript(args.script, unityClient);
+        result = await runTestScript(args.script, unityClient, {
+          scriptsDirectory: SCRIPTS_DIR,
+          args: args.args,
+          readScriptSource,
+          logPath: await findLogPath(),
+        });
         break;
 
       case "execute_script": {
@@ -1605,6 +1506,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
 
     return {
+      ...(name === 'run_test_script' && result.passed === false ? { isError: true } : {}),
       content: [
         {
           type: "text",

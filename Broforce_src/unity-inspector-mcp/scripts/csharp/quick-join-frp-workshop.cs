@@ -59,7 +59,12 @@ public static class QuickJoinFrpWorkshop
                 }
                 if (!Connect.Layer.ReadyToFindLobby) return;
                 var remote = System.Convert.ToString(ReadTransport("RemoteMachineId"));
-                if (string.IsNullOrEmpty(remote) || "frp-direct:" + remote != host)
+                if (string.IsNullOrEmpty(remote))
+                {
+                    if (now >= nextQuery) { Connect.Layer.FindLobby(); nextQuery = now + 2f; }
+                    return;
+                }
+                if ("frp-direct:" + remote != host)
                     throw new System.InvalidOperationException("FRP host identity mismatch");
                 foreach (var room in ConnectionLayer.LobbyList)
                 {

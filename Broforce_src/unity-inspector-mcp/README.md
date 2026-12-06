@@ -185,7 +185,7 @@ BroMaker 命令依赖包含对应游戏端处理器的 Inspector DLL，以及现
 
 ### 测试自动化
 - `list_test_scripts` - 列出所有可用的测试脚本
-- `run_test_script` - 执行包含一系列命令的测试脚本
+- `run_test_script` - 执行 JSON 测试，支持断言、状态等待、清理、参数和报告，兼容旧脚本
 - `list_scripts` - 列出 C# 运行时脚本库
 - `compile_script` - 编译 C# 运行时脚本（不执行）
 - `execute_script` - 执行 C# 运行时脚本
@@ -232,7 +232,7 @@ Unity Inspector Mod 也会将其错误写入该 UMM 日志。MCP 连接消息写
 
 ### 创建测试脚本
 
-测试脚本是存储在 `scripts/` 目录中的 JSON 文件。步骤中的 `command` 会直接发送给游戏端处理器。`configure_connection`、`connection_status`、`restart_server` 等 Node.js 工具需单独调用，不能作为 JSON 测试步骤；完整说明见 [测试脚本指南](scripts/README.md)。
+测试脚本是存储在 `scripts/` 目录中的 JSON 文件，也支持绝对路径。旧 `command/params/wait` 格式保持兼容；新增 `expect` 断言、`until` 状态等待、`cleanup` 清理及参数化 `args`。结果保留旧统计并增加 `passed`、失败列表、检查报告、增量日志和完整 JSON 文件路径；失败同时返回 MCP 工具错误。完整格式、日志边界和调用方法见 [测试脚本指南](scripts/README.md)。`configure_connection`、`connection_status`、`restart_server` 等 Node.js 工具仍需单独调用。
 
 ```json
 {
