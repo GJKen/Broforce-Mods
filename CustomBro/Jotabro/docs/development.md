@@ -17,9 +17,9 @@
 | `src/TimeStop/` | 行动许可、世界冻结、材质时钟、伤害帧及过关触发 |
 | `src/TimeStop/Visuals/` | 白圈、原生扭曲、调色、保色和回收 |
 | `aseprite-source/` | 正式 Aseprite 分层源稿 |
-| `_Mod/` | 完整运行目录，共 28 个文件 |
+| `_Mod/` | 完整运行目录，共 29 个文件 |
 | `Release/` | 当前安装包、展开目录和安装说明 |
-| `tools/` | 构建、素材导出、版本信息及着色器生成 |
+| `tools/` | 构建、素材导出、版本信息及着色器生成；正式工具按白名单保留，其余本地脚本统一忽略 |
 
 依赖 .NET Framework 3.5 编译器、Aseprite、BroMakerLib 2.6.2、RocketLib 2.4.4、Harmony 和 Unity Mod Manager。游戏及框架程序集由本机安装提供，不随角色发布。
 
@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 
 ### 版本与发布文件
 
-`_Mod/gz.jotabro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 在普通构建与工程编译前生成本地 `bin/AssemblyInfo.g.cs`，该文件不提交。1.0.4 对应程序集和文件版本 `1.0.4.0`，产品版本 `1.0.4`。
+`_Mod/gz.jotabro.mod.json` 是版本来源。`tools/Update-AssemblyInfo.ps1` 在普通构建与工程编译前生成本地 `bin/AssemblyInfo.g.cs`，该文件不提交。1.0.6 对应程序集和文件版本 `1.0.6.0`，产品版本 `1.0.6`。
 
 部署前终止 Broforce 并确认退出，再直接复制完整 `_Mod/` 到当前配置的 `UMM/BroMaker_Storage/GJKen-Jotabro/`。DLL、JSON、图像、映射、声音和着色器须配套更新，文件清单见[安装包内容](../Release/README.md#安装包内容)。
 
@@ -62,7 +62,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 
 `archive/`、`materials/` 和本地 `docs/history.md` 的原始正文与文件名保留，只将其所在项目根映射到新目录；历史绝对路径按首行映射查找。一次性工具读取旧稿时仍使用归档原名。第三方 `角色参考/` 原素材不随角色更名改写。本地排除规则同步到新路径，材料不会因改名扩大提交范围。
 
+原 `README.md`、`README.en.md` 的逐版本验证段落，以及本指南中的历史构建数量和更名验证记录，归入本地 `materials/history/versions.md`。公开指南保留当前行为、必要验证结论与未验边界；历史材料由本地排除规则忽略。
+
 着色器内部使用 `Jotabro/` 名称与 `jotabro-clock-` 资源标识，私有常量缓冲区为 `JotabroClockCB`；该绑定保持与原生名称等长，保留着色器程序偏移及指令。
+
+## 专属战役
+
+`_Mod/Jotabro's Vengeance.bfc` 是随角色发布的三关战役，地图署名 Airmongsity。`Jotabro.json` 的 `unlockConfig.method` 为 `UnlockLevel`，相对路径指向该文件；BroMaker 的角色详情页负责显示与启动地图，角色自身无需新增加载代码。
+
+BroMaker 2.6.2 在解锁方式或地图相对路径变化时重新建立角色的解锁状态。从原先默认可用的旧版升级到地图解锁，会重新锁定角色并要求通关战役；已采用同一解锁方式与路径的版本会保留已完成的解锁记录。由旧名 Jotaro 迁移时，旧角色 ID 的记录也不会自动转入 Jotabro。
+
+每关追加 `BroMaker - Force Custom Bro` 动作，指定 `ForcedBros=["Jotabro"]`、`EnableForced=true`、`RunAtLevelStart=true`。仅第三关追加 `LevelSuccess` 触发器，执行 `BroMaker - Play Custom Bro Cutscene`（`broName="Jotabro"`）及原生 `LevelEndSuccess`，兼顾首次解锁和已解锁后的重玩退出。前两关不含解锁动作。
+
+自定义动作通过 RocketLib 的 `WeatherActionInfo` 编码保存；修改动作名称或角色 ID 时须同步地图。地形、敌人、机关、原有关卡设置及触发器沿用原地图；构建脚本将 `.bfc` 与其他运行文件一起打包，独立的原始地图不参与覆盖。
 
 ## 普通攻击、绳索与搬运
 
@@ -206,9 +218,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1
 
 源稿为 192×224、单帧前后两层，分别导出 `intro-portrait.png` 和 `intro-stand.png`。`IntroPortrait` 在原生贴图绑定后复制本体材质、创建独立网格；延迟 0.35 秒后，用 0.95 秒控制后景淡入并向左移动 24 源稿像素。
 
+角色详情页从 `intro-portrait.png` 与 `intro-stand.png` 读取透明图层，在内存中按承太郎前景、白金之星后景合成临时菜单纹理；发布包不包含重复的合成 PNG。介绍仍使用独立网格播放分层动画。
+
 本体始终在前，前后景使用相同排序号，后景世界 Z 固定为本体加 0.001，避免入场倾斜改变遮挡。渐入通过顶点 alpha 保留原版材质混合及退场淡出；跳过、播放结束或清理时只释放自有对象、材质和网格。
 
-`HasHarmonyPatch=true` 使 BroMaker 加载程序集时安装钩子；介绍仅作用于 Jotabro 专用贴图，未生成角色也可菜单回放。首次解锁生成自动播放，已有解锁记录不重置。
+`HasHarmonyPatch=true` 使 BroMaker 加载程序集时安装钩子；介绍仅作用于 Jotabro 专用贴图，未生成角色也可菜单回放。首次生成时的介绍由下述兼容入口处理；升级时的解锁变化见[专属战役](#专属战役)。
 
 `FirstSpawnIntro` 在 `StoredHero.LoadBro` 返回 Jotabro 且 `LoadHero.playCutscene` 已置位时，按当前变体调用原介绍入口并消费标记，避开 BroMaker 2.6.2 随后的 `CustomHero` 错误转型。兼容逻辑随角色包发布；普通重生及其他角色不接管。最低框架版本改为已使用 `ICustomHero` 读取此变体的版本后可移除。
 
@@ -228,10 +242,11 @@ python .\tools\Build-WorldShaders.py '游戏StreamingAssets目录'
 
 | 范围 | 已有覆盖 | 边界 |
 | --- | --- | --- |
-| 1.0.4 墙体时停 | 82 项离线检查通过；1.0.3 原生墙体在时停中升高 32 的问题已复现，1.0.4 时停前后生成的墙体保持原高度，恢复后正常升起；28 个运行文件与发布包及部署目录一致 | 本机离线受控样本，未覆盖完整首领战或双端联机 |
-| GR666 大手雷 | 使用 `MechGrenadeHole.bigGrenade` 原生预制体，时停前生成及停时玩家近身生成的手雷引信、位置均不变，恢复后正常爆炸；1.0.3 与 1.0.4 样本均未复现提前爆炸 | 用户报告的提前爆炸原因尚未确认；未验受攻击、链式爆炸或联机场景 |
-| 1.0.3 更名与动作命名 | 12 套离线回归通过；41 份 Aseprite 原始内容未变；动作源稿和预览共 38 个文件改为英文动作名加中文动作名，构建、打包及部署文件一致 | 本轮未启动游戏，不扩大历史实机验收范围 |
-| 构建与发行 | 1.0.2 编译打包、版本属性、28 个运行文件与安装包一致性核对 | 不代表玩法验收 |
+| 构建与发行 | 当前 1.0.6 已完成编译打包、版本属性及 29 个运行文件与发布包和部署目录的一致性核对 | 不代表玩法验收 |
+| 专属战役 | 游戏原生 XML 解析与压缩往返通过；更新后的三关仅追加角色指定与最终解锁触发器，原内容一致 | 静态验证；选角、切关、通关解锁、重玩及升级流程需实测 |
+| 菜单立绘 | 双人合图与前后景像素合成一致；已核对当前 BroMaker 菜单入口 | 静态验证；菜单实际显示待实测 |
+| 墙体时停 | 既有离线检查与本机原生墙体受控样本确认，时停前后生成的墙体保持原高度，恢复后正常升起 | 未覆盖完整首领战或双端联机 |
+| GR666 大手雷 | 既有 `MechGrenadeHole.bigGrenade` 原生预制体样本中，时停前生成及停时玩家近身生成的手雷引信、位置均不变，恢复后正常爆炸；未复现提前爆炸 | 用户报告的提前爆炸原因尚未确认；未验受攻击、链式爆炸或联机场景 |
 | 首次介绍兼容 | 离线回归覆盖旧转型失败、当前变体播放、标记消费、普通重生与其他角色；本机离线临时首次使用标记经正常出生流程触发一次 Jotabro 介绍，普通重生未重复，角色存活且出生标记清理完成 | 未验全新存档解锁或联机；模拟跳过额外加入的 P2 已移除，不计为单人输入验收 |
 | 搬运核心 | 本机 20 种真实 prefab，经游戏输入层逐项完成存活抱起、随行、主动放下及时间恢复 | 受控平台；未替代完整自然关卡或双端同步 |
 | 搬运动作与筛选 | 两种按键顺序、跑步、冲刺、低顶蹲行、正面爬梯、自然结束释放；尸体及真实重型近邻未遮挡合法目标 | 动作和特殊状态使用代表样本，未覆盖所有组合；被穿刺筛选为离线检查 |

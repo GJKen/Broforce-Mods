@@ -19,7 +19,7 @@ $references = @(
     [string]$settings.BroMakerLibPath,
     [string]$settings.RocketLibPath
 )
-foreach ($module in @('UnityEngine', 'UnityEngine.CoreModule', 'UnityEngine.AssetBundleModule', 'UnityEngine.AnimationModule',
+foreach ($module in @('UnityEngine', 'UnityEngine.CoreModule', 'UnityEngine.ImageConversionModule', 'UnityEngine.AssetBundleModule', 'UnityEngine.AnimationModule',
     'UnityEngine.AudioModule', 'UnityEngine.IMGUIModule', 'UnityEngine.ParticleSystemModule',
     'UnityEngine.ParticlesLegacyModule', 'UnityEngine.PhysicsModule', 'UnityEngine.TextRenderingModule')) {
     $references += Join-Path $managedPath ($module + '.dll')
@@ -53,6 +53,7 @@ if (Test-Path -LiteralPath $obsoleteSlots) { Remove-Item -LiteralPath $obsoleteS
 $packageSounds = Join-Path $packageRoot 'sounds'
 New-Item -ItemType Directory -Force -Path $packageSounds | Out-Null
 Copy-Item -LiteralPath $outputPath, (Join-Path $contentRoot 'Jotabro.json'),
+    (Join-Path $contentRoot "Jotabro's Vengeance.bfc"),
     (Join-Path $contentRoot 'gz.jotabro.mod.json'),
     (Join-Path $contentRoot 'avatar.png'),
     (Join-Path $contentRoot 'stand-avatar.png'),
@@ -85,6 +86,8 @@ foreach ($legacySound in @('time-stop.wav', 'time-resume.wav')) {
     if (Test-Path -LiteralPath $legacyPath) { Remove-Item -LiteralPath $legacyPath -Force }
 }
 foreach ($legacyRoot in @($contentRoot, $packageRoot)) {
+    $legacyMenuPortrait = Join-Path $legacyRoot 'intro-menu.png'
+    if (Test-Path -LiteralPath $legacyMenuPortrait) { Remove-Item -LiteralPath $legacyMenuPortrait -Force }
     $legacyPickup = Join-Path $legacyRoot 'mook-pickup.png'
     if (Test-Path -LiteralPath $legacyPickup) { Remove-Item -LiteralPath $legacyPickup -Force }
     $legacyPunch = Join-Path $legacyRoot 'sprite-punch-patch.png'

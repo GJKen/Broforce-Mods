@@ -25,6 +25,7 @@
     <Reference Include="UnityModManager"><HintPath>$(UnityModManagerPath)\UnityModManager.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(BroforceManagedPath)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(BroforceManagedPath)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(BroforceManagedPath)\UnityEngine.ImageConversionModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.AssetBundleModule"><HintPath>$(BroforceManagedPath)\UnityEngine.AssetBundleModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.AnimationModule"><HintPath>$(BroforceManagedPath)\UnityEngine.AnimationModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.AudioModule"><HintPath>$(BroforceManagedPath)\UnityEngine.AudioModule.dll</HintPath><Private>False</Private></Reference>
@@ -56,6 +57,7 @@
     <Compile Include="src\Stand\StandVoiceEnvelope.cs" />
     <Compile Include="src\Animation\JotabroAnimation.cs" />
     <Compile Include="src\Animation\IntroPortrait.cs" />
+    <Compile Include="src\Animation\MenuPortrait.cs" />
     <Compile Include="src\Animation\FirstSpawnIntro.cs" />
     <Compile Include="src\Animation\ZiplineAttackState.cs" />
     <Compile Include="src\Animation\MookPickupState.cs" />
@@ -71,6 +73,7 @@
     <Compile Include="src\TimeStop\Visuals\TimeStopVisual.cs" />
     <Compile Include="src\TimeStop\Visuals\TimeStopWave.cs" />
     <None Include="_Mod\Jotabro.json" />
+    <None Include="_Mod\Jotabro's Vengeance.bfc" />
     <None Include="_Mod\gz.jotabro.mod.json" />
     <None Include="_Mod\sounds\time-resume.wav" />
     <None Include="_Mod\sounds\time-stop-cancel.wav" />

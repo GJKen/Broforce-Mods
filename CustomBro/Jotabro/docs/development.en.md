@@ -17,9 +17,9 @@ This guide covers the build process, code entry points, and implementation const
 | `src/TimeStop/` | Movement permits, world freezing, material clocks, damage-frame bookkeeping, and level-end triggers |
 | `src/TimeStop/Visuals/` | White rings, native distortion, color grading, player-color preservation, and recovery |
 | `aseprite-source/` | Production Aseprite layered sources |
-| `_Mod/` | Complete runtime folder, containing 28 files |
+| `_Mod/` | Complete runtime folder, containing 29 files |
 | `Release/` | Current archive, unpacked package, and installation instructions |
-| `tools/` | Building, artwork export, version metadata, and shader generation |
+| `tools/` | Building, artwork export, version metadata, and shader generation; official tools use an allowlist, while other local scripts are ignored |
 
 Dependencies are the .NET Framework 3.5 compiler, Aseprite, BroMakerLib 2.6.2, RocketLib 2.4.4, Harmony, and Unity Mod Manager. Game and framework assemblies come from the local installation and are not distributed with the character.
 
@@ -43,7 +43,7 @@ To export artwork separately with a specific Aseprite executable:
 
 ### Version and release files
 
-`_Mod/gz.jotabro.mod.json` is the version source. `tools/Update-AssemblyInfo.ps1` generates the local `bin/AssemblyInfo.g.cs` before both the standard build and project compilation; the generated file is not committed. Version 1.0.4 maps to assembly/file version `1.0.4.0` and product version `1.0.4`.
+`_Mod/gz.jotabro.mod.json` is the version source. `tools/Update-AssemblyInfo.ps1` generates the local `bin/AssemblyInfo.g.cs` before both the standard build and project compilation; the generated file is not committed. Version 1.0.6 maps to assembly/file version `1.0.6.0` and product version `1.0.6`.
 
 Before deployment, terminate Broforce and confirm that it has exited, then directly copy the complete `_Mod/` folder to the active configuration's `UMM/BroMaker_Storage/GJKen-Jotabro/`. Update the DLL, JSON files, images, mappings, audio, and shaders together. See [package contents](../Release/README.en.md#package-contents).
 
@@ -62,7 +62,19 @@ Version 1.0.3 uses `JotabroMod.Jotabro` and updates the hero preset, character J
 
 Original contents and filenames in `archive/`, `materials/` and the local `docs/history.md` are retained under the new project root. Resolve historical absolute paths using the first mapping above. One-time tools still use the original names when reading archived artwork. Third-party reference assets under `角色参考/` retain their original names. Local exclusion rules follow the directory move without expanding the publication scope.
 
+Per-version validation paragraphs formerly in `README.md` and `README.en.md`, together with historical build counts and rename checks from this guide, are retained locally in `materials/history/versions.md`. Public guides retain current behavior, necessary validation results, and unverified limits. Local exclusion rules keep the historical material out of commits.
+
 Shader resources use `Jotabro/` names, `jotabro-clock-` bundle identifiers and the private constant buffer `JotabroClockCB`. The buffer binding retains the native name's length to preserve program offsets and instructions.
+
+## Custom campaign
+
+`_Mod/Jotabro's Vengeance.bfc` is the included three-level campaign, credited to Airmongsity. `Jotabro.json` uses `unlockConfig.method="UnlockLevel"` and a relative path to this file. BroMaker's character details menu displays and starts the campaign; the character needs no additional loading code.
+
+BroMaker 2.6.2 recreates a character's unlock state when its unlock method or relative map path changes. Upgrading from an older version that was immediately available to campaign unlocking locks the character again and requires campaign completion. Versions already using the same unlock method and path retain completed unlock records. Records under the former Jotaro character ID do not migrate to Jotabro automatically.
+
+Each level adds a `BroMaker - Force Custom Bro` action with `ForcedBros=["Jotabro"]`, `EnableForced=true`, and `RunAtLevelStart=true`. Only the third level adds a `LevelSuccess` trigger, executing `BroMaker - Play Custom Bro Cutscene` with `broName="Jotabro"` and a native `LevelEndSuccess` action. This supports both first-time unlocking and exiting replays after unlocking. The first two levels contain no unlock action.
+
+RocketLib saves custom actions through its `WeatherActionInfo` encoding. Update the map when changing action names or the character ID. Terrain, enemies, objects, existing level settings and triggers retain their original contents. The build script packages the `.bfc` with the other runtime files without overwriting the separate original campaign.
 
 ## Normal attacks, ziplines, and carrying
 
@@ -206,9 +218,11 @@ Both portrait sources have been shifted down 1 pixel. Lives and the player name 
 
 The source is a single 192×224 frame with foreground and background layers exported as `intro-portrait.png` and `intro-stand.png`. After the native texture is bound, `IntroPortrait` copies Jotabro's material and creates its own mesh. Following a 0.35-second delay, the background fades in and moves left by 24 source pixels over 0.95 seconds.
 
+The details page reads the transparent `intro-portrait.png` and `intro-stand.png` layers and composites them into a temporary menu texture in memory, with Jotabro in front of Star Platinum. The release package contains no duplicate composite PNG. The introduction keeps its separate layered animation mesh.
+
 Jotabro remains in front. Both layers use the same sorting order, while the background's world Z stays at Jotabro's Z plus 0.001, preventing entrance tilt from reversing occlusion. Vertex alpha preserves native material blending and exit fading. Skipping, finishing, or cleaning up releases only the component's own objects, materials, and mesh.
 
-`HasHarmonyPatch=true` lets BroMaker install hooks when loading the assembly. The introduction hook only targets Jotabro's dedicated texture, so menu replay works before a character instance has spawned. It plays automatically on the first unlocked spawn and does not reset existing unlock records.
+`HasHarmonyPatch=true` lets BroMaker install hooks when loading the assembly. The introduction hook only targets Jotabro's dedicated texture, so menu replay works before a character instance has spawned. The compatibility entry point below handles first-spawn introductions. See [custom campaign](#custom-campaign) for unlock changes during upgrades.
 
 When `StoredHero.LoadBro` returns Jotabro with `LoadHero.playCutscene` set, `FirstSpawnIntro` calls the native custom-introduction entry point for the current variant and consumes the flag before BroMaker 2.6.2's invalid `CustomHero` cast. This compatibility ships in the character package and leaves ordinary respawns and other characters alone. Remove it once the minimum framework version reads this variant through `ICustomHero`.
 
@@ -228,10 +242,11 @@ Compilation, static checks, controlled gameplay samples, and full acceptance are
 
 | Area | Existing coverage | Limits |
 | --- | --- | --- |
-| 1.0.4 wall time stop | 82 offline checks pass; reproduced a native wall rising by 32 during time stop in 1.0.3; walls spawned before and during time stop retain their height in 1.0.4 and resume opening afterward; all 28 runtime files match the package and deployment | Controlled local offline samples; full boss fights and two-client multiplayer not covered |
-| GR666 large grenades | Native `MechGrenadeHole.bigGrenade` prefabs spawned before time stop and near the player during time stop retain their fuse and position, then explode after recovery; early explosions were not reproduced in either 1.0.3 or 1.0.4 | Cause of the reported early explosion remains unconfirmed; attacks, chain reactions and multiplayer were not tested |
-| 1.0.3 project and animation rename | 12 offline regression scripts pass; all 41 Aseprite sources retain their original contents; 38 animation sources/previews use English-action plus Chinese-action names; build, package and deployed files match | No game session was run for this change; earlier gameplay acceptance is not expanded |
-| Build and release | 1.0.2 compilation/packaging, version attributes, and consistency of 28 runtime files with the archive | Not gameplay acceptance |
+| Build and release | Current version 1.0.6 has passed compilation, packaging, version-attribute checks, and consistency checks for all 29 runtime files against the archive and deployment | Not gameplay acceptance |
+| Custom campaign | Native XML deserialization and compression round trips pass; the three updated levels retain their original contents with only forced character selection and final unlock triggers added | Static validation; spawning, level transitions, unlocking, replay, and upgrades need gameplay testing |
+| Menu portrait | Combined portrait matches the foreground/background pixel composition; verified the installed BroMaker menu entry point | Static validation; actual menu rendering needs gameplay testing |
+| Wall time stop | Earlier offline checks and controlled local native-wall samples confirm that walls spawned before and during time stop retain their height and resume opening afterward | Full boss fights and two-client multiplayer not covered |
+| GR666 large grenades | Earlier native `MechGrenadeHole.bigGrenade` prefab samples spawned before time stop and near the player during time stop retain their fuse and position, then explode after recovery; early explosions were not reproduced | Cause of the reported early explosion remains unconfirmed; attacks, chain reactions and multiplayer were not tested |
 | First-spawn introduction compatibility | Offline regression covers the legacy cast failure, selected variant, flag consumption, ordinary respawns, and other characters; a temporary local offline first-use marker triggered one Jotabro introduction through normal spawning, with no repeat on ordinary respawn, a living character, and cleared spawn flags | Fresh-save unlocking and multiplayer untested; an extra P2 joined during simulated skipping and was removed, so that input is not single-player acceptance |
 | Core carrying | 20 real local prefabs, individually driven through game input for living pickup, following, manual release, and time resumption | Controlled platform; does not replace full natural levels or two-client synchronization |
 | Carrying movement and selection | Both input orders, running, dashing, low-ceiling crouch walking, forward-facing ladders, and release at natural ending; corpses and real heavy enemies nearby did not mask eligible targets | Representative movement/special-state samples, not every combination; impaled-target filtering checked offline |

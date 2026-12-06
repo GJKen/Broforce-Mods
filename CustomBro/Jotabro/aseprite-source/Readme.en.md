@@ -80,4 +80,6 @@ The time-stop charge icon source is 16×16 and exports to `_Mod/special-time-sto
 
 `04_贴图/jotabro_登场立绘.aseprite` is a single 192×224 frame with separate `承太郎_前景` (Jotabro foreground) and `白金之星_后景` (Star Platinum background) layers. They export as `intro-portrait.png` and `intro-stand.png`. Pixels and final placement are stored in the source; code controls the fade, 24-pixel movement to the left, and layer occlusion.
 
+The CUSTOM BROS details page composites these two transparent PNGs into a temporary runtime texture, with Star Platinum behind Jotabro. The exporter does not produce a duplicate composite image.
+
 See [Star Platinum sources](05_替身_白金之星/Readme.en.md) for stand animation frame counts, atlas placement, and runtime conditions.

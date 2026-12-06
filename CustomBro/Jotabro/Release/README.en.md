@@ -4,16 +4,18 @@
 
 Assets provided by Discord user **@tongli0800**.
 
-Character version **1.0.4**, by **GJKen**. Requires Unity Mod Manager, RocketLib, Harmony, and BroMaker 2.6.2, using mutually compatible framework versions.
+Character version **1.0.6**, by **GJKen**. Requires Unity Mod Manager, RocketLib, Harmony, and BroMaker 2.6.2, using mutually compatible framework versions.
 
 ## Installation and updates
 
 1. Close Broforce and confirm that its process has exited.
 2. Extract `Jotabro.zip`. Copy the entire `UMM/BroMaker_Storage/GJKen-Jotabro/` folder from the archive into your active game configuration's `UMM/BroMaker_Storage/`, replacing the existing character folder. A standard installation can also use the `BroMaker_Storage/` directory actually read by BroMaker.
 3. When updating from an older version, remove leftover `sprite-punch-patch.png`, `mook-pickup.png`, `time-stop.wav`, and `time-resume.wav` files from the character folder's root. Current audio is in `sounds/`; keep the current `sprite-patch.png` and `mook-pickup.txt`.
-4. Start the game and select `Jotabro` in the BroMaker menu.
+4. Start the game, open **CUSTOM BROS** from the main menu, select `Jotabro`, and choose **PLAY UNLOCK LEVEL** to play the included three-level campaign **Jotabro's Vengeance**. Completing the third level unlocks Jotabro for normal gameplay. The campaign remains available for replay afterward.
 
-When upgrading from Jotaro, rename the existing `GJKen-Jotaro` folder to `GJKen-Jotabro`, copy the complete new package over it, and remove `Jotaro.dll`, `Jotaro.json` and `gz.jotaro.mod.json` to prevent duplicate loading. This rename uses a new character ID; existing unlock records and selection settings are not rewritten. Select Jotabro after installation.
+Upgrading from an older Jotabro version that was immediately available locks the character again because BroMaker detects the changed unlock method. Complete the included campaign to unlock him. This update changes the campaign filename and unlock path to `Jotabro's Vengeance.bfc`, so completed records tied to the previous path do not carry over. Later updates retain completed records while the unlock method and map path stay unchanged.
+
+When upgrading from Jotaro, rename the existing `GJKen-Jotaro` folder to `GJKen-Jotabro`, copy the complete new package over it, and remove `Jotaro.dll`, `Jotaro.json` and `gz.jotaro.mod.json` to prevent duplicate loading. The character ID has changed, so the former character's unlock records and selection settings do not migrate automatically. Unlock Jotabro using the steps above.
 
 The resulting layout should be:
 
@@ -23,6 +25,7 @@ BroMaker_Storage/
    ├─ Jotabro.dll
    ├─ Jotabro.json
    ├─ gz.jotabro.mod.json
+   ├─ Jotabro's Vengeance.bfc
    ├─ *.png
    ├─ sprite-parts.txt
    ├─ gun-parts.txt
@@ -33,15 +36,16 @@ BroMaker_Storage/
       └─ *.assetbundle
 ```
 
-Copy the DLL, both JSON files, all images, mappings/timings, audio, and shaders together. You do not need to replace the original Neo or Aquabro.
+Copy the DLL, both JSON files, the campaign, all images, mappings/timings, audio, and shaders together. The campaign is credited to **Airmongsity** and ships with the character; no separate copy in the game's `Levels/` folder is required. You do not need to replace the original Neo or Aquabro.
 
 ## Package contents
 
-The character folder contains **28 runtime files**:
+The character folder contains **29 runtime files**:
 
 | Location | Required files |
 | --- | --- |
 | Program and configuration (3) | `Jotabro.dll`, `Jotabro.json`, `gz.jotabro.mod.json` |
+| Custom campaign (1) | `Jotabro's Vengeance.bfc`, containing three levels |
 | Images (8) | `avatar.png`, `stand-avatar.png`, `intro-portrait.png`, `intro-stand.png`, `sprite-patch.png`, `gun-patch.png`, `special-time-stop.png`, `star-platinum.png` |
 | Mappings and timings (3) | `sprite-parts.txt`, `gun-parts.txt`, `mook-pickup.txt` |
 | `sounds/`: time stop (5) | `time-stop-cast-1.wav`, `time-stop-cast-2.wav`, `time-stop.wav`, `time-resume.wav`, `time-stop-cancel.wav` |
@@ -50,4 +54,4 @@ The character folder contains **28 runtime files**:
 
 `bin/` and `obj/` are build and test directories, not installation content. The archive does not include game assemblies, framework dependency DLLs, PDB files, or compiler caches.
 
-Gameplay, adjustable settings, and validation scope are maintained in the project's main README and its linked guides.
+The custom campaign and menu portrait have passed compilation, packaging, and static checks. Actual menu rendering, character spawning, level transitions, unlocking, replay, and upgrades still need gameplay testing. Gameplay, adjustable settings, and detailed validation scope are maintained in the project's main README and its linked guides.

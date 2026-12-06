@@ -4,16 +4,18 @@
 
 素材来自 Discord 用户 **@tongli0800**。
 
-角色版本 **1.0.4**，作者 **GJKen**。需要 Unity Mod Manager、RocketLib、Harmony 和 BroMaker 2.6.2，并使用相互兼容的框架版本。
+角色版本 **1.0.6**，作者 **GJKen**。需要 Unity Mod Manager、RocketLib、Harmony 和 BroMaker 2.6.2，并使用相互兼容的框架版本。
 
 ## 安装与更新
 
 1. 关闭 Broforce，并确认游戏进程已退出。
 2. 解压 `Jotabro.zip`，把包内 `UMM/BroMaker_Storage/GJKen-Jotabro/` 整个文件夹复制到当前游戏配置的 `UMM/BroMaker_Storage/`，覆盖已有角色目录。普通安装也可使用 BroMaker 实际读取的 `BroMaker_Storage/`。
 3. 从旧版更新时，移除角色目录根部遗留的 `sprite-punch-patch.png`、`mook-pickup.png`、`time-stop.wav` 和 `time-resume.wav`。当前音频位于 `sounds/`；保留现用的 `sprite-patch.png` 和 `mook-pickup.txt`。
-4. 启动游戏，在 BroMaker 菜单中选择 `Jotabro`。
+4. 启动游戏，从主菜单进入 **CUSTOM BROS**，选择 `Jotabro`，点击 **PLAY UNLOCK LEVEL** 游玩附带的三关战役 **Jotabro's Vengeance**。完整通关第三关后解锁承太郎，随后可在正常游戏中使用；解锁后仍可重玩地图。
 
-从旧名 Jotaro 升级：先将已有的 `GJKen-Jotaro` 目录改为 `GJKen-Jotabro`，再覆盖完整新包，并移除旧的 `Jotaro.dll`、`Jotaro.json` 和 `gz.jotaro.mod.json`，避免新旧角色重复加载。本次使用新的角色 ID，不改写旧解锁记录或选角设置；安装后重新选择 Jotabro。
+从原先直接可用的旧版 Jotabro 更新时，BroMaker 会因解锁方式变化重新锁定角色，需要通关附带战役。本次将地图解锁路径改为 `Jotabro's Vengeance.bfc`，此前完成的解锁记录不会迁移，需通关新地图解锁；后续版本在解锁方式和地图路径不变时保留已完成的解锁记录。
+
+从旧名 Jotaro 升级：先将已有的 `GJKen-Jotaro` 目录改为 `GJKen-Jotabro`，再覆盖完整新包，并移除旧的 `Jotaro.dll`、`Jotaro.json` 和 `gz.jotaro.mod.json`，避免新旧角色重复加载。角色 ID 已改变，旧角色的解锁记录与选角设置不会自动迁移；安装后按上述流程解锁 Jotabro。
 
 最终目录应为：
 
@@ -23,6 +25,7 @@ BroMaker_Storage/
    ├─ Jotabro.dll
    ├─ Jotabro.json
    ├─ gz.jotabro.mod.json
+   ├─ Jotabro's Vengeance.bfc
    ├─ *.png
    ├─ sprite-parts.txt
    ├─ gun-parts.txt
@@ -33,15 +36,16 @@ BroMaker_Storage/
       └─ *.assetbundle
 ```
 
-DLL、两份 JSON、全部图像、映射／时长文件、声音和着色器必须配套复制。无需覆盖原版尼奥或 Aquabro。
+DLL、两份 JSON、地图、全部图像、映射／时长文件、声音和着色器必须配套复制。地图署名 **Airmongsity**，已随角色包提供，无需另行复制到游戏 `Levels/`。无需覆盖原版尼奥或 Aquabro。
 
 ## 安装包内容
 
-角色文件夹共 **28 个运行文件**：
+角色文件夹共 **29 个运行文件**：
 
 | 位置 | 必需文件 |
 | --- | --- |
 | 程序与配置（3） | `Jotabro.dll`、`Jotabro.json`、`gz.jotabro.mod.json` |
+| 专属战役（1） | `Jotabro's Vengeance.bfc`，共三关 |
 | 图像（8） | `avatar.png`、`stand-avatar.png`、`intro-portrait.png`、`intro-stand.png`、`sprite-patch.png`、`gun-patch.png`、`special-time-stop.png`、`star-platinum.png` |
 | 映射及时长（3） | `sprite-parts.txt`、`gun-parts.txt`、`mook-pickup.txt` |
 | `sounds/`：时停（5） | `time-stop-cast-1.wav`、`time-stop-cast-2.wav`、`time-stop.wav`、`time-resume.wav`、`time-stop-cancel.wav` |
@@ -50,4 +54,4 @@ DLL、两份 JSON、全部图像、映射／时长文件、声音和着色器必
 
 `bin/`、`obj/` 为编译和测试目录，不用于安装。安装包不附带游戏程序集、框架依赖 DLL、PDB 或编译缓存。
 
-玩法、可调参数与验证范围由项目主 README 及其文档入口维护。
+专属地图与菜单立绘已完成编译打包和静态核对，实际菜单显示、选角、切关、通关解锁、重玩及升级流程仍需实测。玩法、可调参数与详细验证范围由项目主 README 及其文档入口维护。

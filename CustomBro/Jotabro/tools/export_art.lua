@@ -310,5 +310,5 @@ for _,part in ipairs({{'承太郎_前景','intro-portrait.png'},{'白金之星_�
  image:saveAs(app.fs.joinPath(output,part[2]))
 end
 intro:close()
-print('EXPORTED two static intro portrait layers; fade and movement are controlled in code')
+print('EXPORTED two static intro portrait layers for menu compositing and introduction animation')
 print('EXPORTED 231 body cells including pickup/carry ladder/run/dash/crouch, shared gun cells, four hero and two stand portraits, time-stop icon and 57 stand cells')

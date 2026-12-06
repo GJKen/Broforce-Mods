@@ -4,11 +4,15 @@
 
 Assets provided by Discord user **@tongli0800**.
 
-Current version: **1.0.4**, updated 2026-12-04. Jotabro is based on the original Neo and retains running, jumping, dashing, rolling, wall climbing, ladders, ziplines, and ledge flips. His main abilities are punches, Star Platinum's barrage, and time stop.
+Current version: **1.0.6**, updated 2026-12-06. Jotabro is based on the original Neo and retains running, jumping, dashing, rolling, wall climbing, ladders, ziplines, and ledge flips. His main abilities are punches, Star Platinum's barrage, and time stop.
 
 [Installation and updates](Release/README.en.md) · [Mechanics and development](docs/development.en.md) · [Character artwork](aseprite-source/Readme.en.md) · [Star Platinum artwork](aseprite-source/05_替身_白金之星/Readme.en.md)
 
-Version 1.0.3 renames the former Jotaro project to Jotabro throughout. Follow the installation guide to migrate an older installation and remove its old manifest, then select Jotabro in BroMaker.
+## Custom campaign and unlocking
+
+The package includes **Jotabro's Vengeance**, a three-level campaign credited to **Airmongsity**. Open **CUSTOM BROS** from the main menu, select **Jotabro**, and choose **PLAY UNLOCK LEVEL**. All three levels use Jotabro. Completing the third level plays his introduction and unlocks him; the first two levels do not unlock him early. This version uses campaign completion rather than a rescue count. The campaign remains available for replay after unlocking.
+
+Upgrading from an older Jotabro version that was immediately available locks the character again; complete this campaign to unlock him. This update changes the campaign filename and unlock path to `Jotabro's Vengeance.bfc`, so completed records tied to the previous path do not carry over. Later updates retain completed records while the unlock method and map path stay unchanged. For migration from the former Jotaro name, see [installation and updates](Release/README.en.md#installation-and-updates).
 
 ## Controls
 
@@ -112,16 +116,14 @@ To put the enemy down, first release both buttons, then press melee alone. If bo
 
 Star Platinum's portrait appears next to Jotabro's, switching between normal and attacking expressions. It dims when the stand is fully hidden. Lives, the player name, and the vehicle fuel bar sit outside both portraits.
 
-The introduction uses the title `Jotabro` and subtitle `Yare Yare DAZE`. Jotabro stays in the foreground while Star Platinum fades in behind him and moves left. It plays automatically on the first unlocked spawn and can be replayed from the character's details menu. The character package includes compatibility for BroMaker 2.6.2's first-spawn introduction.
+The introduction uses the title `Jotabro` and subtitle `Yare Yare DAZE`. Jotabro stays in the foreground while Star Platinum fades in behind him and moves left. The **CUSTOM BROS** details page directly shows the complete portrait of both characters. The introduction plays automatically on the first unlocked spawn and can be replayed from the character's details menu. The character package includes compatibility for BroMaker 2.6.2's first-spawn introduction.
 
 Set `beforeAwake.releaseEffectSpeed` in `Jotabro.json` to adjust time-stop recovery speed. The default is `1`, clamped to `0.25`–`4`. This changes both the recovery effect and the frozen recovery duration (0.25–4 seconds), without changing the 5-second movement phase or audio speed. Texture, layout, and configuration details are in the [development guide](docs/development.en.md#animation-portraits-and-hud).
 
 ## Validation scope and known issues
 
-Version 1.0.4 fixes `WallOfGuns` rising during time stop. All 82 offline world checks pass. Controlled local offline samples spawned native walls and GR666 large grenades before and during time stop: positions and fuses stayed frozen, then opening and explosions resumed after recovery. GR666 grenades exploding on their own during time stop were not reproduced; full boss fights and two-client multiplayer were not covered.
+The current package has passed compilation, packaging, native campaign parsing and compression round trips, comparison of all three levels, menu portrait pixel composition, and consistency checks for all 29 runtime files. The custom campaign and menu portrait have not been tested in game; character spawning, level transitions, unlocking, replay, and upgrades still need gameplay testing.
 
-Validation for the 1.0.3 rename covers artwork export, compilation, packaging, offline regressions and runtime-file consistency. No game session was run for that change.
+Earlier controlled gameplay samples cover the first-spawn introduction, carrying and some movement states for 20 enemy types, and time-stop recovery for native walls and GR666 large grenades. See the development guide's [validation scope](docs/development.en.md#validation-scope) for coverage and limits.
 
-Version 1.0.2 has been compiled, packaged, and checked for first-spawn introduction compatibility through offline regression tests and runtime-file consistency. A controlled local offline first-use sample confirmed that the introduction starts and an ordinary respawn does not repeat it, without resetting unlock saves. Earlier controlled local gameplay samples individually covered combination-input pickup, following, manual release, and time resumption for 20 enemy presets, with representative checks for crouch walking, ladders, natural release, and special states. See [validation scope](docs/development.en.md#validation-scope) for details.
-
-Full levels, bosses, two-client multiplayer, late joining, abnormal network conditions, and resummoning after vehicle exit still need gameplay testing. The reported issue of the introduction portrait replaying on rescue has no confirmed cause yet.
+Full levels, bosses, two-client multiplayer, late joining, abnormal network conditions, and resummoning after vehicle exit still need gameplay testing. Reported early GR666 grenade explosions were not reproduced, and the introduction portrait replaying on rescue has no confirmed cause yet.

@@ -1,6 +1,11 @@
 {
   "name": "Jotabro",
   "characterPreset": "Jotabro",
+  "unlockConfig": {
+    "method": "UnlockLevel",
+    "unlockLevelPath": "Jotabro's Vengeance.bfc",
+    "unlockLevelName": "Jotabro's Vengeance"
+  },
   "cutscene": {
     "heading": "Jotabro",
     "subtitle1": "Yare Yare DAZE",
