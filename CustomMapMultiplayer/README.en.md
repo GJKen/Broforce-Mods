@@ -6,7 +6,7 @@ Makes it easier to play Workshop maps together in the Steam version of Broforce,
 
 <a id="current-status"></a>
 
-Version **0.5.12**, world protocol **31**. Heroes use native projectiles and muzzle flashes; the extra muzzle RPC module has been removed. The repair passed controlled two-peer checks and user testing; see the [firing repair record (Chinese)](issues/ISSUES-2026-11-30-枪口闪光与实际发射对应.md). Both peers need matching versions.
+Version **0.5.17**, world protocol **35**. This release fixes boss-laser ground-impact bursts, beam visual timing, and eye-to-beam references. On 2026-12-06, the user confirmed that the red boss laser and ground-impact bursts worked in gameplay. Recent flesh regeneration and destruction effects, bone worm, boss fire rain, and fireball timing fixes remain; see the [issue record (Chinese)](issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes. Both peers need matching versions.
 
 ## Main Features
 
@@ -76,6 +76,7 @@ Fixes supported by recorded samples include:
 - Invisible captives after cage destruction, gun-emplacement driver-ejection differences, and spear endpoint and terminal-effect issues.
 - Desperabro's companions not ending their performance or updating their positions correctly for other players.
 - BroveHeart's skill failing to activate for other players, including when using the last charge.
+- Bone worm head/body divergence, flesh terrain regeneration and destruction effects, boss fire rain, and red boss-laser ground impacts, width, and eye glow.
 
 Each fix has a specific verification scope. See the [issue index](issues/README.en.md) and [world-sync review](materials/world-sync-coverage/recheck.md) for samples and limits.
 

@@ -16,7 +16,7 @@ namespace CustomMapMultiplayer
         private const float WorldRemoteCarSendInterval = 1f / 30f;
         private const float WorldRemoteCarBufferDelay = .1f;
         private const float WorldSpearSyncInterval = 1f / 60f;
-        private const int WorldProtocol = 31;
+        private const int WorldProtocol = 35;
         private const BindingFlags WorldFields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Dictionary<NID, WorldEntry> WorldEntries = new Dictionary<NID, WorldEntry>();
         private static readonly Dictionary<NID, WorldSnapshot> WorldPending = new Dictionary<NID, WorldSnapshot>();
@@ -66,6 +66,7 @@ namespace CustomMapMultiplayer
             internal short Input;
             internal float X, Y, VX, VY, Scale, Rotation, LifeTime, GroundHeight, SentAt;
             internal float PacketTime;
+            internal float ProjectileRateX, ProjectileRateY;
             internal int Row, Column;
             internal NID Parent, Pilot, ReviveSource;
             internal WorldFlags Flags;
@@ -94,6 +95,18 @@ namespace CustomMapMultiplayer
             internal NID Inseminator = NID.NoID;
             internal string StatusMaterial = "";
             internal float StatusReceivedAt;
+            internal bool WormSetup, WormActive;
+            internal float WormProgress, WormCenterX, WormCurveY, WormRadius, WormMinimum, WormDisappear;
+            internal int WormDirection;
+            internal bool RainingFire;
+            internal int RainColumn, RainCentre, RainDirection;
+            internal float RainHeight, RainCounter;
+            internal bool FleshRegenerating;
+            internal byte FleshFrame, FleshDirection, FleshRow, FleshHidden, FleshGrowing;
+            internal uint FleshEdges;
+            internal ushort FleshVisual, FleshRenderers;
+            internal float FleshDelay, FleshSideDelay;
+            internal Vector3 FleshSize, FleshCentre;
         }
 
         private struct WorldProjectileSample
@@ -138,6 +151,7 @@ namespace CustomMapMultiplayer
             internal bool HasProjectileSpawnClock;
             internal int ProjectileEarlyMotionSamples;
             internal float ProjectileCapturedAt;
+            internal Vector2 ProjectileCapturedPosition, ProjectileRate;
             internal float ProjectileSpawnTime, ProjectileSpawnStamp;
             internal Vector2 ProjectileCorrection;
             internal float ProjectileCorrectionAt, ProjectileCorrectionDuration;
@@ -149,6 +163,7 @@ namespace CustomMapMultiplayer
             internal WorldHitPresentation Presentation;
             internal WorldFlags PresentedFlags;
             internal int RegistrationFrame = -1, DoodadEffectRevision;
+            internal float WormCenterX, WormLerpFrom;
         }
 
         private static bool IsWorldSession()
@@ -297,6 +312,7 @@ namespace CustomMapMultiplayer
             PatchWorldHitPresentation();
             PatchWorldDoodads();
             PatchWorldPersistentStatus();
+            PatchWorldHellObjects();
             PatchMariachiSynchronization();
             PatchBroveHeartSynchronization();
             PatchWorldMethod(AccessTools.Method(typeof(RPCController), "SendRPC", null, null), "WorldBossReplayRpcPrefix", null);
@@ -688,6 +704,8 @@ namespace CustomMapMultiplayer
                 state.LifeTime = projectile.life;
                 // A scan before projectile.Update still sees the previous update's position.
                 if (entry.ProjectileCapturedAt > 0f) state.SentAt = entry.ProjectileCapturedAt;
+                state.ProjectileRateX = entry.ProjectileRate.x;
+                state.ProjectileRateY = entry.ProjectileRate.y;
             }
             var grenade = obj as Grenade;
             if (grenade != null) state.LifeTime = grenade.life;
@@ -696,6 +714,8 @@ namespace CustomMapMultiplayer
             CaptureWorldSpecialHitState(obj, state);
             CaptureWorldBurnState(obj, state);
             CaptureWorldDoodadState(obj, state);
+            CaptureWorldHellState(entry, state);
+            CaptureWorldFleshState(obj as AlienFleshBlock, state);
             if (entry.Last != null && (entry.Last.Flags & WorldFlags.Dead) != 0 &&
                 (state.Flags & WorldFlags.Dead) == 0) state.Life = ++entry.Life;
             return state;
@@ -706,7 +726,7 @@ namespace CustomMapMultiplayer
             return a == null || a.Owner != b.Owner || a.Flags != b.Flags || a.Life != b.Life ||
                 a.Health != b.Health || a.MaxHealth != b.MaxHealth || a.Facing != b.Facing ||
                 a.ArmourDamage != b.ArmourDamage || a.FireDamage != b.FireDamage || a.Invulnerable != b.Invulnerable || a.BossDamaged != b.BossDamaged ||
-                a.GunnerEjected != b.GunnerEjected || WorldDoodadChanged(a, b) ||
+                a.GunnerEjected != b.GunnerEjected || WorldDoodadChanged(a, b) || WorldHellCriticalChanged(a, b) || WorldFleshChanged(a, b) ||
                 WorldPersistentStatusChanged(a, b) ||
                 a.Electrified != b.Electrified || a.ParachuteActive != b.ParachuteActive ||
                 a.BurnDamage != b.BurnDamage || a.Oily != b.Oily || (a.BurnTime > 0f) != (b.BurnTime > 0f) ||
@@ -725,7 +745,7 @@ namespace CustomMapMultiplayer
                 a.BurnTime != b.BurnTime || a.BurnExplosion != b.BurnExplosion ||
                 a.PoseBlastX != b.PoseBlastX || a.PoseBlastY != b.PoseBlastY ||
                 a.PoseScaleY != b.PoseScaleY || a.PosePixel != b.PosePixel || a.PoseOffset != b.PoseOffset ||
-                a.PoseGunActive != b.PoseGunActive;
+                a.PoseGunActive != b.PoseGunActive || a.WormProgress != b.WormProgress || a.RainCounter != b.RainCounter || a.RainColumn != b.RainColumn;
         }
 
         private static void UpdateWorldStateSynchronization()
@@ -799,7 +819,7 @@ namespace CustomMapMultiplayer
                 if (obj.GetType() == typeof(RemoteControlExplosiveCar) && obj.health > 0) continue;
                 if (!IsWorldObject(obj) || !obj.IsMine || IsCaptiveWorldVillager(obj) ||
                     (!entry.Dirty && now < entry.CheckAt)) continue;
-                var moving = obj is Unit || entry.Transient || obj is FallingBlock && ((Block)obj).disturbed ||
+                var moving = obj is Unit || obj is BossSatanFloatingHead || obj is AlienFleshBlock || entry.Transient || obj is FallingBlock && ((Block)obj).disturbed ||
                     obj is Pickupable && obj.gameObject.activeInHierarchy;
                 entry.CheckAt = now + (moving ? WorldSendInterval : 0.5f);
                 var state = CaptureWorldState(entry);
@@ -941,6 +961,26 @@ namespace CustomMapMultiplayer
             {
                 w.Write(s.PickupType); w.Write(s.PickupDelay);
             }
+            if (s.Type == "AlienGiantSandWorm")
+            {
+                w.Write(s.WormSetup); w.Write(s.WormActive); w.Write(s.WormProgress);
+                w.Write(s.WormCenterX); w.Write(s.WormCurveY); w.Write(s.WormRadius);
+                w.Write(s.WormMinimum); w.Write(s.WormDisappear); w.Write(s.WormDirection);
+            }
+            if (s.Type == "BossSatanFloatingHead")
+            {
+                w.Write(s.RainingFire); w.Write(s.RainColumn); w.Write(s.RainCentre); w.Write(s.RainDirection);
+                w.Write(s.RainHeight); w.Write(s.RainCounter);
+            }
+            if (s.Type == "FireBall") { w.Write(s.ProjectileRateX); w.Write(s.ProjectileRateY); }
+            if (s.Type == "AlienFleshBlock")
+            {
+                w.Write(s.FleshRegenerating); w.Write(s.FleshFrame); w.Write(s.FleshDirection); w.Write(s.FleshRow);
+                w.Write(s.FleshHidden); w.Write(s.FleshGrowing); w.Write(s.FleshEdges); w.Write(s.FleshVisual); w.Write(s.FleshRenderers);
+                w.Write(s.FleshDelay); w.Write(s.FleshSideDelay);
+                w.Write(s.FleshSize.x); w.Write(s.FleshSize.y); w.Write(s.FleshSize.z);
+                w.Write(s.FleshCentre.x); w.Write(s.FleshCentre.y); w.Write(s.FleshCentre.z);
+            }
         }
 
         private static WorldSnapshot ReadWorldState(BinaryReader r)
@@ -980,6 +1020,26 @@ namespace CustomMapMultiplayer
             if ((s.Flags & WorldFlags.Pickup) != 0)
             {
                 s.PickupType = r.ReadInt32(); s.PickupDelay = r.ReadSingle();
+            }
+            if (s.Type == "AlienGiantSandWorm")
+            {
+                s.WormSetup = r.ReadBoolean(); s.WormActive = r.ReadBoolean(); s.WormProgress = r.ReadSingle();
+                s.WormCenterX = r.ReadSingle(); s.WormCurveY = r.ReadSingle(); s.WormRadius = r.ReadSingle();
+                s.WormMinimum = r.ReadSingle(); s.WormDisappear = r.ReadSingle(); s.WormDirection = r.ReadInt32();
+            }
+            if (s.Type == "BossSatanFloatingHead")
+            {
+                s.RainingFire = r.ReadBoolean(); s.RainColumn = r.ReadInt32(); s.RainCentre = r.ReadInt32(); s.RainDirection = r.ReadInt32();
+                s.RainHeight = r.ReadSingle(); s.RainCounter = r.ReadSingle();
+            }
+            if (s.Type == "FireBall") { s.ProjectileRateX = r.ReadSingle(); s.ProjectileRateY = r.ReadSingle(); }
+            if (s.Type == "AlienFleshBlock")
+            {
+                s.FleshRegenerating = r.ReadBoolean(); s.FleshFrame = r.ReadByte(); s.FleshDirection = r.ReadByte(); s.FleshRow = r.ReadByte();
+                s.FleshHidden = r.ReadByte(); s.FleshGrowing = r.ReadByte(); s.FleshEdges = r.ReadUInt32(); s.FleshVisual = r.ReadUInt16(); s.FleshRenderers = r.ReadUInt16();
+                s.FleshDelay = r.ReadSingle(); s.FleshSideDelay = r.ReadSingle();
+                s.FleshSize = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                s.FleshCentre = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             }
             return s;
         }
@@ -1043,16 +1103,22 @@ namespace CustomMapMultiplayer
         private static void ReceiveWorldStatesRPC(long epoch, byte[] bytes)
         {
             if (!AcceptWorldRpc(epoch)) return;
+            var rpc = RPCController.CurrentRPC;
             var stream = new MemoryStream(bytes);
             using (var reader = new BinaryReader(stream))
             {
                 while (stream.Position < stream.Length)
                 {
                     var state = ReadWorldState(reader);
-                    state.PacketTime = (float)RPCController.CurrentRPC.messageInfo.TimeStamp;
+                    state.PacketTime = (float)rpc.messageInfo.TimeStamp;
                     state.StatusReceivedAt = Time.time;
                     if (!IsWorldRpcObject(state.Id, state.Owner)) continue;
-                    if (!TryApplyWorldState(state) && WorldPending.Count < 4096)
+                    bool applied;
+                    // Native lifecycle replay can execute a nested RPC, whose Execute
+                    // clears CurrentRPC. Keep this packet's sender for the next state.
+                    try { applied = TryApplyWorldState(state); }
+                    finally { RPCController.CurrentRPC = rpc; }
+                    if (!applied && WorldPending.Count < 4096)
                     {
                         WorldSnapshot previous;
                         if (!WorldPending.TryGetValue(state.Id, out previous) || previous.Life < state.Life ||
@@ -1169,6 +1235,7 @@ namespace CustomMapMultiplayer
             ApplyWorldBurnState(obj, state);
             if (IsWorldBossPart(obj))
             {
+                ApplyWorldRainState(obj as BossSatanFloatingHead, state);
                 // Animated boss parts retain their native hierarchy and motion sync.
                 // Only confirmed health/lifecycle is replayed here, never Damage.
                 obj.health = state.Health; obj.maxHealth = state.MaxHealth;
@@ -1285,6 +1352,7 @@ namespace CustomMapMultiplayer
                     if ((state.Flags & WorldFlags.Disturbed) == 0) Map.AssignBlock(block, block.collumn, block.row);
                 }
                 block.disturbed = (state.Flags & WorldFlags.Disturbed) != 0;
+                ApplyWorldFleshState(block as AlienFleshBlock, state, entry.Last);
                 obj.transform.rotation = Quaternion.Euler(0f, 0f, state.Rotation);
             }
             obj.health = state.Health; obj.maxHealth = state.MaxHealth;
@@ -1303,6 +1371,7 @@ namespace CustomMapMultiplayer
                 entry.LerpFrom = new Vector2(state.X, state.Y);
             }
             ApplyWorldPose(entry, state);
+            ApplyWorldWormState(entry, state);
             return true;
         }
 
@@ -1445,6 +1514,9 @@ namespace CustomMapMultiplayer
                 var tank = unit as Tank;
                 if (tank != null) tank.facingDirection = state.Facing;
                 ApplyWorldPose(entry, state);
+                if (unit is AlienGiantSandWorm && state.WormSetup && state.WormActive)
+                    SetWorldWormPose((AlienGiantSandWorm)unit, Mathf.Lerp(entry.WormLerpFrom, state.WormProgress,
+                        Mathf.Clamp01((now - entry.ReceivedAt) / WorldSendInterval)));
             }
         }
 

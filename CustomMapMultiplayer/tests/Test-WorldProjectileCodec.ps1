@@ -22,12 +22,18 @@ $declarations = @(
     Read-Declaration $world 'private static NID ReadWorldId('
     Read-Declaration $world 'private static void WriteWorldState('
     Read-Declaration $world 'private static WorldSnapshot ReadWorldState('
+    Read-Declaration $world 'private static void ReceiveWorldStatesRPC('
     Read-Declaration $status 'private static void WriteWorldPersistentStatus('
     Read-Declaration $status 'private static void ReadWorldPersistentStatus('
 ) -join [Environment]::NewLine
 $fixture = @'
 using System;
 using System.IO;
+using System.Collections.Generic;
+class MessageInfo { public float TimeStamp; public int Sender; }
+class RPCObject { public MessageInfo messageInfo = new MessageInfo(); }
+static class RPCController { public static RPCObject CurrentRPC; }
+static class Time { public static float time; }
 struct SID { public byte AsByte; public SID(byte b){AsByte=b;} }
 struct PID { public int AsInt; public PID(int n){AsInt=n;} }
 struct NID {
@@ -40,6 +46,11 @@ struct Vector3 { public float x,y,z; public Vector3(float x,float y,float z){thi
 enum DamageType { Bullet }
 static class Fixture {
  __PRODUCTION__
+ static Dictionary<NID,WorldSnapshot> WorldPending=new Dictionary<NID,WorldSnapshot>();
+ static int applied;
+ static bool AcceptWorldRpc(long epoch){return RPCController.CurrentRPC!=null;}
+ static bool IsWorldRpcObject(NID id,int owner){return RPCController.CurrentRPC.messageInfo.Sender==owner;}
+ static bool TryApplyWorldState(WorldSnapshot state){applied++;RPCController.CurrentRPC=null;return true;}
  static void Check(bool value,string label){if(!value)throw new Exception(label);}
  static void Main(){
   var projectile=new WorldSnapshot {Type="BulletTimeBro",LifeTime=.005f,SentAt=123.5f,
@@ -63,7 +74,48 @@ static class Fixture {
      "adjacent terminal state remains aligned");
    }
   }
-  Console.WriteLine("PASS: 5 production projectile/parachute state codec checks");
+  var worm=new WorldSnapshot {Type="AlienGiantSandWorm",WormSetup=true,WormActive=true,WormProgress=514.25f,
+   WormCenterX=432.5f,WormCurveY=88,WormRadius=128,WormMinimum=12,WormDisappear=901,WormDirection=-1};
+  var rain=new WorldSnapshot {Type="BossSatanFloatingHead",RainingFire=true,RainColumn=-15,RainCentre=166,
+   RainDirection=1,RainHeight=1180,RainCounter=.082f};
+  using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream)){
+   WriteWorldState(writer,worm);WriteWorldState(writer,rain);WriteWorldState(writer,removed);writer.Flush();stream.Position=0;
+   using(var reader=new BinaryReader(stream)){
+    var a=ReadWorldState(reader);var b=ReadWorldState(reader);var c=ReadWorldState(reader);
+    Check(a.WormSetup&&a.WormActive&&a.WormProgress==514.25f&&a.WormCenterX==432.5f&&a.WormCurveY==88&&
+     a.WormRadius==128&&a.WormMinimum==12&&a.WormDisappear==901&&a.WormDirection==-1,"worm path and progress round-trip");
+    Check(b.RainingFire&&b.RainColumn==-15&&b.RainCentre==166&&b.RainDirection==1&&b.RainHeight==1180&&
+     b.RainCounter==.082f,"rain state round-trips after worm extension");
+    Check(c.Type=="Projectile"&&c.Revision==42&&stream.Position==stream.Length,"ordinary state after both extensions remains aligned");
+   }
+  }
+  using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream)){
+   WriteWorldState(writer,new WorldSnapshot {Type="FireBall",ProjectileRateX=2,ProjectileRateY=-175});
+   WriteWorldState(writer,removed);writer.Flush();stream.Position=0;
+   using(var reader=new BinaryReader(stream)){
+    var a=ReadWorldState(reader);var b=ReadWorldState(reader);
+    Check(a.ProjectileRateX==2&&a.ProjectileRateY==-175&&b.Revision==42&&stream.Position==stream.Length,
+     "fireball measured rate tail leaves following state aligned");
+   }
+   var rpc=new RPCObject();RPCController.CurrentRPC=rpc;
+   ReceiveWorldStatesRPC(1,stream.ToArray());
+   Check(applied==2&&RPCController.CurrentRPC==rpc,"nested native RPC cannot erase context or discard the rest of the batch");
+  }
+  var flesh=new WorldSnapshot {Type="AlienFleshBlock",FleshRegenerating=true,FleshFrame=13,FleshDirection=4,FleshRow=3,
+   FleshHidden=11,FleshGrowing=4,FleshEdges=0x06010500,FleshVisual=0x0413,FleshRenderers=0x0313,FleshDelay=.037f,FleshSideDelay=.025f,
+   FleshSize=new Vector3(13,16,64),FleshCentre=new Vector3(1.5f,0,0)};
+  using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream)){
+   WriteWorldState(writer,flesh);WriteWorldState(writer,removed);writer.Flush();stream.Position=0;
+   using(var reader=new BinaryReader(stream)){
+    var a=ReadWorldState(reader);var b=ReadWorldState(reader);
+    Check(a.FleshRegenerating&&a.FleshFrame==13&&a.FleshDirection==4&&a.FleshRow==3,"flesh growth phase and direction round-trip");
+    Check(a.FleshHidden==11&&a.FleshGrowing==4&&a.FleshEdges==0x06010500&&a.FleshVisual==0x0413&&a.FleshRenderers==0x0313,"flesh neighbour edges and renderer states round-trip");
+    Check(a.FleshSize.x==13&&a.FleshSize.z==64&&a.FleshCentre.x==1.5f&&a.FleshDelay==.037f&&a.FleshSideDelay==.025f,
+     "flesh partial collider and animation timers round-trip");
+    Check(b.Revision==42&&stream.Position==stream.Length,"flesh extension preserves the following terminal state");
+   }
+  }
+  Console.WriteLine("PASS: 14 production state codec and reentrant RPC checks");
  }
 }
 '@

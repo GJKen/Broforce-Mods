@@ -97,6 +97,7 @@
     <Compile Include="src\HarmonyDiagnostics.LevelOutcome.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorkshopLevelEnd.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldState.cs" />
+    <Compile Include="src\HarmonyDiagnostics.WorldHellObjects.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldFire.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldMutations.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldReplayGeneration.cs" />

@@ -2,7 +2,7 @@
   "Id": "CustomMapMultiplayer",
   "DisplayName": "Custom Map Multiplayer",
   "Author": "GJKen",
-  "Version": "0.5.12",
+  "Version": "0.5.17",
   "Requirements": ["RocketLib-2.4.4"],
   "LoadAfter": ["RocketLib"],
   "AssemblyName": "CustomMapMultiplayer.dll",

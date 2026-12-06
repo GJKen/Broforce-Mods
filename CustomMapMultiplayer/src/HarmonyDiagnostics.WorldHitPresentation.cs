@@ -41,6 +41,8 @@ namespace CustomMapMultiplayer
                 typeof(HarmonyDiagnostics), "WorldBaseDeathAnimation", null, null))).Patch(HarmonyReversePatchType.Original);
             _harmony.CreateReversePatcher(AccessTools.Method(typeof(Block), "EffectsDestroyed", null, null), new HarmonyMethod(AccessTools.Method(
                 typeof(HarmonyDiagnostics), "WorldBaseBlockHitEffects", null, null))).Patch(HarmonyReversePatchType.Original);
+            _harmony.CreateReversePatcher(AccessTools.Method(typeof(AlienFleshBlock), "EffectsDestroyed", null, null), new HarmonyMethod(AccessTools.Method(
+                typeof(HarmonyDiagnostics), "WorldBaseFleshHitEffects", null, null))).Patch(HarmonyReversePatchType.Original);
             foreach (var type in typeof(Unit).Assembly.GetTypes())
                 if (typeof(Block).IsAssignableFrom(type))
                     foreach (var method in type.GetMethods(WorldFields | BindingFlags.DeclaredOnly))
@@ -152,6 +154,7 @@ namespace CustomMapMultiplayer
                     }
                     if (crate.containsPresent) EffectsController.CreatePuffDisappearRingEffect(crate.X, crate.Y, 0f, 0f);
                 }
+                else if (block is AlienFleshBlock) WorldBaseFleshHitEffects((AlienFleshBlock)block, vx, vy, 65f + 24f * damage);
                 else WorldBaseBlockHitEffects(block, vx, vy, 65f + 24f * damage);
                 presentation.Flags |= WorldFlags.Destroyed;
                 HideWorldHitRenderers(entry);
@@ -236,7 +239,10 @@ namespace CustomMapMultiplayer
                 WorldBlockBackground.SetValue(entry.Object, null);
                 UnityEngine.Object.Destroy(presentation.Background.gameObject);
             }
-            if (presentation.Hidden != null && (!confirmed || (state.Flags & WorldFlags.Gibbed) == 0 && entry.Object is Unit))
+            // Flesh terrain reuses these renderers after destruction. Native collapse hides
+            // its GameObjects; leaving prediction's renderer flags disabled makes regeneration invisible.
+            if (presentation.Hidden != null && (!confirmed || entry.Object is AlienFleshBlock ||
+                (state.Flags & WorldFlags.Gibbed) == 0 && entry.Object is Unit))
                 foreach (var renderer in presentation.Hidden) if (renderer != null) renderer.enabled = true;
             if (presentation.Drop != null && !confirmed)
             {
@@ -261,5 +267,8 @@ namespace CustomMapMultiplayer
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static void WorldBaseBlockHitEffects(Block block, float vx, float vy, float force) { throw new NotSupportedException(); }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void WorldBaseFleshHitEffects(AlienFleshBlock block, float vx, float vy, float force) { throw new NotSupportedException(); }
     }
 }

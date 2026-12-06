@@ -510,6 +510,12 @@ namespace CustomMapMultiplayer
                 var trail = (Component)WorldRocketTrail.GetValue(rocket);
                 if (trail != null) trail.transform.position = rocket.transform.position + rocket.transform.TransformVector(new Vector3(7f, 0f, 0f));
             }
+            if (__instance is FireBall && Time.deltaTime > 0f)
+            {
+                // Replica Update skips native movement and hits, but retains the flame trail.
+                WorldProjectileDelta.SetValue(__instance, Mathf.Clamp(Time.deltaTime, 0f, .0334f));
+                WorldFireBallTrail.Invoke(__instance, null);
+            }
             return false;
         }
 
@@ -744,6 +750,12 @@ namespace CustomMapMultiplayer
             // Both packet stamps belong to the sender; only their difference crosses clocks.
             var time = entry.HasProjectileSpawnClock ? entry.ProjectileSpawnTime +
                 (state.PacketTime - entry.ProjectileSpawnStamp) : state.SentAt + entry.ProjectileClockOffset;
+            var fireball = projectile.GetType() == typeof(FireBall);
+            if (fireball)
+            {
+                var owner = projectile.Owner == PID.TargetServer ? PID.ServerID : projectile.Owner;
+                time = receivedAt + state.SentAt - PingController.GetLocalTime(owner);
+            }
             var samples = entry.ProjectileMotion;
             if (samples.Count == 0)
             {
@@ -753,13 +765,14 @@ namespace CustomMapMultiplayer
                     VX = state.VX, VY = state.VY, Rotation = entry.LerpRotation
                 });
             }
-            else if (time <= samples[samples.Count - 1].Time)
+            else if (!fireball && time <= samples[samples.Count - 1].Time)
             {
                 time = samples[samples.Count - 1].Time + 0.001f;
             }
 
             var velocity = new Vector2(state.VX, state.VY) * (projectile.doubleSpeed ? 2f : 1f);
-            if (entry.HasProjectileSpawnClock)
+            if (fireball) velocity = new Vector2(state.ProjectileRateX, state.ProjectileRateY);
+            else if (entry.HasProjectileSpawnClock)
             {
                 var previous = samples[samples.Count - 1];
                 // Rate uses two real position-capture times. Connect.Timef (RPC stamps)
@@ -790,7 +803,8 @@ namespace CustomMapMultiplayer
                 entry.ProjectileCorrection = previousPosition - position;
                 entry.ProjectileCorrectionAt = receivedAt;
                 var speed = velocity.magnitude;
-                entry.ProjectileCorrectionDuration = Mathf.Max(WorldSendInterval,
+                entry.ProjectileCorrectionDuration = fireball ? Mathf.Min(WorldSendInterval,
+                    2f * entry.ProjectileCorrection.magnitude / Mathf.Max(1f, speed)) : Mathf.Max(WorldSendInterval,
                     2f * entry.ProjectileCorrection.magnitude / Mathf.Max(1f, speed));
             }
         }
@@ -816,9 +830,19 @@ namespace CustomMapMultiplayer
                 __state.Previous == __instance || __originalMethod.Name != "Update" ||
                 _worldEpoch == 0 || !IsWorldSession() || !WorldProjectileSpawns.ContainsKey(__instance.Nid.BaseID)) return;
             var entry = RegisterWorldObject(__instance);
+            var position = new Vector2(__instance.X, __instance.Y);
+            var elapsed = Time.unscaledTime - entry.ProjectileCapturedAt;
+            if (__instance.GetType() == typeof(FireBall) && elapsed > 0.0001f)
+                entry.ProjectileRate = (position - entry.ProjectileCapturedPosition) * (1f / elapsed);
+            entry.ProjectileCapturedPosition = position;
             entry.ProjectileCapturedAt = Time.unscaledTime;
-            if (entry.ProjectileEarlyMotionSamples >= 2) return;
-            entry.ProjectileEarlyMotionSamples++;
+            // A clamped owner frame changes physical progress without changing VY.
+            // Publish that capture immediately instead of predicting until the next scan.
+            var changedRate = __instance.GetType() == typeof(FireBall) && entry.Last != null &&
+                (entry.ProjectileRate - new Vector2(entry.Last.ProjectileRateX, entry.Last.ProjectileRateY)).magnitude >
+                    Mathf.Max(1f, entry.ProjectileRate.magnitude * .05f);
+            if (entry.ProjectileEarlyMotionSamples >= 2 && !changedRate) return;
+            if (entry.ProjectileEarlyMotionSamples < 2) entry.ProjectileEarlyMotionSamples++;
             var state = CaptureWorldState(entry);
             state.Revision = ++_worldSequence;
             entry.Last = state;
@@ -894,6 +918,24 @@ namespace CustomMapMultiplayer
         private static void ApplyWorldProjectileMotion(Projectile projectile, WorldEntry entry, float now,
             WorldSnapshot state, out Vector2 position, out float rotation)
         {
+            if (Time.timeScale == 0f)
+            {
+                // The sender's physical clock is stopped. Unscaled packet time must
+                // not keep moving a replica beyond the last confirmed pose.
+                var samples = entry.ProjectileMotion;
+                if (samples != null && samples.Count > 0)
+                {
+                    var last = samples[samples.Count - 1];
+                    last.Time = now; last.X = state.X; last.Y = state.Y; last.Rotation = state.Rotation;
+                    samples[samples.Count - 1] = last;
+                }
+                entry.ReceivedAt = now;
+                entry.ProjectileCorrection = Vector2.zero;
+                entry.ProjectileCorrectionDuration = 0f;
+                position = new Vector2(state.X, state.Y);
+                rotation = state.Rotation;
+                return;
+            }
             GetWorldProjectileMotion(projectile, entry, now, state, out position, out rotation);
             if (entry.HasProjectileSpawnClock && entry.ProjectileCorrectionDuration > 0f)
                 position += entry.ProjectileCorrection * (1f - Mathf.Clamp01(
@@ -1137,6 +1179,8 @@ namespace CustomMapMultiplayer
         private static bool WorldSpawnProjectilePrefix(object[] __args, ref Projectile __result)
         {
             var actor = __args[1] as BroforceObject;
+            var rain = __args[1] as BossSatanRainOfFire;
+            if (rain != null) actor = WorldRainActor(rain);
             if (_worldEpoch == 0 || !IsWorldSession() || !IsWorldObject(actor)) return true;
             var prefab = (Projectile)__args[0];
             WorldProjectilePrefabs[prefab.GetType().FullName + "|" + prefab.name] = prefab;
@@ -1182,7 +1226,13 @@ namespace CustomMapMultiplayer
                     spawn.TargetPlayer, spawn.Portal, spawn.Child);
             projectile.Fire(spawn.X, spawn.Y, spawn.VX, spawn.VY, spawn.Offset, spawn.Player, actor);
             var entry = RegisterWorldObject(projectile);
-            if (projectile.IsMine) entry.ProjectileCapturedAt = Time.unscaledTime;
+            if (projectile.IsMine)
+            {
+                entry.ProjectileCapturedAt = Time.unscaledTime;
+                entry.ProjectileCapturedPosition = new Vector2(projectile.X, projectile.Y);
+                entry.ProjectileRate = new Vector2(projectile.xI, projectile.yI) *
+                    (Time.timeScale * (projectile.doubleSpeed ? 2f : 1f));
+            }
             if (!projectile.IsMine && entry.Last == null)
             {
                 // Start the replica clock at spawn, so its first Update advances too.
@@ -1198,10 +1248,16 @@ namespace CustomMapMultiplayer
                 entry.HasProjectileSpawnClock = true;
                 entry.ProjectileSpawnTime = spawn.ReceivedAt;
                 entry.ProjectileSpawnStamp = spawn.PacketTime;
+                var spawnTime = spawn.ReceivedAt;
+                if (projectile.GetType() == typeof(FireBall))
+                {
+                    var owner = projectile.Owner == PID.TargetServer ? PID.ServerID : projectile.Owner;
+                    spawnTime += spawn.PacketTime - PingController.GetLocalTime(owner);
+                }
                 entry.ProjectileMotion = new List<WorldProjectileSample>(6);
                 entry.ProjectileMotion.Add(new WorldProjectileSample
                 {
-                    Time = spawn.ReceivedAt, X = spawn.X, Y = spawn.Y,
+                    Time = spawnTime, X = spawn.X, Y = spawn.Y,
                     VX = projectile.xI * (projectile.doubleSpeed ? 2f : 1f),
                     VY = projectile.yI * (projectile.doubleSpeed ? 2f : 1f), Rotation = projectile.transform.eulerAngles.z
                 });

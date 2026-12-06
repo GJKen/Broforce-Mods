@@ -38,6 +38,8 @@ namespace CustomMapMultiplayer
             "minGridCollumns", "minGridRows", "maxGridCollumns", "maxGridRows", "startCollumn", "startRow", "playerNum", "forceDirection" };
         private static readonly string[] WorldLaserFields = { "angle", "rotationSpeed", "life", "beamStartupDelayCounter", "beamStartupDelayDelay",
             "disappateTime", "dissapating", "currentLength", "playerNum", "damageCounter", "beamWidth", "damageBeamWidth" };
+        private static readonly string[] WorldLaserVisualFields = { "ticker", "charge", "maxWidth", "duration", "dissipate", "Width", "TintLerp" };
+        private static readonly Dictionary<long, int> WorldLaserImpacts = new Dictionary<long, int>();
         private static readonly Dictionary<string, FieldInfo> WorldEffectFields = new Dictionary<string, FieldInfo>();
         private static int _worldEffectSerial, _worldEffectRevision;
         private static float _worldEffectsSendAt;
@@ -126,6 +128,13 @@ namespace CustomMapMultiplayer
                     WriteEffectFields(w, laser, WorldLaserFields);
                     var p = (Vector3)WorldEffectField(typeof(LaserBeam), "currentOrigin").GetValue(laser);
                     w.Write(p.x); w.Write(p.y); w.Write(p.z);
+                    WriteEffectFields(w, laser.laserBeamVisuals, WorldLaserVisualFields);
+                    var attached = (Transform)WorldEffectField(typeof(LaserBeam), "attachedTransform").GetValue(laser);
+                    var eye = attached == null ? null : attached.GetComponent<BossSatanEye>();
+                    var controller = eye == null ? null : eye.GetComponentInParent<BossSatanEyeController>();
+                    WriteWorldId(w, controller == null ? NID.NoID : Registry.GetNID(controller));
+                    w.Write(controller == null ? 0 : (int)WorldEffectField(typeof(BossSatanEyeController), "eyeBallFrame").GetValue(controller));
+                    w.Write(eye == null ? 0f : eye.glowSprite.color.a);
                 }
                 s.Data = stream.ToArray();
             }
@@ -262,8 +271,28 @@ namespace CustomMapMultiplayer
                     SetEffect(laser, "localPosition", origin); SetEffect(laser, "currentOrigin", origin);
                     var startup = Mathf.Max(0f, laser.beamStartupDelayDelay - EffectFloat(laser, "beamStartupDelayCounter"));
                     SetEffect(laser, "beamStartupDelayCounter", EffectFloat(laser, "beamStartupDelayCounter") + age);
-                    if (age > startup) laser.life -= age - startup;
-                    laser.laserBeamVisuals.Fire(Mathf.Max(0f, startup - age), laser.beamWidth * laser.visualsWidthM, Mathf.Max(0f, laser.life), laser.disappateTime);
+                    if ((bool)WorldEffectField(typeof(LaserBeam), "dissapating").GetValue(laser)) laser.disappateTime -= age;
+                    else if (age > startup)
+                    {
+                        laser.life -= age - startup;
+                        if (laser.life <= 0f) { laser.disappateTime += laser.life; SetEffect(laser, "dissapating", true); }
+                    }
+                    // Restore the original timeline, including its positive charge denominator.
+                    // Calling Fire with the remaining charge restarts it and divides by zero at phase boundaries.
+                    ReadEffectFields(r, laser.laserBeamVisuals, WorldLaserVisualFields);
+                    SetEffect(laser.laserBeamVisuals, "ticker", Mathf.Max(0f, EffectFloat(laser.laserBeamVisuals, "ticker") - age));
+                    SetEffect(laser.laserBeamVisuals, "previousWidth", -1f);
+                    var controller = Registry.GetObject(ReadWorldId(r)) as BossSatanEyeController;
+                    var eyeFrame = r.ReadInt32(); var glowAlpha = r.ReadSingle();
+                    if (controller != null)
+                    {
+                        controller.eye.currentLaserBeam = laser;
+                        SetEffect(controller, "currentLaserBeam", laser);
+                        SetEffect(controller, "eyeBallFrame", eyeFrame);
+                        AccessTools.Method(typeof(BossSatanEyeController), "SetEyeBallFrame", null, null).Invoke(controller, new object[] { eyeFrame });
+                        var colour = controller.eye.glowSprite.color; colour.a = glowAlpha;
+                        controller.eye.glowSprite.color = colour;
+                    }
                     AccessTools.Method(typeof(LaserBeam), "RunAngle", null, null).Invoke(laser, new object[] { 0f });
                     AccessTools.Method(typeof(LaserBeam), "DrawLaser", null, null).Invoke(laser, null);
                     AccessTools.Method(typeof(LaserBeam), "CalculateWidth", null, null).Invoke(laser, null);
@@ -310,7 +339,7 @@ namespace CustomMapMultiplayer
         {
             foreach (var entry in WorldEffects.Values)
                 if (entry.Tag != null && entry.Tag.Presentation && entry.Object != null) RetireWorldEffect(entry);
-            WorldEffects.Clear(); WorldEffectPending.Clear(); _worldEffectsSendAt = 0f;
+            WorldEffects.Clear(); WorldEffectPending.Clear(); WorldLaserImpacts.Clear(); _worldEffectsSendAt = 0f;
         }
 
         private static void PatchWorldLasers()
@@ -318,7 +347,7 @@ namespace CustomMapMultiplayer
             foreach (var method in typeof(LaserBeam).GetMethods(WorldFields | BindingFlags.DeclaredOnly))
                 if (method.Name == "Fire") PatchWorldMethod(method, null, "WorldLaserFirePostfix");
             PatchWorldMethod(AccessTools.Method(typeof(LaserBeam), "Update", null, null), "WorldLaserContextPrefix", null, null, "WorldProjectileContextFinalizer");
-            PatchWorldMethod(AccessTools.Method(typeof(LaserBeam), "RunDamage", null, null), "WorldLaserDamagePrefix", null);
+            PatchWorldMethod(AccessTools.Method(typeof(LaserBeam), "RunDamage", null, null), "WorldLaserDamagePrefix", "WorldLaserDamagePostfix");
         }
         private static void WorldLaserFirePostfix(LaserBeam __instance, MonoBehaviour originObject)
         {
@@ -356,10 +385,35 @@ namespace CustomMapMultiplayer
             { __state.VisualReplay = true; _worldApplying++; _worldDamageSource = null; }
             else _worldDamageSource = tag.Actor;
         }
-        private static bool WorldLaserDamagePrefix(LaserBeam __instance)
+        private static bool WorldLaserDamagePrefix(LaserBeam __instance, out int __state)
         {
+            __state = (int)WorldEffectField(typeof(LaserBeam), "damageCount").GetValue(__instance);
             var tag = __instance.GetComponent<WorldCarrier>();
             return _worldEpoch == 0 || !IsWorldSession() || tag == null || !tag.Presentation;
+        }
+        private static void WorldLaserDamagePostfix(LaserBeam __instance, int __state)
+        {
+            var tag = __instance.GetComponent<WorldCarrier>();
+            if (_worldEpoch == 0 || !IsWorldSession() || tag == null || tag.Presentation) return;
+            var count = (int)WorldEffectField(typeof(LaserBeam), "damageCount").GetValue(__instance);
+            if (count == __state) return;
+            // RunDamage generated exactly one native contact burst, even if this tick also broke terrain.
+            var point = (Vector3)WorldEffectField(typeof(LaserBeam), "currentOrigin").GetValue(__instance) +
+                (Vector3)WorldEffectField(typeof(LaserBeam), "currentDirection").GetValue(__instance) * EffectFloat(__instance, "currentLength");
+            global::Networking.Networking.RPC<long, int, int, Vector3>(PID.TargetOthers,
+                new RpcSignature<long, int, int, Vector3>(ReceiveWorldLaserImpactRPC), _worldEpoch, tag.Serial, count, point, true);
+        }
+        [AllowedRPC]
+        private static void ReceiveWorldLaserImpactRPC(long epoch, int serial, int count, Vector3 point)
+        {
+            if (!AcceptWorldRpc(epoch)) return;
+            var owner = RPCController.CurrentRPC.messageInfo.Sender.AsInt;
+            if (owner == PID.MyID.AsInt) return;
+            var key = WorldEffectKey(owner, serial); int previous;
+            if (WorldLaserImpacts.TryGetValue(key, out previous) && count <= previous) return;
+            WorldLaserImpacts[key] = count;
+            // Native RunDamage parameters: display only, no HitUnits, collider collection or Damage_Local.
+            EffectsController.CreateExplosion(point.x, point.y, 8f, 8f, 0f, 0.1f, 80f, 0f, 0f, false, false, 6, true);
         }
     }
 }

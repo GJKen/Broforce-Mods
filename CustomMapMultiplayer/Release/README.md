@@ -46,6 +46,7 @@ Includes targeted fixes for selected cases of:
 - Invisible captives after cage destruction, gun-emplacement driver state differences, and spear impact-position or ending-effect differences.
 - Desperabro's companions not ending their performance or updating their positions correctly for other players.
 - BroveHeart's skill failing to activate for other players, including when using the last charge.
+- Bone worm head/body divergence, flesh terrain regeneration and destruction effects, boss fire rain, and red boss-laser ground impacts, width, and eye glow.
 
 See the [issue records](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/README.en.md) for details and verification scope.
 
@@ -63,7 +64,7 @@ See the [FRP setup guide on GitHub (Chinese)](https://github.com/GJKen/Broforce-
 
 ## Current Status and Limitations
 
-Version **0.5.12** uses world protocol **31**. Heroes use native projectiles and muzzle flashes; the extra muzzle RPC module has been removed. The repair passed controlled two-peer checks and user testing; see the [firing repair record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-11-30-枪口闪光与实际发射对应.md). Both peers need matching versions. These checks do not cover every character, skill, map mechanism, or long-session scenario; compatibility with custom characters is not guaranteed.
+Version **0.5.17** uses world protocol **35** and fixes boss-laser ground-impact bursts, beam visual timing, and eye-to-beam references. On 2026-12-06, the user confirmed that the red boss laser and ground-impact bursts worked in gameplay. Recent flesh regeneration and destruction effects, bone worm, boss fire rain, and fireball timing fixes remain. See the [issue record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes. Both peers need matching versions. Coverage does not include every character, skill, map mechanism, or long-session scenario; compatibility with custom characters is not guaranteed.
 
 ## Troubleshooting and Support
 

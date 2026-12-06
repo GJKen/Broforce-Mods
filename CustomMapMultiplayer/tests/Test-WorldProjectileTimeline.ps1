@@ -26,14 +26,17 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 namespace UnityEngine {
+ public static class Time { public static float timeScale=1f; }
  public struct Vector2 { public float x,y; public Vector2(float x,float y){this.x=x;this.y=y;} public static Vector2 zero {get{return new Vector2();}} public float magnitude {get{return (float)Math.Sqrt(x*x+y*y);}} public static Vector2 Lerp(Vector2 a,Vector2 b,float t){return new Vector2(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);} public static Vector2 operator +(Vector2 a,Vector2 b){return new Vector2(a.x+b.x,a.y+b.y);} public static Vector2 operator -(Vector2 a,Vector2 b){return new Vector2(a.x-b.x,a.y-b.y);} public static Vector2 operator *(Vector2 a,float s){return new Vector2(a.x*s,a.y*s);} }
  public static class Mathf { public static float Clamp01(float v){return Math.Max(0,Math.Min(1,v));} public static float LerpAngle(float a,float b,float t){return a+(b-a)*t;} public static float Max(float a,float b){return Math.Max(a,b);} public static float Min(float a,float b){return Math.Min(a,b);} public static float Ceil(float v){return (float)Math.Ceiling(v);} }
 }
 class PID { public static PID TargetServer=new PID(),ServerID=new PID(); }
-class PingController { public static float GetPing(PID p){return 0;} }
+class PingController { public static float LocalTime; public static float GetPing(PID p){return 0;} public static float GetLocalTime(PID p){return LocalTime;} }
 class Projectile { public bool doubleSpeed; public float life=1; public PID Owner; }
+class FireBall : Projectile { }
+class FireballBombardment : FireBall { }
 struct WorldProjectileSample { public float Time,X,Y,VX,VY,Rotation,CapturedAt; public bool Captured; }
-class WorldSnapshot { public float SentAt,PacketTime,X,Y,VX,VY,Rotation,LifeTime; }
+class WorldSnapshot { public float SentAt,PacketTime,X,Y,VX,VY,Rotation,LifeTime,ProjectileRateX,ProjectileRateY; }
 class WorldEntry {
  public bool HasProjectileClockOffset,HasProjectileSpawnClock;
  public float ProjectileClockOffset,ProjectileSpawnTime,ProjectileSpawnStamp,ReceivedAt,LerpRotation;
@@ -154,6 +157,37 @@ static class Fixture {
     previous=next;
    }
   }
+  var paused=Spawn(1,100);
+  paused.ProjectileCorrection=new Vector2(200,300);paused.ProjectileCorrectionDuration=100;
+  var confirmed=new WorldSnapshot {X=42,Y=51,Rotation=90};Vector2 frozen;float angle;
+  Time.timeScale=0f;
+  ApplyWorldProjectileMotion(paused.Object,paused,100,confirmed,out frozen,out angle);
+  Check(frozen.x==42&&frozen.y==51&&angle==90,"pause holds confirmed pose without extrapolation or correction");
+  ApplyWorldProjectileMotion(paused.Object,paused,200,confirmed,out frozen,out angle);
+  Check(frozen.x==42&&frozen.y==51,"unscaled time cannot move a paused replica");
+  Time.timeScale=1f;
+  ApplyWorldProjectileMotion(paused.Object,paused,200.016f,confirmed,out frozen,out angle);
+  Check(Math.Abs(frozen.x-48.4f)<.01f&&frozen.y==51,"resume advances one frame without replaying paused wall time");
+  var fire=Spawn(1,100);fire.Object=new FireBall();
+  PingController.LocalTime=100.15f;
+  RecordWorldProjectileMotion(fire,new WorldSnapshot {SentAt=100.1f,PacketTime=100.14f,X=95,Y=50,VY=-175,ProjectileRateY=-175},10.15f);
+  var actual=fire.ProjectileMotion[fire.ProjectileMotion.Count-1];
+  Check(Math.Abs(actual.Time-10.1f)<.0001f,"fireball timestamp follows position capture, not later RPC stamp");
+  Check(actual.VY==-175,"fireball uses the owner's actual frame rate");
+  // A heartbeat in a long pause must not dilute the first moving frame's rate.
+  Time.timeScale=0;
+  ApplyWorldProjectileMotion(fire.Object,fire,20,new WorldSnapshot {X=95,Y=50},out frozen,out angle);
+  Time.timeScale=1;PingController.LocalTime=110.05f;
+  RecordWorldProjectileMotion(fire,new WorldSnapshot {SentAt=110.04f,PacketTime=110.05f,X=95,Y=43,VY=-175,ProjectileRateY=-175},20.05f);
+  Check(fire.ProjectileMotion[fire.ProjectileMotion.Count-1].VY==-175,"resume does not average speed over the paused interval");
+  Check(fire.ProjectileCorrectionDuration<=WorldSendInterval,"fireball correction finishes within one send interval");
+  ApplyWorldProjectileMotion(fire.Object,fire,20.05f+WorldSendInterval,new WorldSnapshot(),out frozen,out angle);
+  Check(Math.Abs(frozen.y-(43-175*(.01f+WorldSendInterval)))<.02f,"resume converges to capture timeline without prolonged bias");
+  var bombardment=Spawn(1,100);bombardment.Object=new FireballBombardment();
+  RecordWorldProjectileMotion(bombardment,new WorldSnapshot {SentAt=100.1f,PacketTime=100.1f,X=95,Y=50,VY=-175},10.1f);
+  RecordWorldProjectileMotion(bombardment,new WorldSnapshot {SentAt=100.2f,PacketTime=100.2f,X=95,Y=32.5f,VY=-175},10.2f);
+  Check(Math.Abs(bombardment.ProjectileMotion[bombardment.ProjectileMotion.Count-1].VY+175)<.01f,
+      "fireball subclass without the velocity wire tail retains its existing motion");
   Console.WriteLine("PASS: "+checks+" production projectile timeline replay checks");
  }
 }
