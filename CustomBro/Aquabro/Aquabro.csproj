@@ -61,6 +61,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="_Mod\Aquabro.json" />
+    <None Include="_Mod\intro-portrait.png" />
+    <None Include="aseprite-source\05_贴图\aquabro_登场立绘.aseprite" />
     <None Include="_Mod\gz.aquabro.mod.json" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

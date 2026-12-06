@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$SkipDeploy,
     [string]$AsepritePath,
     [string]$ReferenceDirectory,
@@ -98,7 +98,7 @@ try {
         $projectileSheet.Dispose()
     }
 
-    foreach ($artExporter in @('export_avatar.lua','export_skill_icons.lua')) {
+    foreach ($artExporter in @('export_avatar.lua','export_skill_icons.lua','export_portrait.lua')) {
         $artProcess = Start-Process -FilePath $aseprite -ArgumentList @('-b','--script-param',('"root=' + $projectRoot + '"'),'--script-param',('"output=' + $tempRoot + '"'),'--script',('"' + (Join-Path $projectRoot ('tools\' + $artExporter)) + '"')) -WindowStyle Hidden -Wait -PassThru
         if ($artProcess.ExitCode -ne 0) { throw "HUD asset export failed: $artExporter" }
     }
@@ -137,6 +137,7 @@ try {
     foreach ($name in $bloodAssets) {
         Copy-Item -LiteralPath (Join-Path $tempRoot $name) -Destination (Join-Path $outputRoot $name) -Force
     }
+    Copy-Item -LiteralPath (Join-Path $tempRoot 'intro-portrait.png') -Destination $outputRoot -Force
     & (Join-Path $projectRoot 'tools\Package.ps1')
 
     foreach ($deployRoot in $(if ($SkipDeploy) { @() } else { $deployRoots })) {
@@ -161,6 +162,7 @@ try {
             foreach ($name in $bloodAssets) {
                 Copy-Item -LiteralPath (Join-Path $outputRoot $name) -Destination (Join-Path $deployRoot $name) -Force
             }
+            Copy-Item -LiteralPath (Join-Path $outputRoot 'intro-portrait.png') -Destination $deployRoot -Force
             $cache = Join-Path $deployRoot 'Aquabro.dll.cache'
             if (Test-Path -LiteralPath $cache) {
                 Remove-Item -LiteralPath $cache -Force

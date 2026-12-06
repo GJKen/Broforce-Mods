@@ -2,6 +2,8 @@
 
 [简体中文](README.md) | English
 
+Portrait artwork provided by Discord user **@tongli0800**.
+
 English edition updated December 4, 2026, based on the gameplay guide updated November 21, 2026. Damage values are base values; armor, invulnerability, weak points and game modes still affect actual damage.
 
 | Looking for | Guide |
@@ -167,6 +169,10 @@ Ordinary Mooks, heavy Mooks, shield Mooks and the three suicide-Mook types can c
 - Tidal Wave, Maelstrom and Abyssal Spring continue if Aquabro is stunned; the shark ends immediately. Death or disabling the character clears all active skills. Pausing freezes skills, contamination and corrosion.
 
 The shark's breach, spring release and each spring column produce light screen shake. Maelstrom adds no custom shake. Charged water blasts shake the screen lightly only near Aquabro. Animation and rendering details are in the [technical guide](docs/机制实现细节.md#动画头像与-hud).
+
+## Introduction portrait
+
+The CUSTOM BROS details page and introduction use the same Aquabro portrait. The introduction can be replayed from the details page. The [artwork guide](aseprite-source/05_贴图/Readme.md#登场立绘) documents the editable source and export. One shoulder-armor pixel now matches the adjacent armor color; all other pixels and the transparency outline are preserved. Existing first-spawn records are retained. Actual menu and introduction rendering still need gameplay testing.
 
 ## Installation
 

@@ -1,6 +1,15 @@
 {
   "name": "Aquabro",
   "characterPreset": "Aquabro",
+  "cutscene": {
+    "heading": "Aquabro",
+    "subtitle1": "Making Waves!",
+    "playCutsceneOnFirstSpawn": true,
+    "spritePath": "intro-portrait.png",
+    "spriteSize": { "x": 0.75, "y": 0.875 },
+    "spriteRect": { "x": 0, "y": 224, "width": 192, "height": 224 },
+    "isAnimated": false
+  },
   "parameters": {
     "BetterAnimation": true,
     "Avatar": "avatar.png",

@@ -19,4 +19,6 @@ BroMaker_Storage/
 
 DLL、两份 JSON 和全部 PNG 必须一起安装。启动游戏后通过 BroMaker 菜单选择 Aquabro。
 
+`intro-portrait.png` 为 Aquabro 的完整人物立绘，在 CUSTOM BROS 角色详情页和登场介绍中显示，可从详情页回放。请随角色 JSON 一起复制；已有首次登场记录不重置。仅统一肩甲一处单像素颜色，其余像素与透明度保留；实际菜单与介绍显示仍待实测。
+
 `bin/`、`obj/` 是编译和测试工作目录，不用于安装；安装包不附带游戏程序集、依赖 DLL、PDB 或编译缓存。
