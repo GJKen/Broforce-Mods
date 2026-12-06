@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">AnyCPU</Platform>
+    <OutputType>Library</OutputType>
+    <RootNamespace>MichaelBroMod</RootNamespace>
+    <AssemblyName>MichaelBro</AssemblyName>
+    <TargetFrameworkVersion>v3.5</TargetFrameworkVersion>
+    <OutputPath>_Mod\</OutputPath>
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <FileAlignment>512</FileAlignment>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <Import Project="LocalBroforcePath.props" Condition="Exists('LocalBroforcePath.props')" />
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="Assembly-CSharp"><HintPath>$(BroforceManagedPath)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="BroMakerLib"><HintPath>$(BroMakerLibPath)</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityModManager"><HintPath>$(UnityModManagerPath)\UnityModManager.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="RocketLib"><HintPath>$(RocketLibPath)</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(BroforceManagedPath)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(BroforceManagedPath)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(BroforceManagedPath)\UnityEngine.AudioModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(BroforceManagedPath)\UnityEngine.PhysicsModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.AnimationModule"><HintPath>$(BroforceManagedPath)\UnityEngine.AnimationModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.ParticlesLegacyModule"><HintPath>$(BroforceManagedPath)\UnityEngine.ParticlesLegacyModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(BroforceManagedPath)\UnityEngine.ParticleSystemModule.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="bin\AssemblyInfo.g.cs" />
+    <Compile Include="src\Character\MichaelBro.cs" />
+    <Compile Include="src\Character\MichaelBroCombat.cs" />
+    <Compile Include="src\Character\MichaelBroKnockback.cs" />
+    <Compile Include="src\Combat\KnifeCombat.cs" />
+    <Compile Include="src\Combat\CollisionDamageTarget.cs" />
+    <Compile Include="src\Animation\KnifeSwing.cs" />
+    <Compile Include="src\Animation\MichaelBroAnimation.cs" />
+    <Compile Include="src\Animation\MichaelBroArtwork.cs" />
+    <Compile Include="src\Slaughter\MichaelBroSlaughter.cs" />
+    <Compile Include="src\Slaughter\SlaughterState.cs" />
+    <Compile Include="src\Slaughter\Visuals\SlaughterVisual.cs" />
+    <None Include="_Mod\MichaelBro.json" />
+    <None Include="_Mod\gz.michaelbro.mod.json" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="GenerateMichaelBroAssemblyInfo" BeforeTargets="CoreCompile">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\tools\Update-AssemblyInfo.ps1&quot;" />
+  </Target>
+</Project>

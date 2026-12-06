@@ -1,0 +1,24 @@
+{
+  "name": "MichaelBro",
+  "characterPreset": "MichaelBro",
+  "unlockConfig": { "method": "AlwaysUnlocked" },
+  "cutscene": {
+    "heading": "MichaelBro",
+    "subtitle1": "The Shape",
+    "playCutsceneOnFirstSpawn": false,
+    "spritePath": "cutscene.png",
+    "spriteSize": { "x": 0.9453125, "y": 0.6328125 },
+    "spriteRect": { "x": 0, "y": 162, "width": 242, "height": 162 },
+    "isAnimated": false
+  },
+  "parameters": {
+    "Avatar": "avatar.png",
+    "SpecialIcons": "special.png",
+    "SpecialIconOffset": { "x": 16, "y": 0 },
+    "SpecialIconSpacing": 5
+  },
+  "beforeAwake": { "originalSpecialAmmo": 3 },
+  "afterAwake": {},
+  "beforeStart": {},
+  "afterStart": {}
+}

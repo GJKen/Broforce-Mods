@@ -1,0 +1,9 @@
+{
+  "Name": "MichaelBro",
+  "Version": "1.0.0",
+  "BroMakerVersion": "2.6.2",
+  "Author": "GJKen",
+  "HasHarmonyPatch": false,
+  "CustomBros": ["MichaelBro.json"],
+  "Assemblies": ["MichaelBro.dll"]
+}
