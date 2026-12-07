@@ -48,7 +48,7 @@ namespace TestMod
                 LastKillCount = 0;
             }
 
-            if (!Plugin.AutoKillEnabled || _autoKillDone ||
+            if (!Plugin.AutoKillEnabled || Map.MapData == null || _autoKillDone ||
                 Time.realtimeSinceStartup < _nextAutoKillAt)
             {
                 return;

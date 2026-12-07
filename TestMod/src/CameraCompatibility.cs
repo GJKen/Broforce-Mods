@@ -22,18 +22,27 @@ namespace TestMod
 
         internal void Update()
         {
+            // Menus have no HeroController. Its lazy getter performs a full scene
+            // search on every miss, so only query it when camera sharing can run.
+            if (Connect.IsOffline || !Plugin.IsFocusedCameraEnabled ||
+                Map.MapData == null || Map.isEditing || GameModeController.LevelFinished ||
+                SortOfFollow.ControlledByTriggerAction || CutsceneController.InCutscene)
+            {
+                Release();
+                return;
+            }
+
+            var heroController = HeroController.Instance;
             // SID is mutable: retain its value rather than the game's SID instance.
             if (_sessionId != Connect.SessionID.AsInt ||
-                !object.ReferenceEquals(_heroController, HeroController.Instance))
+                !object.ReferenceEquals(_heroController, heroController))
             {
                 _targets.Clear();
                 _sessionId = Connect.SessionID.AsInt;
-                _heroController = HeroController.Instance;
+                _heroController = heroController;
             }
 
-            if (Connect.IsOffline || !Plugin.IsFocusedCameraEnabled || _heroController == null ||
-                Map.MapData == null || Map.isEditing || GameModeController.LevelFinished ||
-                SortOfFollow.ControlledByTriggerAction || CutsceneController.InCutscene)
+            if (_heroController == null)
             {
                 Release();
                 return;
@@ -127,6 +136,7 @@ namespace TestMod
         private void Restore(RemoteTarget binding)
         {
             if (_sessionId != Connect.SessionID.AsInt ||
+                !HeroController.InstanceExists ||
                 !object.ReferenceEquals(_heroController, HeroController.Instance) ||
                 binding.Source == null || !binding.Source.IsMine ||
                 HeroController.players[binding.Source.playerNum] != binding.Source ||

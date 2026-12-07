@@ -309,6 +309,7 @@ public sealed class Player
 public class HeroController
 {
     public static HeroController Instance;
+    public static bool InstanceExists { get { return Instance != null; } }
     public static Player[] players;
     public static PID[] PIDS;
     public static void AddTemporaryPlayerTarget(int slot, Transform target) { }
