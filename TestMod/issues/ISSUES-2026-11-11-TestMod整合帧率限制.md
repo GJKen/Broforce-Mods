@@ -25,5 +25,5 @@
 - 本机实测初始为 `target=-1, VSync=1`；设置 30 FPS 后为 `target=30, VSync=0`，显示组件读数为 `FPS: 30`。
 - 改为使用原 VSync 后为 `target=30, VSync=1`；选择不限制后为 `target=-1, VSync=1`；关闭控制后恢复初始值。
 - 测试配置已恢复为帧率控制关闭、目标 60、控制启用时关闭 VSync，原 FPS 显示和快捷键不变。
-- 两端安装目录均未发现独立 FrameRateLimiter；源码和历史材料已归并到 TestMod。用户明确确认删除 Git 仓库中的独立文件夹后，旧 ZIP、DLL 和全部空目录清理完成，见[迁移说明](../docs/FRAME-RATE-MIGRATION.md)。
+- 两端安装目录均未发现独立 FrameRateLimiter，仓库中的独立项目和旧发行产物已移除。当前使用方式见[帧率设置](../docs/FRAME-RATE.md)。
 - 本次未逐项验证不同硬件、各目标帧率、设置界面真实鼠标操作和重启后的恢复，不将基本实测扩展为全部场景验收。
