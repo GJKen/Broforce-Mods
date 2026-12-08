@@ -21,6 +21,8 @@ namespace TestMod
         public int FrameStepRepeatRate;
         public bool EnableFocusedCamera;
         public int CameraPlayerNumber;
+        public bool EnableScreenShakeControl;
+        public float ScreenShakeAmount = 1f;
         public bool ShowFrameRate;
         public KeyCode FrameRateToggleKey;
         public bool EnableFrameRateLimit;

@@ -1,6 +1,18 @@
-# 镜头跟随
+# 镜头设置
 
-入口：Test Mod →“镜头跟随”→“启用角色跟随”，默认关闭。
+入口：Test Mod →“镜头设置”。画面震动接管与角色跟随独立，默认均关闭。
+
+## 画面震动
+
+开启“由 Mod 接管画面震动”后，使用 Mod 保存的 0～100% 强度：0% 完全关闭关卡镜头震动，100% 为正常强度。强度默认 100%，拖动滑块立即保存；关闭接管时保留选择，镜头重新使用当前原生设置。停用 TestMod 也恢复原生行为。
+
+接管覆盖 `SortOfFollow` 的全部四个 `Shake` 入口及镜头更新中的原生震动系数读取，0% 同时清除已有震动脉冲。原生暂停菜单会逐步提高低于 100% 的设置，主菜单退出时也会将它恢复到至少 100%；这些原生变化不再改变 Mod 接管时的镜头强度。设置通过 UMM 保存，场景切换、死亡／复活、暂停恢复和重新启动不需要重新设置。
+
+此功能控制本机关卡镜头，包括爆炸、射击及关卡脚本调用的镜头震动；不控制菜单动画或单个 UI 元素抖动，也不单独接管手柄震动。保留原生的距离衰减与各重载的强度计算方式，因此 50% 表示原生震动系数为 0.5，不保证每种事件的最终位移恰好减半。不会修改原生设置或向队友发送震动设置。
+
+## 角色跟随
+
+开启“启用角色跟随”后生效。
 
 ## 离线与联机
 
@@ -27,4 +39,10 @@ TestMod.Plugin.SetFocusedCameraEnabled(true)
 TestMod.Plugin.SetCameraFollowPlayer(1) // 离线选择 P2，范围 0～3
 TestMod.Plugin.IsFocusedCameraEnabled
 TestMod.Plugin.SetFocusedCameraEnabled(false)
+
+TestMod.Plugin.SetScreenShakeAmount(0f) // 0～1；只保存强度，不自动开启接管
+TestMod.Plugin.SetScreenShakeControlEnabled(true)
+TestMod.Plugin.IsScreenShakeControlEnabled
+TestMod.Plugin.ScreenShakeAmount
+TestMod.Plugin.SetScreenShakeControlEnabled(false)
 ```

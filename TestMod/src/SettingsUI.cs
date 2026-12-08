@@ -29,7 +29,7 @@ namespace TestMod
             DrawNavigation(modEntry, "speed", chinese ? "速度与动作帧" : "Speed & Frames");
             DrawNavigation(modEntry, "enemies", chinese ? "敌人清理" : "Enemy Cleanup");
             DrawNavigation(modEntry, "cheats", chinese ? "作弊" : "Cheats");
-            DrawNavigation(modEntry, "camera", chinese ? "镜头跟随" : "Camera Follow");
+            DrawNavigation(modEntry, "camera", chinese ? "镜头设置" : "Camera Settings");
             DrawNavigation(modEntry, "resolution", chinese ? "分辨率" : "Resolution");
             DrawNavigation(modEntry, "fps", chinese ? "帧率设置" : "Frame Rate Settings");
             DrawNavigation(modEntry, "hud", chinese ? "HUD调整" : "HUD Settings");
@@ -342,9 +342,23 @@ namespace TestMod
 
         private static void DrawCameraSettings(bool chinese)
         {
-            DrawPageHeading(chinese ? "镜头跟随" : "Camera Follow",
-                chinese ? "让镜头只把指定的本地角色纳入跟随范围。" :
-                "Limit camera tracking to one local player.");
+            DrawPageHeading(chinese ? "镜头设置" : "Camera Settings",
+                chinese ? "调整角色跟随和画面震动。" :
+                "Configure player focus and screen shake.");
+            BeginSettingsSection(chinese ? "画面震动" : "Screen shake");
+            var shakeControl = GUILayout.Toggle(Settings.EnableScreenShakeControl,
+                chinese ? "由 Mod 接管画面震动" : "Let the Mod control screen shake", _uiStyles.Toggle);
+            if (shakeControl != Settings.EnableScreenShakeControl) SetScreenShakeControlEnabled(shakeControl);
+            GUILayout.Label((chinese ? "震动强度：" : "Shake intensity: ") +
+                Mathf.RoundToInt(Settings.ScreenShakeAmount * 100f) + "%", _uiStyles.Label);
+            var percent = Mathf.RoundToInt(GUILayout.HorizontalSlider(Settings.ScreenShakeAmount * 100f, 0f, 100f));
+            if (percent != Mathf.RoundToInt(Settings.ScreenShakeAmount * 100f))
+                SetScreenShakeAmount(percent / 100f);
+            GUILayout.Label(chinese ? "0% 完全关闭，100% 为正常强度。开启接管后优先使用此值，切换场景和重启后保留；关闭接管恢复原生设置。" :
+                "0% disables shake; 100% is normal intensity. While enabled, this saved value overrides the game's setting across scenes and restarts. Turn control off to use the native setting.",
+                _uiStyles.Help);
+            GUILayout.EndVertical();
+            GUILayout.Space(8f);
             BeginSettingsSection(chinese ? "角色跟随" : "Player focus");
             var enabled = GUILayout.Toggle(Settings.EnableFocusedCamera,
                 chinese ? "启用角色跟随" : "Enable player focus", _uiStyles.Toggle);

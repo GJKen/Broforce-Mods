@@ -101,6 +101,32 @@ namespace TestMod
             get { return Settings != null && Settings.EnableFocusedCamera; }
         }
 
+        public static bool IsScreenShakeControlEnabled
+        {
+            get { return _behaviour != null && Settings != null && Settings.EnableScreenShakeControl; }
+        }
+
+        public static float ScreenShakeAmount
+        {
+            get { return Settings == null ? 1f : Settings.ScreenShakeAmount; }
+        }
+
+        public static void SetScreenShakeControlEnabled(bool enabled)
+        {
+            if (Settings == null) return;
+            Settings.EnableScreenShakeControl = enabled;
+            SaveSettings(ModEntry);
+        }
+
+        public static void SetScreenShakeAmount(float amount)
+        {
+            if (float.IsNaN(amount) || float.IsInfinity(amount) || amount < 0f || amount > 1f)
+                throw new ArgumentOutOfRangeException("amount", "Use a screen shake amount between 0 and 1.");
+            if (Settings == null) return;
+            Settings.ScreenShakeAmount = amount;
+            SaveSettings(ModEntry);
+        }
+
         public static void SetFocusedCameraEnabled(bool enabled)
         {
             if (Settings == null) return;
@@ -395,6 +421,9 @@ namespace TestMod
             Settings.GameSpeed = Mathf.Clamp(Settings.GameSpeed, 0.01f, 4f);
             Settings.FrameStepRepeatRate = Mathf.Clamp(Settings.FrameStepRepeatRate, 1, 60);
             Settings.CameraPlayerNumber = Mathf.Clamp(Settings.CameraPlayerNumber, 0, 3);
+            if (float.IsNaN(Settings.ScreenShakeAmount) || float.IsInfinity(Settings.ScreenShakeAmount))
+                Settings.ScreenShakeAmount = 1f;
+            Settings.ScreenShakeAmount = Mathf.Clamp01(Settings.ScreenShakeAmount);
             if (Settings.TargetFrameRate != -1)
                 Settings.TargetFrameRate = Settings.TargetFrameRate == 0 ? 60 :
                     Mathf.Clamp(Settings.TargetFrameRate, 1, 1000);
