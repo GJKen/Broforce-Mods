@@ -183,6 +183,16 @@ internal static class GameSpeedNetworkTests
             !_host.Settings.EnableGameSpeed && !_client.Settings.EnableGameSpeed && Time.timeScale == 1f,
             "Disable from either peer restores both peers");
 
+        Command(_host, 1, 1f); Drain();
+        _host.Activate(); Time.timeScale = 0.35f;
+        _client.Activate(); Time.timeScale = 0.35f;
+        Time.realtimeSinceStartup = 200f;
+        Tick(_host, "Update"); Drain();
+        Tick(_client, "LateUpdate");
+        Check(Time.timeScale == 0.35f, "Normal-speed host snapshots preserve client native slow motion");
+        Tick(_host, "LateUpdate");
+        Check(Time.timeScale == 0.35f, "Normal-speed host playback preserves native slow motion");
+
         Command(_host, 2, 1f); Drain();
         Command(_host, 3, 0f); Drain();
         Connect.SessionID.AsByte++;

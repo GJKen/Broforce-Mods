@@ -27,7 +27,8 @@ namespace TestMod
 
         internal void ApplySettings()
         {
-            if (!Plugin.Settings.EnableGameSpeed)
+            if (!Plugin.Settings.EnableGameSpeed ||
+                (!IsPaused && Plugin.Settings.GameSpeed == 1f))
             {
                 ReleaseTime();
                 return;
@@ -239,7 +240,8 @@ namespace TestMod
     {
         private static bool Prefix()
         {
-            return !Plugin.IsGameSpeedEnabled;
+            return !Plugin.IsGameSpeedEnabled ||
+                (!Plugin.IsGamePaused && Plugin.Settings.GameSpeed == 1f);
         }
     }
 
@@ -248,7 +250,8 @@ namespace TestMod
     {
         private static bool Prefix()
         {
-            return !Plugin.IsGameSpeedEnabled;
+            return !Plugin.IsGameSpeedEnabled ||
+                (!Plugin.IsGamePaused && Plugin.Settings.GameSpeed == 1f);
         }
     }
 }

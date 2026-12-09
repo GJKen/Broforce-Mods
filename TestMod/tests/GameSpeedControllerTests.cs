@@ -32,6 +32,55 @@ internal static class GameSpeedControllerTests
         Check(UnityEngine.Time.captureFramerate == 24, "Restore pre-existing capture frame rate");
     }
 
+    private static bool AllowsTimeEffect(Type patch)
+    {
+        return (bool)patch.GetMethod("Prefix", BindingFlags.Static | BindingFlags.NonPublic)
+            .Invoke(null, null);
+    }
+
+    private static void CheckNativeSlowMotion()
+    {
+        Plugin.Settings.EnableGameSpeed = true;
+        Plugin.Settings.GameSpeed = 1f;
+        UnityEngine.Time.timeScale = 1f;
+        _controller.ApplySettings();
+        UnityEngine.Time.timeScale = 0.35f; // Time Bro's native skill.
+        Tick("LateUpdate");
+        _controller.ApplySettings();
+        Check(UnityEngine.Time.timeScale == 0.35f, "Normal playback preserves native slow motion");
+        Check(AllowsTimeEffect(typeof(GameSlowMotionPatch)) && AllowsTimeEffect(typeof(GameTimeUpdatePatch)),
+            "Normal playback allows native slow-motion activation and recovery");
+        _controller.SetPaused(true);
+        Check(_controller.IsFrozen && !AllowsTimeEffect(typeof(GameSlowMotionPatch)) &&
+            !AllowsTimeEffect(typeof(GameTimeUpdatePatch)), "Explicit pause blocks native time changes");
+        _controller.RequestFrameStep();
+        Tick("LateUpdate");
+        Check(UnityEngine.Time.timeScale == 1f && !AllowsTimeEffect(typeof(GameSlowMotionPatch)),
+            "A normal-speed step keeps deterministic timing");
+        Tick("LateUpdate");
+        Check(_controller.IsFrozen, "A step during native slow motion returns to freeze");
+        _controller.SetPaused(false);
+        Check(UnityEngine.Time.timeScale == 0.35f, "Resume restores the native effect that was paused");
+        UnityEngine.Time.timeScale = 0.6f;
+        Tick("LateUpdate");
+        Check(UnityEngine.Time.timeScale == 0.6f, "Native slow-motion recovery remains in control");
+        UnityEngine.Time.timeScale = 1f;
+        Plugin.Settings.GameSpeed = 0.5f;
+        _controller.ApplySettings();
+        Check(UnityEngine.Time.timeScale == 0.5f && !AllowsTimeEffect(typeof(GameTimeUpdatePatch)),
+            "An explicit custom multiplier still controls playback");
+        Plugin.Settings.GameSpeed = 1f;
+        _controller.ApplySettings();
+        Check(UnityEngine.Time.timeScale == 1f && AllowsTimeEffect(typeof(GameSlowMotionPatch)),
+            "Returning to normal speed releases native time control");
+        UnityEngine.Time.timeScale = 0.35f;
+        Plugin.Settings.EnableGameSpeed = false;
+        _controller.ApplySettings();
+        Check(UnityEngine.Time.timeScale == 0.35f, "Disabling passive control preserves the active native effect");
+        UnityEngine.Time.timeScale = 0.75f;
+        Plugin.Settings.GameSpeed = 0.25f;
+    }
+
     private static void HoldInput(float realTime, bool keyDown, bool held)
     {
         UnityEngine.Time.realtimeSinceStartup = realTime;
@@ -252,6 +301,7 @@ internal static class GameSpeedControllerTests
         Tick("OnDisable");
         Check(UnityEngine.Time.timeScale == 0.75f && !_controller.IsPaused, "Component disable also restores speed");
         CheckOriginalTiming();
+        CheckNativeSlowMotion();
         CheckHoldToStep();
         Console.WriteLine("PASS: " + _checks + " game-speed checks");
         GameSpeedNetworkTests.Run();
