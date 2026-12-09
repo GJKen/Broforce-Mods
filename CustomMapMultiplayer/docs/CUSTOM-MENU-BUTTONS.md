@@ -143,6 +143,20 @@ PauseMenu 的 RocketLib 注入存在两个需要单独验证的数组：
 5. 通过固定路由定位项目，更新 UI 文本，不通过当前文字定位。
 6. 完成上面的显示、相邻动作和生命周期测试，并在文档中记录历史问题与验收范围。
 
+## 地图排行榜窗口
+
+`Plugin.Leaderboard.cs` 以固定名 `Map leaderboard` 注册 RocketLib Action，在 Mod 已启用且已加载自定义地图时显示于 `OPTIONS` 后。AFK 与排行榜共用固定路由定位、菜单数组同步、本地化和原生字体材质修复。
+
+Esc 入口由 `DiagnosticsBehaviour.OnGUI` 绘制窗口，UMM 入口在设置内容区复用 `DrawLeaderboardContent`；`DiagnosticsBehaviour.Update` 维护查询和生命周期。选图页与 `HarmonyDiagnostics.Leaderboard.cs` 的暂停输入共用已消费帧标记，避免同一次 Esc 跨层关闭或继续恢复游戏。关闭恢复原菜单，切场景、退出暂停或停用 Mod 时取消请求并释放回调，保留原有联机暂停行为。
+
+地图设置和已订阅地图页通过 `DrawWorkshopMapSwitch` 提供查询入口。排行榜选图复用 `DrawWorkshopMapSelectionPage` 的查询模式，保留搜索、最近、收藏和刷新；选图只调用 `LoadLeaderboardMap`，不写 `Settings.WorkshopId` 或发起切图。CMM 联机地图查询采用房主会话地图身份。
+
+`WorkshopLeaderboard.cs` 只读已有的 `{WorkshopId}TIME` Steam 榜，数据为每个账号的最佳战役总用时。全球榜按页下载；好友榜补查本人、去重后按全球名次排序并在本地分页。本人查询使用 `GlobalAroundUser(0, 0)`，所有下载由 `Update` 发起，回调只复制结果并排入后续请求，避免回调中修改 `CallResult<T>` 注册状态。
+
+列表视口独立占用剩余空间，条目数量只影响内部滚动，避免刷新或空榜改变面板高度。系统手形复用玩家整行按钮的 `GUI.tooltip` 命中结果，遵守内外层滚动区域裁切。Windows 64 位使用 `IDC_HAND`、`SetCursor` 和游戏窗口 `WM_SETCURSOR`，离开、失焦或关闭时恢复光标与窗口消息处理，浮层激活时暂时停止接管。点击通过 `ActivateGameOverlayToWebPage` 打开完整个人页 URL，SteamID 使用 `ulong` 转十进制字符串。
+
+查询类回归入口为 `tests/Test-WorkshopLeaderboard.ps1`。游戏内回归需覆盖入口及本地化、选图不改配置、分页与异常提示、重复定位、整行命中与光标恢复，以及关闭／切关／停用清理。实际验证结果和未验边界统一见[问题记录](../issues/ISSUES-2026-12-08-排行榜定位闪退与玩家主页.md)。
+
 ## 相关实现
 
 - `src/Plugin.cs`：RocketLib Action 注册和可见性入口。

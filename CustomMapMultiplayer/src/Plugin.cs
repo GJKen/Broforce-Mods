@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace CustomMapMultiplayer
 {
-    public static class Plugin
+    public static partial class Plugin
     {
         private const int CurrentDiagnosticSettingsVersion = 15;
         private const float FrpSettingsApplyDelaySeconds = 0.75f;
@@ -168,6 +168,7 @@ namespace CustomMapMultiplayer
 
                 DiagnosticLog.Initialize(modEntry);
                 RegisterPauseMenuAfkAction(modEntry);
+                RegisterPauseMenuLeaderboardAction();
                 DiagnosticLog.Info(
                     "Plugin loaded. Steam diagnostics are active; optional injections and FRP prototype follow saved settings; buildHash=" +
                     BuildMetadata.BuildHash + ".");
@@ -250,6 +251,11 @@ namespace CustomMapMultiplayer
             }
 
             var text = SettingsUiLocalization.Get(Settings.SettingsLanguage);
+            if (_leaderboard != null && _leaderboardFromSettings)
+            {
+                DrawLeaderboardSettings();
+                return;
+            }
             if (string.Equals(Settings.SettingsPanel, "multiplayer", StringComparison.OrdinalIgnoreCase))
             {
                 WorkshopMapDirectory.EnsureInitialRefresh();
@@ -757,10 +763,20 @@ namespace CustomMapMultiplayer
 
         private static void DrawWorkshopMapSelectionPage(SettingsUiText text)
         {
+            DrawWorkshopMapSelectionPage(text, false, SettingsContentWidth);
+        }
+
+        private static void DrawWorkshopMapSelectionPage(SettingsUiText text, bool forLeaderboard, float panelWidth)
+        {
             if (Event.current != null && Event.current.type == EventType.KeyDown &&
                 Event.current.keyCode == KeyCode.Escape)
             {
-                _workshopMapSelectionOpen = false;
+                if (forLeaderboard)
+                {
+                    _leaderboardPickingMap = false;
+                    _leaderboardGuiInputFrame = Time.frameCount;
+                }
+                else _workshopMapSelectionOpen = false;
                 Event.current.Use();
                 return;
             }
@@ -778,12 +794,13 @@ namespace CustomMapMultiplayer
                 GUILayout.Height(32f));
             GUILayout.EndHorizontal();
             GUILayout.Label(
-                text.WorkshopMapSelectionIntro,
+                forLeaderboard ? text.LeaderboardMapPickerIntro : text.WorkshopMapSelectionIntro,
                 GetSettingsHelpStyle(),
                 GUILayout.ExpandWidth(true));
             if (backClicked)
             {
-                _workshopMapSelectionOpen = false;
+                if (forLeaderboard) _leaderboardPickingMap = false;
+                else _workshopMapSelectionOpen = false;
                 return;
             }
             GUILayout.Space(10f);
@@ -914,7 +931,8 @@ namespace CustomMapMultiplayer
             GUILayout.EndHorizontal();
 
             DrawWorkshopDirectoryStatus(text);
-            DrawWorkshopMapSelectionStatus(text);
+            DrawWorkshopMapSelectionStatus(text, forLeaderboard
+                ? _leaderboard.WorkshopId.ToString() : Settings.WorkshopId);
             var items = GetWorkshopMapSelectionItems(text, _workshopMapFilter);
             _workshopMapScrollPosition = GUILayout.BeginScrollView(
                 _workshopMapScrollPosition,
@@ -933,17 +951,17 @@ namespace CustomMapMultiplayer
                 var verticalScrollbar = GUI.skin.verticalScrollbar;
                 var gridWidth = Mathf.Max(
                     0f,
-                    SettingsContentWidth - GetSettingsContentPanelStyle().padding.horizontal -
+                    panelWidth - GetSettingsContentPanelStyle().padding.horizontal -
                     verticalScrollbar.fixedWidth - verticalScrollbar.margin.horizontal - 4f);
                 var cardWidth = Mathf.Max(0f, (gridWidth - WorkshopMapGridGap) * 0.5f);
                 for (var index = 0; index < items.Count; index += 2)
                 {
                     GUILayout.BeginHorizontal();
-                    DrawWorkshopMapGridItem(text, items[index], cardWidth);
+                    DrawWorkshopMapGridItem(text, items[index], cardWidth, forLeaderboard);
                     GUILayout.Space(WorkshopMapGridGap);
                     if (index + 1 < items.Count)
                     {
-                        DrawWorkshopMapGridItem(text, items[index + 1], cardWidth);
+                        DrawWorkshopMapGridItem(text, items[index + 1], cardWidth, forLeaderboard);
                     }
                     else
                     {
@@ -954,7 +972,7 @@ namespace CustomMapMultiplayer
                 }
             }
             GUILayout.EndScrollView();
-            DrawWorkshopMapSwitch(text);
+            if (!forLeaderboard) DrawWorkshopMapSwitch(text);
         }
 
         private static void DrawWorkshopMapFilterTab(Rect rect, int filter, string label)
@@ -971,22 +989,31 @@ namespace CustomMapMultiplayer
 
         private static void DrawWorkshopMapSwitch(SettingsUiText text)
         {
-            if (!HarmonyDiagnostics.WorkshopMapSwitchVisible) return;
             GUILayout.Space(8f);
-            GUILayout.Label(text.WorkshopSwitchHelp, GetSettingsHelpStyle(), GUILayout.ExpandWidth(true));
+            if (HarmonyDiagnostics.WorkshopMapSwitchVisible)
+                GUILayout.Label(text.WorkshopSwitchHelp, GetSettingsHelpStyle(), GUILayout.ExpandWidth(true));
+            var row = GUILayoutUtility.GetRect(0, 30, GUILayout.ExpandWidth(true));
+            var buttonWidth = (row.width - WorkshopColumnGap) * 0.5f;
             var previousEnabled = GUI.enabled;
-            GUI.enabled = previousEnabled && HarmonyDiagnostics.CanSwitchWorkshopMap(Settings.WorkshopId);
-            if (GUILayout.Button(
+            GUI.enabled = previousEnabled && HarmonyDiagnostics.WorkshopMapSwitchVisible &&
+                HarmonyDiagnostics.CanSwitchWorkshopMap(Settings.WorkshopId);
+            if (GUI.Button(new Rect(row.x, row.y, buttonWidth, row.height),
                     HarmonyDiagnostics.WorkshopMapSwitchBusy ? text.WorkshopSwitchChecking : text.WorkshopSwitchButton,
-                    GetSettingsButtonStyle(), GUILayout.ExpandWidth(true)))
+                    GetSettingsButtonStyle()))
                 HarmonyDiagnostics.RequestWorkshopMapSwitch();
+            ulong id;
+            GUI.enabled = previousEnabled && _behaviour != null &&
+                WorkshopLeaderboard.TryParseWorkshopId(Settings.WorkshopId ?? "", out id);
+            if (GUI.Button(new Rect(row.x + buttonWidth + WorkshopColumnGap, row.y, buttonWidth, row.height),
+                    text.LeaderboardOpenSelected, GetSettingsButtonStyle())) OpenSelectedMapLeaderboard();
             GUI.enabled = previousEnabled;
         }
 
         private static void DrawWorkshopMapGridItem(
             SettingsUiText text,
             WorkshopMapItem item,
-            float cardWidth)
+            float cardWidth,
+            bool forLeaderboard)
         {
             GUILayout.BeginHorizontal(
                 GUILayout.Width(cardWidth),
@@ -994,7 +1021,7 @@ namespace CustomMapMultiplayer
             var mapButtonWidth = Mathf.Max(
                 32f,
                 cardWidth - WorkshopMapFavoriteColumnWidth);
-            var mapStyle = IsWorkshopMapSelected(item)
+            var mapStyle = (forLeaderboard ? _leaderboard.WorkshopId == item.WorkshopId : IsWorkshopMapSelected(item))
                 ? GetSettingsMapSelectedOptionStyle()
                 : GetSettingsMapOptionStyle();
             var mapRect = GUILayoutUtility.GetRect(
@@ -1012,7 +1039,13 @@ namespace CustomMapMultiplayer
                 item.WorkshopId.ToString());
             if (mapClicked)
             {
-                SelectWorkshopMap(item);
+                if (forLeaderboard)
+                {
+                    LoadLeaderboardMap(item.WorkshopId);
+                    _leaderboardPickingMap = false;
+                    GUI.FocusControl(null);
+                }
+                else SelectWorkshopMap(item);
             }
 
             var favorite = ParseWorkshopIdList(Settings.WorkshopFavoriteIds).Contains(item.WorkshopId);
@@ -1075,9 +1108,9 @@ namespace CustomMapMultiplayer
                        StringComparison.Ordinal);
         }
 
-        private static void DrawWorkshopMapSelectionStatus(SettingsUiText text)
+        private static void DrawWorkshopMapSelectionStatus(SettingsUiText text, string workshopId)
         {
-            var workshopId = (Settings.WorkshopId ?? string.Empty).Trim();
+            workshopId = (workshopId ?? string.Empty).Trim();
             var selectedItem = FindWorkshopMapItem(workshopId);
             if (selectedItem != null)
             {
@@ -2424,6 +2457,7 @@ namespace CustomMapMultiplayer
 
         private static void StopDiagnostics()
         {
+            CloseLeaderboard(true);
             HarmonyDiagnostics.DisableOnlineWorkshopInjection(
                 "UMM diagnostics mod disabled or unloaded");
             HarmonyDiagnostics.Stop();

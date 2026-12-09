@@ -39,6 +39,15 @@ namespace CustomMapMultiplayer
         internal string RoomMemberJoinedNotice;
         internal string RoomMemberLeftNotice;
         internal string ManualAfkButton;
+        internal string LeaderboardTitle, LeaderboardClose, LeaderboardLocalMap, LeaderboardMapInput;
+        internal string LeaderboardView, LeaderboardCurrentMap, LeaderboardInvalidId, LeaderboardBestOnly;
+        internal string LeaderboardGlobal, LeaderboardMine, LeaderboardRefresh, LeaderboardParticipants;
+        internal string LeaderboardEmpty, LeaderboardProfileHelp, LeaderboardPrevious, LeaderboardNext;
+        internal string LeaderboardPage, LeaderboardJump;
+        internal string LeaderboardPickMap, LeaderboardOpenSelected, LeaderboardMapPickerIntro;
+        internal string LeaderboardFriends, LeaderboardFriendsHelp, LeaderboardFriendsParticipants, LeaderboardFriendsEmpty;
+        internal string LeaderboardFirst, LeaderboardLast;
+        internal string[] LeaderboardColumns, LeaderboardStates;
         internal string AfkEnteredNotice;
         internal string ManualAfkSinglePlayerNotice;
         internal string WorkshopNotice;
@@ -174,6 +183,41 @@ namespace CustomMapMultiplayer
             OnlineKickFixDisabled = "Disabled native online kick fixes and optimizations",
             OnlineKickFixHelp = "A joining player cannot kick the host through the native online kick flow. When enabled, the host's own kick prompt and kick explosion damage are removed; the host can still kick joining players, and the result is synchronized to everyone.",
             ManualAfkButton = "Enter AFK now",
+            LeaderboardTitle = "Map leaderboard",
+            LeaderboardClose = "Close · Esc",
+            LeaderboardLocalMap = "Local custom map",
+            LeaderboardMapInput = "Workshop ID or Steam Workshop link",
+            LeaderboardView = "View",
+            LeaderboardCurrentMap = "Current map",
+            LeaderboardInvalidId = "Enter a valid Workshop ID or steamcommunity.com Workshop link.",
+            LeaderboardBestOnly = "Each player's best total campaign time · Fastest first · 20 players per page",
+            LeaderboardGlobal = "Global",
+            LeaderboardFriends = "Friends",
+            LeaderboardFriendsHelp = "Ranked Steam friends and you · Global ranks · 20 players per page",
+            LeaderboardFriendsParticipants = "Friends leaderboard · {0:N0} ranked players",
+            LeaderboardFriendsEmpty = "Neither you nor your Steam friends have a submitted time for this map.",
+            LeaderboardPickMap = "Subscribed maps",
+            LeaderboardOpenSelected = "View leaderboard",
+            LeaderboardMapPickerIntro = "Choose a subscribed map to view its leaderboard. This does not switch the level or change your room's selected map.",
+            LeaderboardFirst = "↑ / First",
+            LeaderboardLast = "Last / ↓",
+            LeaderboardMine = "Find my rank",
+            LeaderboardRefresh = "Refresh",
+            LeaderboardParticipants = "{0:N0} ranked players",
+            LeaderboardEmpty = "No times have been submitted to this leaderboard yet.",
+            LeaderboardProfileHelp = "Click anywhere on a player row to view their Steam profile in the Steam overlay",
+            LeaderboardPrevious = "← / Previous",
+            LeaderboardNext = "Next / →",
+            LeaderboardPage = "Page {0:N0} / {1:N0}",
+            LeaderboardJump = "Go",
+            LeaderboardColumns = new[] { "Rank", "Player", "Best time" },
+            LeaderboardStates = new[] {
+                "This local map has no Workshop ID. Enter a Workshop ID or link to view a leaderboard.",
+                "Loading leaderboard…", "", "No time leaderboard exists for this Workshop map.",
+                "Steam is unavailable. Sign in to Steam, then refresh.",
+                "Could not load the leaderboard. Please refresh to retry.",
+                "You have no submitted time for this map. Browse the global pages to see other players.",
+                "The request timed out. Check your Steam connection, then refresh." },
             AfkEnteredNotice = "Entered AFK spectator mode",
             ManualAfkSinglePlayerNotice = "AFK is unavailable while you are the only player in the room.",
             WorkshopNotice = "When using a Workshop map, all players must use the same Mod build and subscribe to the same map.\nThe host enters the numeric Workshop ID.\nAfter joining, the joining player uses the host's Workshop ID; this setting can be ignored.",
@@ -323,6 +367,41 @@ namespace CustomMapMultiplayer
             OnlineKickFixDisabled = "已禁用 原生联机踢人机制修复与优化",
             OnlineKickFixHelp = "房主不会被联机玩家踢出；启用后隐藏房主自身踢人气泡以及踢人爆炸，同时保留房主正常踢出加入方且结果同步给所有玩家。",
             ManualAfkButton = "立即进入 AFK",
+            LeaderboardTitle = "地图排行榜",
+            LeaderboardClose = "关闭 · Esc",
+            LeaderboardLocalMap = "本地自定义地图",
+            LeaderboardMapInput = "创意工坊 ID 或创意工坊链接",
+            LeaderboardView = "查看",
+            LeaderboardCurrentMap = "当前地图",
+            LeaderboardInvalidId = "请输入有效的工坊数字 ID 或 steamcommunity.com 创意工坊链接。",
+            LeaderboardBestOnly = "每位玩家的最佳战役总用时 · 用时越短排名越高 · 每页 20 人",
+            LeaderboardGlobal = "全球",
+            LeaderboardFriends = "好友",
+            LeaderboardFriendsHelp = "已上榜的 Steam 好友和你 · 保留全球名次 · 每页 20 人",
+            LeaderboardFriendsParticipants = "好友榜共 {0:N0} 人上榜",
+            LeaderboardFriendsEmpty = "你和 Steam 好友还没有这张地图的上榜成绩。",
+            LeaderboardPickMap = "选择已订阅地图",
+            LeaderboardOpenSelected = "查看排行榜",
+            LeaderboardMapPickerIntro = "选择已订阅地图后直接查询排行榜，不切换当前关卡，也不修改开房地图配置。",
+            LeaderboardFirst = "↑ / 首页",
+            LeaderboardLast = "尾页 / ↓",
+            LeaderboardMine = "定位我的排名",
+            LeaderboardRefresh = "刷新",
+            LeaderboardParticipants = "共 {0:N0} 位玩家上榜",
+            LeaderboardEmpty = "这个排行榜还没有玩家提交成绩。",
+            LeaderboardProfileHelp = "点击玩家所在整行在 Steam 浮层查看个人主页",
+            LeaderboardPrevious = "← / 上一页",
+            LeaderboardNext = "下一页 / →",
+            LeaderboardPage = "第 {0:N0} / {1:N0} 页",
+            LeaderboardJump = "跳转",
+            LeaderboardColumns = new[] { "排名", "玩家", "最佳用时" },
+            LeaderboardStates = new[] {
+                "本地地图没有工坊 ID，可以输入其它地图的工坊 ID 或链接查询。",
+                "正在加载排行榜…", "", "这张工坊地图尚未建立通关时间排行榜。",
+                "Steam 当前不可用，请登录 Steam 后刷新。",
+                "排行榜加载失败，请点击刷新重试。",
+                "你还没有这张地图的上榜成绩，可以翻页查看其他玩家的排名。",
+                "查询超时，请检查 Steam 连接后刷新。" },
             AfkEnteredNotice = "已进入旁观AFK模式",
             ManualAfkSinglePlayerNotice = "房间只有你一人时无法进入 AFK。",
             WorkshopNotice = "使用 Workshop 地图时，所有玩家必须使用相同的 Mod 构建，并订阅同一张地图。\n房主填写数字 Workshop ID；\n进入房间后，加入方则会使用房主的 Workshop ID，此项无需留意。",

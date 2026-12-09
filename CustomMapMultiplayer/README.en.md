@@ -53,6 +53,16 @@ Melee priority is enabled by default. When players overlap, pressing melee perfo
 
 The respawn-position repair addresses selected abnormal direct-entry positions while preserving native checkpoint, rescue, cage, transport, and parachute spawns.
 
+### Map leaderboard
+
+Open Map leaderboard from a custom map's Esc menu, or query the selected map from CMM's map settings or subscribed-map page without entering it. The window accepts subscribed maps, Workshop IDs, and Workshop links. Queries preserve the current level and room map configuration and never submit scores. A logged-in Steam client is required.
+
+Global and Friends views show global rank, player name, and best total campaign time with millisecond precision, with 20 players per page, page jumps, Find my rank, and Refresh. Finding your rank scrolls to your highlighted row. Left / Right changes pages, Up / Down goes to the first / last page, and Enter submits the focused field; arrow keys retain normal editing behavior in text fields. In-game, Esc returns from map selection to the leaderboard, then to the pause menu.
+
+In the 64-bit Windows game, hovering over a player row shows the system link hand. Clicking anywhere on that row opens the player's Community profile in the Steam overlay.
+
+Targeted local tests passed through the settings entry and in a FRP host game. Joining players and additional scenarios remain untested; see the [issue record (Chinese)](issues/ISSUES-2026-12-08-排行榜定位闪退与玩家主页.md).
+
 ### AFK
 
 The Esc menu offers an immediate AFK button when at least two participants are in the room. It affects only the local player and does not automatically return them to play.
