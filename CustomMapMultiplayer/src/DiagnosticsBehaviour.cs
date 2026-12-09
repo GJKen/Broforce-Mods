@@ -73,6 +73,7 @@ namespace CustomMapMultiplayer
         {
             PerformanceTelemetry.ObserveFrame(Time.unscaledDeltaTime);
             HarmonyDiagnostics.Update();
+            Plugin.UpdateLeaderboard();
             if (_frpDirectTransport != null)
             {
                 _frpDirectTransport.Update();
@@ -93,6 +94,11 @@ namespace CustomMapMultiplayer
             }
 
             PerformanceTelemetry.Update();
+        }
+
+        private void OnGUI()
+        {
+            Plugin.DrawLeaderboard();
         }
 
         private void UpdateFrpStatusNotification()

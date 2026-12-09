@@ -348,6 +348,7 @@ namespace CustomMapMultiplayer
             PatchChatMessageLengthLimit();
             PatchChatMessageViewport();
             PatchPauseMenuAfkMenu();
+            PatchLeaderboardPauseInput();
             PatchOnlinePlayerListDisplay();
             PatchSteamHostQueryCache();
             PatchLevelOutcomeDiagnostics();

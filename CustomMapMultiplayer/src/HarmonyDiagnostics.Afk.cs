@@ -33,6 +33,7 @@ namespace CustomMapMultiplayer
         private static System.Reflection.FieldInfo _playerIdleTimerField;
         private static MethodInfo _menuInstantiateItemsMethod;
         private static string _pauseMenuAfkActionRoute;
+        private static string _pauseMenuLeaderboardActionRoute;
 
         private static void PatchPauseMenuAfkMenu()
         {
@@ -155,6 +156,17 @@ namespace CustomMapMultiplayer
 
         private static void UpdatePauseMenuAfkTextAndVisuals(object pauseMenu)
         {
+            var preference = Plugin.Settings == null ? null : Plugin.Settings.SettingsLanguage;
+            var text = SettingsUiLocalization.Get(preference);
+            UpdatePauseMenuActionTextAndVisuals(pauseMenu, Plugin.PauseMenuAfkActionDisplayText,
+                text.ManualAfkButton, ref _pauseMenuAfkActionRoute);
+            UpdatePauseMenuActionTextAndVisuals(pauseMenu, Plugin.PauseMenuLeaderboardActionDisplayText,
+                text.LeaderboardTitle, ref _pauseMenuLeaderboardActionRoute);
+        }
+
+        private static void UpdatePauseMenuActionTextAndVisuals(object pauseMenu, string registrationName,
+            string localizedText, ref string actionRoute)
+        {
             var masterItems = GetMemberValue(pauseMenu, "masterItems") as Array;
             var items = GetMemberValue(pauseMenu, "items") as Array;
             if (masterItems == null || items == null || masterItems.Length != items.Length)
@@ -162,15 +174,13 @@ namespace CustomMapMultiplayer
                 return;
             }
 
-            var afkIndex = FindPauseMenuAfkIndex(masterItems);
+            var afkIndex = FindPauseMenuActionIndex(masterItems, registrationName, ref actionRoute);
             if (afkIndex < 0 || afkIndex >= items.Length)
             {
                 return;
             }
 
             var afkItemUi = items.GetValue(afkIndex);
-            var preference = Plugin.Settings == null ? null : Plugin.Settings.SettingsLanguage;
-            var localizedText = SettingsUiLocalization.Get(preference).ManualAfkButton;
             SetPauseMenuAfkText(afkItemUi, localizedText);
 
             var sourceIndex = FindNativePauseMenuFontSourceIndex(
@@ -193,14 +203,14 @@ namespace CustomMapMultiplayer
             if (CopyPauseMenuTextVisuals(sourceItemUi, afkItemUi, out copiedParts))
             {
                 DiagnosticLog.Info(
-                    "PauseMenu AFK font/material repaired; index=" + afkIndex +
+                    "PauseMenu custom action font/material repaired; index=" + afkIndex +
                     "; sourceIndex=" + sourceIndex +
                     "; text=" + localizedText +
                     "; copied=" + copiedParts + ".");
             }
         }
 
-        private static int FindPauseMenuAfkIndex(Array masterItems)
+        private static int FindPauseMenuActionIndex(Array masterItems, string registrationName, ref string actionRoute)
         {
             for (var index = 0; index < masterItems.Length; index++)
             {
@@ -212,21 +222,21 @@ namespace CustomMapMultiplayer
                     continue;
                 }
 
-                if (_pauseMenuAfkActionRoute == null)
+                if (actionRoute == null)
                 {
                     var name = GetMemberValue(masterItem, "name") as string;
                     if (string.Equals(
                             name,
-                            Plugin.PauseMenuAfkActionDisplayText,
+                            registrationName,
                             StringComparison.Ordinal))
                     {
-                        _pauseMenuAfkActionRoute = invokeMethod;
+                        actionRoute = invokeMethod;
                     }
                 }
 
                 if (string.Equals(
                         invokeMethod,
-                        _pauseMenuAfkActionRoute,
+                        actionRoute,
                         StringComparison.Ordinal))
                 {
                     return index;

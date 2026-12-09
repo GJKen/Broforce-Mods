@@ -71,6 +71,9 @@
 
   <ItemGroup>
     <Compile Include="src\Plugin.cs" />
+    <Compile Include="src\Plugin.Leaderboard.cs" />
+    <Compile Include="src\WorkshopLeaderboard.cs" />
+    <Compile Include="src\HarmonyDiagnostics.Leaderboard.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorkshopSwitch.cs" />
     <Compile Include="src\HarmonyDiagnostics.RoomNotices.cs" />
     <Compile Include="src\DiagnosticsBehaviour.cs" />
