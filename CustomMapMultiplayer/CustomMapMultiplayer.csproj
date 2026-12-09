@@ -139,8 +139,8 @@
   </ItemGroup>
 
   <Target Name="DeployCustomMapMultiplayer" AfterTargets="Build" Condition="'$(TargetPath)' != ''">
-    <MakeDir Directories="$(PackageModPath);$(PackageUmmModPath);$(LocalBroforceModPath)\CustomMapMultiplayer" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(LocalBroforceModPath)\CustomMapMultiplayer" SkipUnchangedFiles="false" />
-    <Copy SourceFiles="$(PackageUmmModPath)\Info.json" DestinationFiles="$(LocalBroforceModPath)\CustomMapMultiplayer\Info.json" Condition="Exists('$(PackageUmmModPath)\Info.json')" />
+    <MakeDir Directories="$(PackageModPath);$(PackageUmmModPath);$(LocalBroforceModPath)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(LocalBroforceModPath)" SkipUnchangedFiles="false" />
+    <Copy SourceFiles="$(PackageUmmModPath)\Info.json" DestinationFiles="$(LocalBroforceModPath)\Info.json" Condition="Exists('$(PackageUmmModPath)\Info.json')" />
   </Target>
 </Project>
