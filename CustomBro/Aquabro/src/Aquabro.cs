@@ -660,7 +660,6 @@ namespace AquabroMod
         protected override void Start()
         {
             base.Start();
-            runningFrameRate = 0.08f;
             meleeType = MeleeType.Custom;
             currentMeleeType = MeleeType.Custom;
             useNewKnifeClimbingFrames = true;
@@ -1443,7 +1442,7 @@ namespace AquabroMod
         {
             SetSpriteOffset(0f, 0f);
             SetGunPosition(0f, 0f);
-            frameRate = 0.08f;
+            frameRate = runningFrameRate;
             int bodyFrame = 64 + 1 + frame % 8;
             SetBodyFrame(bodyFrame);
             SetGunAtlasCell(bodyFrame);
