@@ -69,42 +69,43 @@ namespace EnemyAIEnhancement
             if (PreferNativeNPC(ai, mook, visible, position))
             { memories.Remove(ai); return false; }
             if (memory == null && !visible) return false;
-            memory = GetMemory(ai, mook); memory.NextSense = now + SenseInterval;
+            memory = GetMemory(ai, mook); memory.NextSense = now + ResponseInterval(mook);
             memory.SharedPending = false;
             if (visible)
             {
                 seenPlayer = target; memory.Player = target; memory.LastSeen = position; memory.SeenAt = now;
             }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds)
+            else if (!Plugin.Settings.Enabled(ai, mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds(mook))
             {
                 Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;
             }
-            if (mook.IsOnGround() && Plugin.Settings.AvoidGrenades && TryRetreat(ai, mook, memory)) return true;
+            if (mook.IsOnGround() && Plugin.Settings.Enabled(ai, mook, Enhancement.GrenadeAvoidance) && TryRetreat(ai, mook, memory)) return true;
             if (!visible)
             {
-                if (Plugin.Settings.PursueTargets && GroundPursue(ai, mook, memory)) return true;
+                if (Plugin.Settings.Enabled(ai, mook, Enhancement.Pursuit) && GroundPursue(ai, mook, memory)) return true;
                 Search(ai, mook, memory, force); return true;
             }
             EnemyKind kind = Kind(ai, mook);
             float distance = Mathf.Abs(position.x - mook.X);
             if (kind == EnemyKind.Bazooka && distance < 72f)
             {
-                if (!Plugin.Settings.PursueTargets || !TrySpace(ai, mook, memory, 88f)) Guard(ai, mook, memory, force);
+                if (!Plugin.Settings.Has(mook, Enhancement.Pursuit) || !TrySpace(ai, mook, memory, 88f)) Guard(ai, mook, memory, force);
                 return true;
             }
             float preferred = kind == EnemyKind.Boomer ? 96f : kind == EnemyKind.Executioner ? 112f : kind == EnemyKind.Warlock ? 192f : 128f;
-            if (Plugin.Settings.PursueTargets && distance > preferred && GroundPursue(ai, mook, memory)) return true;
+            bool clearShot = GroundShot(kind, mook, new Vector2(mook.X, mook.Y), position);
+            if (Plugin.Settings.Enabled(ai, mook, Enhancement.Pursuit) && distance > preferred && !clearShot && GroundPursue(ai, mook, memory)) return true;
             if (!mook.IsOnGround()) return true; // Finish the native jump/ladder nodes before firing.
-            if (!GroundShot(kind, mook, new Vector2(mook.X, mook.Y), position))
+            if (!clearShot)
             {
-                if (Plugin.Settings.PursueTargets && (FindFiringPosition(ai, mook, memory, kind) || GroundPursue(ai, mook, memory))) return true;
+                if (Plugin.Settings.Enabled(ai, mook, Enhancement.Pursuit) && (FindFiringPosition(ai, mook, memory, kind) || GroundPursue(ai, mook, memory))) return true;
                 Guard(ai, mook, memory, force); return true;
             }
+            if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
             int direction = position.x < mook.X ? -1 : 1;
             Begin(ai, memory, Plan.Attack, 0, direction);
             ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-            ai.AddAction(EnemyActionType.Wait, Mathf.Max(0.2f, ai.sightDelay));
             ai.AddAction(EnemyActionType.Fire, kind == EnemyKind.Warlock ? 0.1f : kind == EnemyKind.Bazooka ? 0.1f : ai.attackTime);
             ai.AddAction(EnemyActionType.Wait, Mathf.Max(kind == EnemyKind.Warlock || kind == EnemyKind.Executioner ? 2f : kind == EnemyKind.Bazooka ? 1.4f : 0.2f, ai.delayBetweenFiring));
             groundCooldowns[ai] = ai.actionQueue[ai.actionQueue.Count - 1];
@@ -132,7 +133,7 @@ namespace EnemyAIEnhancement
         private static bool GroundPursue(PolymorphicAI ai, Mook mook, Memory memory)
         {
             Vector2 point = CooperativePoint(ai, mook, memory);
-            GridPoint goal = new GridPoint(Mathf.Clamp(Map.GetCollumn(point.x), Mathf.Max(1, memory.AnchorColumn - PursuitTiles), Mathf.Min(Map.Width - 2, memory.AnchorColumn + PursuitTiles)), Map.GetRow(point.y));
+            GridPoint goal = new GridPoint(Mathf.Clamp(Map.GetCollumn(point.x), Mathf.Max(1, memory.AnchorColumn - PursuitTiles(mook)), Mathf.Min(Map.Width - 2, memory.AnchorColumn + PursuitTiles(mook))), Map.GetRow(point.y));
             if (KeepGroundPath(ai, mook, memory, goal)) return true;
             if (mook.IsOnGround() && PursuePoint(ai, mook, memory, point)) return true;
             return TryGroundPath(ai, mook, memory, goal);
@@ -171,13 +172,13 @@ namespace EnemyAIEnhancement
         {
             PathAgent agent = ai.GetComponent<PathAgent>();
             if (agent == null || agent.capabilities == null || Time.time < memory.NextPath ||
-                System.Math.Abs(goal.collumn - memory.AnchorColumn) > PursuitTiles || System.Math.Abs(goal.row - mook.row) > PursuitTiles || !GroundPoint(mook, goal)) return false;
+                System.Math.Abs(goal.collumn - memory.AnchorColumn) > PursuitTiles(mook) || System.Math.Abs(goal.row - mook.row) > PursuitTiles(mook) || !GroundPoint(mook, goal)) return false;
             memory.NextPath = Time.time + 1f;
             NavPath path = PathfindingController.FindPath(new GridPoint(mook.collumn, mook.row), goal, agent.capabilities, 2f);
             // Exhausted searches return partial paths too. Never label them as a route to the goal.
             if (path == null || path.TargetPoint != goal || path.points.Count < 2) return false;
             foreach (PathPoint node in path.points)
-                if (System.Math.Abs(node.collumn - memory.AnchorColumn) > PursuitTiles || node.collumn < 1 || node.collumn >= Map.Width - 1 || node.row < 1 || node.row >= Map.Height - 2) return false;
+                if (System.Math.Abs(node.collumn - memory.AnchorColumn) > PursuitTiles(mook) || node.collumn < 1 || node.collumn >= Map.Width - 1 || node.row < 1 || node.row >= Map.Height - 2) return false;
             Begin(ai, memory, Plan.Pursue, goal.collumn, System.Math.Sign(goal.collumn - mook.collumn));
             followNative.Invoke(ai, new object[] { path });
             memory.PathGoal = goal; memory.PathTerrain = PathTerrain(path, mook); Searches++;
@@ -195,7 +196,7 @@ namespace EnemyAIEnhancement
             // Four firing candidates plus one known-position fallback, at most 10ms once per second.
             foreach (GridPoint candidate in candidates)
             {
-                if (System.Math.Abs(candidate.collumn - memory.AnchorColumn) > PursuitTiles || !GroundPoint(mook, candidate) ||
+                if (System.Math.Abs(candidate.collumn - memory.AnchorColumn) > PursuitTiles(mook) || !GroundPoint(mook, candidate) ||
                     OccupiedByAlly(ai, mook, candidate) ||
                     !GroundShot(kind, mook, new Vector2(candidate.collumn * 16f, candidate.row * 16f - 8f), memory.LastSeen)) continue;
                 memory.NextPath = 0f;
@@ -203,7 +204,7 @@ namespace EnemyAIEnhancement
             }
             // A firing-position miss must not consume the only slot for reaching a visible step/ladder.
             memory.NextPath = 0f;
-            GridPoint known = new GridPoint(Mathf.Clamp(Map.GetCollumn(memory.LastSeen.x), Mathf.Max(1, memory.AnchorColumn - PursuitTiles), Mathf.Min(Map.Width - 2, memory.AnchorColumn + PursuitTiles)), Map.GetRow(memory.LastSeen.y));
+            GridPoint known = new GridPoint(Mathf.Clamp(Map.GetCollumn(memory.LastSeen.x), Mathf.Max(1, memory.AnchorColumn - PursuitTiles(mook)), Mathf.Min(Map.Width - 2, memory.AnchorColumn + PursuitTiles(mook))), Map.GetRow(memory.LastSeen.y));
             if (TryGroundPath(ai, mook, memory, known)) return true;
             memory.NextPath = Time.time + 1f; return false;
         }
@@ -220,7 +221,7 @@ namespace EnemyAIEnhancement
 
         internal static void SyncGroundPath(PolymorphicAI ai, Mook mook)
         {
-            if (!Plugin.Enabled || mook == null || ai.IsMine || mook.IsMine || !UsesGroundPath(ai, mook) ||
+            if (!Plugin.Enabled || mook == null || !Plugin.Settings.Any(mook) || ai.IsMine || mook.IsMine || !UsesGroundPath(ai, mook) ||
                 mook.playerNum >= 0 || mook.beingControlledByTriggerAction || mook.health <= 0 ||
                 Map.isEditing || GameModeController.IsLevelFinished() || GroundPathNativePhase(ai, mook)) return;
             PathAgent agent = ai.GetComponent<PathAgent>();

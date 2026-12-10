@@ -26,8 +26,11 @@ namespace EnemyAIEnhancement
         }
 
         private static bool MelterPhase(AlienMelterAI ai, AlienMelter mook)
+        { return ai.hasLitFuse || MelterEnvironment(ai, mook); }
+
+        private static bool MelterEnvironment(AlienMelterAI ai, AlienMelter mook)
         {
-            if (GroundNativePhase(ai, mook) || ai.hasLitFuse || (bool)faceRoof.GetValue(ai) ||
+            if (GroundNativePhase(ai, mook) || (bool)faceRoof.GetValue(ai) ||
                 (float)faceRoofTime.GetValue(ai) > 0f || (bool)faceDrop.GetValue(ai) ||
                 mook.wallAttachDirection != DirectionEnum.None ||
                 (DirectionEnum)faceTransition.GetValue(mook) != DirectionEnum.None) return true;
@@ -66,33 +69,40 @@ namespace EnemyAIEnhancement
                 (dogCooldowns.TryGetValue(ai, out recovery) && ai.actionQueue.Contains(recovery));
         }
 
-        private static void SampleVisible(Memory memory, int player, Vector2 point, float now)
+        private static void SampleVisible(Memory memory, Mook mook, int player, Vector2 point, float now)
         {
             float elapsed = now - memory.SeenAt;
             if (memory.Player == player && elapsed < 0.05f) return;
-            memory.VisibleVelocity = memory.Player == player && elapsed >= 0.05f && elapsed <= 0.6f
+            memory.VisibleVelocity = memory.Player == player && elapsed >= 0.05f && elapsed <= ResponseInterval(mook) + 0.1f
                 ? Vector2.ClampMagnitude((point - memory.LastSeen) / elapsed, 120f) : Vector2.zero;
             memory.Player = player; memory.LastSeen = point; memory.SeenAt = now;
+        }
+
+        private static Vector2 MeleeAttackPoint(Memory memory, Mook mook, float delay, float speed)
+        {
+            if (!Plugin.Settings.Has(mook, Enhancement.AttackPrediction)) return memory.LastSeen;
+            float time = Mathf.Clamp(delay + Vector2.Distance(memory.LastSeen, new Vector2(mook.X, mook.Y)) / Mathf.Max(1f, speed), 0.05f, 0.3f);
+            return memory.LastSeen + Vector2.ClampMagnitude(memory.VisibleVelocity * time, Plugin.Settings.Value(mook, Enhancement.AttackPrediction));
         }
 
         private static bool InterceptPursue(PolymorphicAI ai, Mook mook, Memory memory, bool visible)
         {
             Vector2 point = memory.LastSeen;
-            if (visible)
+            if (visible && Plugin.Settings.Has(mook, Enhancement.PursuitPrediction))
             {
                 float speed = mook.speed;
                 MookDog dog = mook as MookDog;
                 if (dog != null) speed = Mathf.Max(speed, dog.useNewFrames ? dog.awareMegaRunSpeed : dog.awareRunSpeed);
                 float ahead = Mathf.Clamp(Vector2.Distance(point, new Vector2(mook.X, mook.Y)) / Mathf.Max(1f, speed), 0.05f, 0.2f);
-                Vector2 intercept = point + Vector2.ClampMagnitude(memory.VisibleVelocity * ahead, 24f);
+                Vector2 intercept = point + Vector2.ClampMagnitude(memory.VisibleVelocity * ahead, Plugin.Settings.Value(mook, Enhancement.PursuitPrediction));
                 GridPoint candidate = new GridPoint(Map.GetCollumn(intercept.x), Map.GetRow(intercept.y));
                 // A projected point needs a real standing body and support, not just an empty target cell.
-                if (System.Math.Abs(candidate.collumn - memory.AnchorColumn) <= PursuitTiles && GroundPoint(mook, candidate) &&
+                if (System.Math.Abs(candidate.collumn - memory.AnchorColumn) <= PursuitTiles(mook) && GroundPoint(mook, candidate) &&
                     (candidate.row != mook.row || SafeRoute(mook, candidate.collumn))) point = intercept;
             }
             memory.PursuitPoint = point;
-            GridPoint goal = new GridPoint(Mathf.Clamp(Map.GetCollumn(point.x), Mathf.Max(1, memory.AnchorColumn - PursuitTiles),
-                Mathf.Min(Map.Width - 2, memory.AnchorColumn + PursuitTiles)), Map.GetRow(point.y));
+            GridPoint goal = new GridPoint(Mathf.Clamp(Map.GetCollumn(point.x), Mathf.Max(1, memory.AnchorColumn - PursuitTiles(mook)),
+                Mathf.Min(Map.Width - 2, memory.AnchorColumn + PursuitTiles(mook))), Map.GetRow(point.y));
             if (KeepGroundPath(ai, mook, memory, goal)) return true;
             if (PursuePoint(ai, mook, memory, point)) return true;
             bool canRepath = Time.time >= memory.NextPath;
@@ -102,8 +112,8 @@ namespace EnemyAIEnhancement
             {
                 memory.PursuitPoint = memory.LastSeen;
                 if (TryPursue(ai, mook, memory)) return true;
-                GridPoint known = new GridPoint(Mathf.Clamp(Map.GetCollumn(memory.LastSeen.x), Mathf.Max(1, memory.AnchorColumn - PursuitTiles),
-                    Mathf.Min(Map.Width - 2, memory.AnchorColumn + PursuitTiles)), Map.GetRow(memory.LastSeen.y));
+                GridPoint known = new GridPoint(Mathf.Clamp(Map.GetCollumn(memory.LastSeen.x), Mathf.Max(1, memory.AnchorColumn - PursuitTiles(mook)),
+                    Mathf.Min(Map.Width - 2, memory.AnchorColumn + PursuitTiles(mook))), Map.GetRow(memory.LastSeen.y));
                 if (canRepath) { memory.NextPath = 0f; return TryGroundPath(ai, mook, memory, known); }
             }
             return false;
@@ -128,20 +138,22 @@ namespace EnemyAIEnhancement
                 (!visible || Vector2.Distance(new Vector2(mook.X, mook.Y), new Vector2(npcX, npcY)) < Vector2.Distance(new Vector2(mook.X, mook.Y), point)))
             { memories.Remove(ai); return false; }
             if (memory == null && !visible) return false;
-            memory = GetMemory(ai, mook); memory.NextSense = now + SenseInterval;
-            if (visible) { seenPlayer = target; SampleVisible(memory, target, point, now); }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds)
+            memory = GetMemory(ai, mook); memory.NextSense = now + ResponseInterval(mook);
+            if (visible) { seenPlayer = target; SampleVisible(memory, mook, target, point, now); }
+            else if (!Plugin.Settings.Has(mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds(mook))
             {
                 Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;
             }
-            if (visible && kind == EnemyKind.Brute && Mathf.Abs(point.y - mook.Y) <= 24f &&
-                Mathf.Abs(point.x - mook.X) <= Mathf.Min(144f, ((AlienBruteAI)ai).attackRangeX))
+            Vector2 attackPoint = visible ? MeleeAttackPoint(memory, mook, 0f, 160f) : point;
+            if (visible && Plugin.Settings.Has(mook, Enhancement.Attack) && kind == EnemyKind.Brute && Mathf.Abs(attackPoint.y - mook.Y) <= 24f &&
+                Mathf.Abs(attackPoint.x - mook.X) <= Mathf.Min(144f, ((AlienBruteAI)ai).attackRangeX))
             {
-                int direction = point.x < mook.X ? -1 : 1;
-                float distance = Mathf.Abs(point.x - mook.X);
-                if (DogRoute((AlienBrute)mook, point.x + direction * 24f))
+                int direction = attackPoint.x < mook.X ? -1 : 1;
+                float distance = Mathf.Abs(attackPoint.x - mook.X);
+                if (DogRoute((AlienBrute)mook, attackPoint.x + direction * 24f))
                 {
+                    memory.PursuitPoint = attackPoint;
                     Begin(ai, memory, Plan.Attack, 0, direction);
                     ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
                     ai.AddAction(EnemyActionType.Fire, Mathf.Clamp((distance + 60f) / 160f, 0.3f, 1.5f));
@@ -150,18 +162,19 @@ namespace EnemyAIEnhancement
                     dogCooldowns[ai] = ai.actionQueue[ai.actionQueue.Count - 1]; return true;
                 }
             }
-            if (Plugin.Settings.PursueTargets && InterceptPursue(ai, mook, memory, visible)) return true;
+            if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && InterceptPursue(ai, mook, memory, visible)) return true;
             // Skinless needs actual contact (8px), and Melter needs native Move to light its fuse.
-            if (visible && kind != EnemyKind.Brute && Mathf.Abs(point.y - mook.Y) <= 16f && Mathf.Abs(point.x - mook.X) < 18f)
+            if (visible && Plugin.Settings.Has(mook, Enhancement.Attack) && kind != EnemyKind.Brute && Mathf.Abs(point.y - mook.Y) <= 16f && Mathf.Abs(point.x - mook.X) < 18f)
             {
                 int direction = point.x < mook.X ? -1 : 1, destination = mook.collumn + direction;
-                if (System.Math.Abs(destination - memory.AnchorColumn) <= PursuitTiles && SafeStep(mook, destination))
+                if (System.Math.Abs(destination - memory.AnchorColumn) <= PursuitTiles(mook) && SafeStep(mook, destination))
                 {
                     Begin(ai, memory, Plan.Pursue, destination, direction);
                     ai.AddAction(EnemyActionType.FacePoint, new GridPoint(destination, mook.row), 0f);
                     ai.AddAction(EnemyActionType.Move, new GridPoint(destination, mook.row)); return true;
                 }
             }
+            if (visible) return false;
             Search(ai, mook, memory, force); return true;
         }
 
@@ -179,29 +192,29 @@ namespace EnemyAIEnhancement
             {
                 seenPlayer = target;
                 if (now >= memory.NextSense)
-                { SampleVisible(memory, target, HeroController.GetPlayerPosition(target), now); memory.NextSense = now + SenseInterval; }
+                { SampleVisible(memory, mook, target, HeroController.GetPlayerPosition(target), now); memory.NextSense = now + ResponseInterval(mook); }
             }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds)
+            else if (!Plugin.Settings.Has(mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds(mook))
             {
                 memory.Player = -1; memory.Plan = Plan.None; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;
             }
             counter += Mathf.Clamp(Time.deltaTime, 0f, 0.033334f);
-            Vector2 aim = memory.LastSeen + (visible ? Vector2.ClampMagnitude(memory.VisibleVelocity * 0.2f, 24f) : Vector2.zero);
+            Vector2 aim = memory.LastSeen + (visible && Plugin.Settings.Has(mook, Enhancement.AttackPrediction) ? Vector2.ClampMagnitude(memory.VisibleVelocity * 0.2f, Plugin.Settings.Value(mook, Enhancement.AttackPrediction)) : Vector2.zero);
             float drop = mook.Y - aim.y, dx = aim.x - mook.X;
             int direction = dx < 0f ? -1 : 1;
             // Native Baneling dives on a 45-degree line, unlike HellLostSoul's target homing.
             Vector3 diagonal = new Vector3(direction, -1f, 0f).normalized;
             bool clear = MosquitoDiveClear(mook, diagonal, Mathf.Max(0f, drop * 1.414214f - 12f));
-            if (visible && takeOffDelay <= 0f && drop >= 32f && counter >= 0.5f &&
+            if (visible && Plugin.Settings.Has(mook, Enhancement.Attack) && takeOffDelay <= 0f && drop >= 32f &&
                 Mathf.Abs(Mathf.Abs(dx) - drop) <= (counter >= ai.maxDiveDelay ? 32f : 20f) && clear)
             {
                 memory.Plan = Plan.Attack; memory.PursuitPoint = aim;
                 mook.StartDiving(new Vector3(aim.x, aim.y, 0f), seenPlayer, -1f); return true;
             }
             memory.Plan = Plan.Search;
-            if (!Plugin.Settings.PursueTargets) return true;
-            float wantedX = Mathf.Clamp(aim.x - direction * 64f, (memory.AnchorColumn - PursuitTiles) * 16f, (memory.AnchorColumn + PursuitTiles) * 16f);
+            if (!Plugin.Settings.Has(mook, Enhancement.Pursuit)) return !visible || Plugin.Settings.Has(mook, Enhancement.Attack);
+            float wantedX = Mathf.Clamp(aim.x - direction * 64f, (memory.AnchorColumn - PursuitTiles(mook)) * 16f, (memory.AnchorColumn + PursuitTiles(mook)) * 16f);
             float wantedY = Mathf.Min(aim.y + 64f, mook.CalculateCeilingHeight() - 24f);
             float moveX = Mathf.Clamp(wantedX - mook.X, -16f, 16f), moveY = Mathf.Clamp(wantedY - mook.Y, -16f, 16f);
             if (!SoulAirSpace(mook, moveX, moveY))

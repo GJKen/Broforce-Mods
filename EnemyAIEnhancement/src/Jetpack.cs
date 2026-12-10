@@ -40,7 +40,8 @@ namespace EnemyAIEnhancement
         {
             float original;
             if (!jetpackHeights.TryGetValue(mook, out original)) original = mook.jetPackHeight;
-            float desired = Mathf.Clamp(memory.LastSeen.y + 12f, original - 48f, original + 48f);
+            float shift = Plugin.Settings.Value(mook, Enhancement.Hover);
+            float desired = Mathf.Clamp(memory.LastSeen.y + 12f, original - shift, original + shift);
             desired = Mathf.Max(mook.groundHeight + 12f, desired);
             // Leave a margin for the native hover model's small oscillation.
             if (!JetpackSpace(mook, mook.X, desired - 6f) || !JetpackSpace(mook, mook.X, desired + 12f)) return;
@@ -54,7 +55,7 @@ namespace EnemyAIEnhancement
             for (int step = 1; step <= 2; step++)
             {
                 int column = mook.collumn + direction * step;
-                if (System.Math.Abs(column - memory.AnchorColumn) > PursuitTiles || !JetpackSpace(mook, column * 16f, mook.Y)) break;
+                if (System.Math.Abs(column - memory.AnchorColumn) > PursuitTiles(mook) || !JetpackSpace(mook, column * 16f, mook.Y)) break;
                 destination = column;
             }
             if (destination == mook.collumn) return false;
@@ -94,20 +95,22 @@ namespace EnemyAIEnhancement
                 return true;
             }
             bool rocket = mook.GetType() == typeof(MookJetpackBazooka);
-            if (!rocket) JetpackAimHeight(mook, memory);
+            if (!rocket && Plugin.Settings.Has(mook, Enhancement.Hover)) JetpackAimHeight(mook, memory);
+            else RestoreJetpackHeight(mook);
             float distance = Mathf.Abs(memory.LastSeen.x - mook.X);
             int direction = memory.LastSeen.x < mook.X ? -1 : 1;
             if (rocket && Vector2.Distance(memory.LastSeen, new Vector2(mook.X, mook.Y)) < 80f)
             {
-                if (!Plugin.Settings.PursueTargets || !JetpackMove(ai, mook, memory, -direction, Plan.Space)) Guard(ai, mook, memory, force);
+                if (!Plugin.Settings.Has(mook, Enhancement.Pursuit) || !JetpackMove(ai, mook, memory, -direction, Plan.Space)) Guard(ai, mook, memory, force);
                 return true;
             }
-            if (Plugin.Settings.PursueTargets && distance > (rocket ? 192f : 128f) &&
+            bool clearShot = JetpackShot(mook, memory);
+            if (!clearShot && Plugin.Settings.Has(mook, Enhancement.Pursuit) && distance > (rocket ? 192f : 128f) &&
                 JetpackMove(ai, mook, memory, direction, Plan.Pursue)) return true;
-            if (!JetpackShot(mook, memory)) { Guard(ai, mook, memory, force); return true; }
+            if (!clearShot) { Guard(ai, mook, memory, force); return true; }
+            if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
             Begin(ai, memory, Plan.Attack, 0, direction);
             ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-            ai.AddAction(EnemyActionType.Wait, Mathf.Max(0.2f, ai.sightDelay));
             ai.AddAction(EnemyActionType.Fire, ai.attackTime);
             ai.AddAction(EnemyActionType.Wait, Mathf.Max(rocket ? 1.4f : 0.2f, ai.delayBetweenFiring));
             memory.FlightCooldown = ai.actionQueue[ai.actionQueue.Count - 1];
@@ -124,7 +127,7 @@ namespace EnemyAIEnhancement
                 ai.actionQueue.Add(cooldown);
                 return true;
             }
-            if (Plugin.Settings.PursueTargets && Mathf.Abs(memory.LastSeen.x - mook.X) > 24f &&
+            if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && Mathf.Abs(memory.LastSeen.x - mook.X) > 24f &&
                 JetpackMove(ai, mook, memory, memory.LastSeen.x < mook.X ? -1 : 1, Plan.Pursue)) return true;
             Search(ai, mook, memory, force);
             return true;

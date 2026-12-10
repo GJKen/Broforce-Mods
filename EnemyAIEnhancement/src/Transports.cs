@@ -45,7 +45,7 @@ namespace EnemyAIEnhancement
 
         internal static bool Applicable(Tank tank)
         {
-            return Plugin.Enabled && Exact(tank) && tank.enabled && tank.gameObject.activeInHierarchy && !Map.isEditing &&
+            return Plugin.Enabled && Plugin.Settings.Any(tank) && Exact(tank) && tank.enabled && tank.gameObject.activeInHierarchy && !Map.isEditing &&
                 tank.health > 0 && tank.actionState != ActionState.Dead && tank.playerNum < 0 && !tank.IsHero &&
                 !tank.beingControlledByTriggerAction && !tank.IsIncapacitated() && (float)stun.GetValue(tank) <= 0f &&
                 (tank.enemyAI == null || tank.enemyAI.enabled && Owner(tank) == Owner(tank.enemyAI));
@@ -64,7 +64,7 @@ namespace EnemyAIEnhancement
             if (memory == null) { memory = new TransportObservation(); memory.Owner = tank.Owner; Observations.Add(tank, memory); }
             float now = Time.time;
             if (now < memory.NextSense) return memory;
-            memory.NextSense = now + 0.2f;
+            memory.NextSense = now + 0.2f + Plugin.Settings.Value(tank, Enhancement.ResponseTime);
             int selected = -1; float best = float.MaxValue; Vector3 point = Vector3.zero;
             Vector3 origin = new Vector3(tank.X, tank.Y + (tank is MookMotorBike ? 12f : 32f), 0f);
             float rangeX = tank.enemyAI == null ? 240f : tank.enemyAI.sightRangeX;
@@ -83,13 +83,15 @@ namespace EnemyAIEnhancement
             if (memory.Visible)
             {
                 float elapsed = now - memory.SeenAt;
-                memory.Velocity = selected == memory.Player && elapsed >= 0.05f && elapsed <= 0.6f ? Vector3.ClampMagnitude((point - memory.Point) / elapsed, 120f) : Vector3.zero;
+                float sampleWindow = 0.3f + Plugin.Settings.Value(tank, Enhancement.ResponseTime);
+                memory.Velocity = selected == memory.Player && elapsed >= 0.05f && elapsed <= sampleWindow
+                    ? Vector3.ClampMagnitude((point - memory.Point) / elapsed, 120f) : Vector3.zero;
                 memory.Point = point; memory.Player = selected; memory.SeenAt = now; Selections++;
             }
             else
             {
                 memory.Velocity = Vector3.zero;
-                if (npc || !Plugin.Settings.RememberTargets || now - memory.SeenAt > 6f || memory.Player < 0 || !Targets.Alive(memory.Player)) memory.Player = -1;
+                if (npc || !Plugin.Settings.Has(tank, Enhancement.Memory) || now - memory.SeenAt > Plugin.Settings.Value(tank, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player)) memory.Player = -1;
             }
             // Only the body owner observes. The host may consume this copy when native spawning belongs to it.
             if (!Connect.IsOffline && tank.Nid.GameObjectID != 0 && now >= memory.NextSend)
@@ -165,7 +167,7 @@ namespace EnemyAIEnhancement
         internal static bool TruckStop(MookTruckPolyAI ai)
         {
             MookTruck tank = ai.GetComponent<MookTruck>();
-            if (!Applicable(tank) || !Owns(tank) || Committed(tank)) return true;
+            if (!Applicable(tank) || !Owns(tank) || !Plugin.Settings.Has(tank, Enhancement.Deployment) || Committed(tank)) return true;
             TransportObservation memory = Observe(tank);
             if (ai.actionQueue.Count > 0 && ai.actionQueue[0].type == EnemyActionType.Move && Deployable(tank, memory))
             {
@@ -181,18 +183,21 @@ namespace EnemyAIEnhancement
             if (!Applicable(tank) || !Owns(tank) || Committed(tank)) return true;
             TransportObservation memory = Observe(tank);
             if (!memory.Visible || memory.Planned) return true;
+            bool deploy = Plugin.Settings.Has(tank, Enhancement.Deployment);
+            if (Deployable(tank, memory) && !deploy) return true;
             bool dump = ai is MookDumpTruckAI;
             if (dump && (bool)moved.GetValue(ai)) return true;
             float destination = Mathf.Max(tank.X - (dump ? (float)maxDistance.GetValue(ai) : 160f), memory.Point.x - 80f);
             destination = Mathf.Min(tank.X, Map.GetCollumn(destination) * 16f);
-            if (!Deployable(tank, memory) && (!Plugin.Settings.PursueTargets || destination >= tank.X - 8f || !SafeDrive(tank, destination) || !ExitClearAt(tank, destination))) return true;
+            if (!Deployable(tank, memory) && (!Plugin.Settings.Has(tank, Enhancement.Pursuit) || destination >= tank.X - 8f || !SafeDrive(tank, destination) || !ExitClearAt(tank, destination))) return true;
             ai.ClearActionQueue(true); seen.SetValue(ai, memory.Player); ai.SetMentalState(MentalState.Alerted);
             if (!Deployable(tank, memory))
             {
                 ai.AddAction(EnemyActionType.Move, Map.GetGridPoint(destination, tank.Y));
                 if (dump) moved.SetValue(ai, true); // Set after native AddAction's one-drive gate.
             }
-            ai.AddAction(EnemyActionType.Fire, 1E+12f); memory.Planned = true; Plans++; return false;
+            if (deploy) ai.AddAction(EnemyActionType.Fire, 1E+12f);
+            memory.Planned = deploy; Plans++; return false;
         }
         private static bool ExitClearAt(Tank tank, float x)
         {
@@ -208,24 +213,26 @@ namespace EnemyAIEnhancement
             if (!Applicable(bike) || !Owns(bike) || (bool)spawned.GetValue(bike) || !bike.IsOnGround() || Mathf.Abs(bike.yI) > 1f ||
                 Controller.PreferNativeNPC(ai, bike, false, Vector2.zero)) return true;
             TransportObservation memory = Observe(bike);
-            right = false; left = false; fire = false;
+            bool pursue = Plugin.Settings.Has(bike, Enhancement.Pursuit), attack = Plugin.Settings.Has(bike, Enhancement.Attack);
+            if (pursue) { right = false; left = false; }
+            if (attack) fire = false;
             bool rolling = Mathf.Abs(bike.xI) > 1f;
-            if (memory.Player < 0) { left = rolling; return false; }
+            if (memory.Player < 0) { if (pursue) left = rolling; return false; }
             float dx = memory.Point.x - bike.X;
             // Native vehicle has no braking input: validate the whole approach before starting.
-            if (rolling || Plugin.Settings.PursueTargets && dx < -16f && SafeDrive(bike, Mathf.Min(bike.X, memory.Point.x + ai.attackXRange)))
+            if (pursue && (rolling || dx < -16f && SafeDrive(bike, Mathf.Min(bike.X, memory.Point.x + ai.attackXRange))))
             { left = true; ai.SetMentalState(MentalState.Alerted); }
-            Vector3 intercept = memory.Point + (memory.Visible ? Vector3.ClampMagnitude(memory.Velocity * 0.2f, 24f) : Vector3.zero);
+            Vector3 intercept = memory.Point + (memory.Visible && Plugin.Settings.Has(bike, Enhancement.AttackPrediction) ? Vector3.ClampMagnitude(memory.Velocity * 0.2f, Plugin.Settings.Value(bike, Enhancement.AttackPrediction)) : Vector3.zero);
             float reach = ai.attackXRange + (bike.nuclearBombSprite != null ? 12f : 16f);
-            if (memory.Visible && Mathf.Abs(intercept.y - bike.Y) <= 32f && intercept.x <= bike.X + 8f && bike.X - intercept.x <= reach)
+            if (attack && memory.Visible && Mathf.Abs(intercept.y - bike.Y) <= 32f && intercept.x <= bike.X + 8f && bike.X - intercept.x <= reach)
                 fire = true;
             return false;
         }
         internal static int DrillDirection(int native, DrillCarrier tank)
         {
-            if (!Connect.IsHost || !Applicable(tank) || !(bool)chucking.GetValue(tank)) return native;
+            if (!Connect.IsHost || !Applicable(tank) || !Plugin.Settings.Has(tank, Enhancement.ThrowDirection) || !(bool)chucking.GetValue(tank)) return native;
             TransportObservation memory = Observe(tank);
-            if (memory == null || memory.Player < 0 || Time.time - memory.SeenAt > 6f) return native;
+            if (memory == null || memory.Player < 0 || Time.time - memory.SeenAt > Plugin.Settings.Value(tank, Enhancement.Memory)) return native;
             int direction = memory.Point.x < tank.X ? -1 : 1;
             if (!ExitClear(tank, direction)) return native;
             Plans++; return direction;
@@ -266,12 +273,9 @@ namespace EnemyAIEnhancement
     [HarmonyPatch(typeof(MookMotorBikePolyAI), "GetInput")]
     internal static class TransportBikeOpportunity
     {
-        private static bool Prefix(MookMotorBikePolyAI __instance, ref bool left, ref bool right, ref bool up, ref bool down,
-            ref bool jump, ref bool fire, ref bool special1, ref bool special2, ref bool special3, ref bool special4, ref bool climbButton)
+        private static void Postfix(MookMotorBikePolyAI __instance, ref bool left, ref bool right, ref bool fire)
         {
-            bool native = TransportController.BikeInput(__instance, ref left, ref right, ref fire);
-            if (!native) up = down = jump = special1 = special2 = special3 = special4 = climbButton = false;
-            return native;
+            TransportController.BikeInput(__instance, ref left, ref right, ref fire);
         }
     }
     [HarmonyPatch(typeof(DrillCarrier), "FireWeapon")]

@@ -47,7 +47,7 @@ namespace EnemyAIEnhancement
 
         internal static bool Applicable(Tank tank)
         {
-            return Plugin.Enabled && Exact(tank) && tank.enabled && tank.enemyAI.enabled && tank.gameObject.activeInHierarchy &&
+            return Plugin.Enabled && Plugin.Settings.Any(tank) && Exact(tank) && tank.enabled && tank.enemyAI.enabled && tank.gameObject.activeInHierarchy &&
                 !Map.isEditing && tank.health > 0 && tank.actionState != ActionState.Dead && tank.playerNum < 0 && !tank.IsHero &&
                 !tank.beingControlledByTriggerAction && !tank.IsIncapacitated() && (float)stun.GetValue(tank) <= 0f &&
                 (!UsesWeapon(tank) || tank.weapon.enabled && tank.weapon.health > 0 && tank.weapon.playerNum < 0 && !tank.weapon.beingControlledByTriggerAction);
@@ -83,7 +83,7 @@ namespace EnemyAIEnhancement
             if (memory == null) { memory = new VehicleObservation(); memory.Owner = tank.Owner; Observations.Add(tank, memory); }
             float now = Time.time;
             if (now < memory.NextSense) return memory;
-            memory.NextSense = now + 0.2f;
+            memory.NextSense = now + 0.2f + Plugin.Settings.Value(tank, Enhancement.ResponseTime);
             PolymorphicAI ai = tank.enemyAI;
             float eye = tank is MookArtilleryTruck ? 48f : tank is MookGunplacement ? 20f : tank is MookBlimp ? 0f : 24f;
             Vector3 origin = new Vector3(tank.X, tank.Y + eye, 0f);
@@ -98,24 +98,26 @@ namespace EnemyAIEnhancement
                 if (Mathf.Abs(delta.x) > ai.sightRangeX || Mathf.Abs(delta.y) > ai.sightRangeY || !ClearSight(tank, origin, candidate)) continue;
                 // The fixed gun has no turn/move input or elevated muzzle aiming.
                 if (tank is MookGunplacement && (delta.x * tank.facingDirection <= 16f || Mathf.Abs(candidate.y + 8f - origin.y) > 24f)) continue;
-                float score = delta.magnitude * (i == memory.Player ? 0.85f : 1f);
+                float score = delta.magnitude * (Plugin.Settings.Has(tank, Enhancement.Targeting) && i == memory.Player ? 1f - Plugin.Settings.Value(tank, Enhancement.Targeting) : 1f);
                 if (score < best) { best = score; selected = i; point = candidate; }
             }
             memory.Visible = selected >= 0;
             if (memory.Visible)
             {
                 float elapsed = now - memory.SeenAt;
-                memory.Velocity = selected == memory.Player && elapsed >= 0.05f && elapsed <= 0.6f ? Vector3.ClampMagnitude((point - memory.Position) / elapsed, 120f) : Vector3.zero;
+                float sampleWindow = 0.3f + Plugin.Settings.Value(tank, Enhancement.ResponseTime);
+                memory.Velocity = selected == memory.Player && elapsed >= 0.05f && elapsed <= sampleWindow
+                    ? Vector3.ClampMagnitude((point - memory.Position) / elapsed, 120f) : Vector3.zero;
                 memory.Position = point; memory.Player = selected; memory.SeenAt = now;
                 float speed = tank.weapon is TankCannon ? ((TankCannon)tank.weapon).fireSpeed : tank.weapon is TankrocketBattery ? 90f : 180f;
-                Vector3 predicted = point + Vector3.ClampMagnitude(memory.Velocity * Mathf.Clamp(best / Mathf.Max(1f, speed), 0f, 0.35f), 24f);
+                Vector3 predicted = point + (Plugin.Settings.Has(tank, Enhancement.AimPrediction) ? Vector3.ClampMagnitude(memory.Velocity * Mathf.Clamp(best / Mathf.Max(1f, speed), 0f, 0.35f), Plugin.Settings.Value(tank, Enhancement.AimPrediction)) : Vector3.zero);
                 predicted.x = Mathf.Clamp(predicted.x, 1f, Map.Width * 16f - 1f); predicted.y = Mathf.Clamp(predicted.y, 1f, Map.Height * 16f - 1f);
                 memory.Aim = ClearSight(tank, origin, predicted) ? predicted : point; Selections++;
             }
             else
             {
                 memory.Velocity = Vector3.zero;
-                if (memory.Npc || !Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > 6f)
+                if (memory.Npc || !Plugin.Settings.Has(tank, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > Plugin.Settings.Value(tank, Enhancement.Memory))
                 { memory.Player = -1; memory.Aim = Vector3.zero; }
                 else memory.Aim = memory.Position;
             }
@@ -189,9 +191,20 @@ namespace EnemyAIEnhancement
             Tank tank = ai.GetComponent<Tank>();
             if (tank == null || !Exact(tank)) return;
             VehicleObservation memory = Observe(tank);
-            if (memory == null || !Owns(tank) || memory.Npc || !memory.Visible || ai is MookBlimpAI || ai.mentalState != MentalState.Idle ||
+            if (memory == null || !Owns(tank) || memory.Npc || !memory.Visible || !Plugin.Settings.Has(tank, Enhancement.Reaction) || ai is MookBlimpAI || ai.mentalState != MentalState.Idle ||
                 tank.actionState == ActionState.Turning || tank.weapon != null && tank.weapon.IsFiring()) return;
             ai.FullyAlert(memory.Position.x, memory.Position.y, memory.Player);
+        }
+
+        internal static void ReactToPlayer(PolymorphicAI ai, int player)
+        {
+            Tank tank = ai.GetComponent<Tank>();
+            if (tank == null || !Applicable(tank) || !Owns(tank) || !Plugin.Settings.Has(tank, Enhancement.Reaction) || ai is MookBlimpAI ||
+                !Targets.Alive(player) || tank.actionState == ActionState.Turning ||
+                tank.weapon != null && (tank.weapon.IsFiring() || tank.weapon is TankCannon && (bool)special.GetValue(tank.weapon)) ||
+                tank is MookArtilleryTruck && (bool)firing.GetValue(tank)) return;
+            VehicleObservation memory = Observe(tank);
+            if (memory.Visible && !memory.Npc) Controller.ClearDiscoveryQueue(ai);
         }
 
         internal static bool Think(PolymorphicAI ai)
@@ -199,7 +212,8 @@ namespace EnemyAIEnhancement
             Tank tank = ai.GetComponent<Tank>();
             if (tank == null || !Applicable(tank) || !Owns(tank)) return true;
             VehicleObservation memory = Observe(tank);
-            if (memory.Npc) return true;
+            if (Controller.DiscoveryPending(ai)) return false;
+            if (memory.Npc || !Plugin.Settings.Has(tank, Enhancement.Attack)) return true;
             if (ai is MookBlimpAI) return true; // Native Fire/BecomeIdle and its complete drop cycle.
             if (tank.weapon != null && (tank.weapon.IsFiring() || tank.weapon is TankCannon && (bool)special.GetValue(tank.weapon)) ||
                 tank is MookArtilleryTruck && (bool)firing.GetValue(tank))
@@ -212,7 +226,7 @@ namespace EnemyAIEnhancement
             {
                 if (tankAi.useSpecialWhenEnemyClose && memory.Visible && Mathf.Abs(memory.Position.x - tank.X) < 90f && Mathf.Abs(memory.Position.y - tank.Y - 20f) < 120f)
                 { ai.AddAction(EnemyActionType.UseSpecial, 0.0334f); ai.AddAction(EnemyActionType.Wait, 2.5f); return false; }
-                ai.AddAction(EnemyActionType.Wait, ai.sightDelay / 2f); ai.AddAction(EnemyActionType.Fire, ai.attackTime);
+                ai.AddAction(EnemyActionType.Fire, ai.attackTime);
                 int count = (int)salvos.GetValue(ai) + 1;
                 ai.AddAction(EnemyActionType.Wait, count <= 3 ? UnityEngine.Random.Range(2.5f, 3.5f) : UnityEngine.Random.Range(4.5f, 5.5f));
                 salvos.SetValue(ai, count <= 3 ? count : 0);
@@ -220,16 +234,16 @@ namespace EnemyAIEnhancement
             else if (tank is MookArtilleryTruck)
             {
                 tank.SetTargetPlayerNum(memory.Player, memory.Aim);
-                ai.AddAction(EnemyActionType.Wait, ai.sightDelay); ai.AddAction(EnemyActionType.Fire, ai.attackTime); ai.AddAction(EnemyActionType.Wait, 3f);
+                ai.AddAction(EnemyActionType.Fire, ai.attackTime); ai.AddAction(EnemyActionType.Wait, 3f);
             }
-            else { ai.AddAction(EnemyActionType.Wait, ai.delayBetweenFiring); ai.AddAction(EnemyActionType.Fire, ((MookGunplacementAI)ai).fireTime); }
+            else { ai.AddAction(EnemyActionType.Fire, ((MookGunplacementAI)ai).fireTime); ai.AddAction(EnemyActionType.Wait, ai.delayBetweenFiring); }
             return false;
         }
 
         internal static bool BlimpIdle(MookBlimpAI ai)
         {
             Tank tank = ai.GetComponent<Tank>();
-            if (!Applicable(tank) || !Owns(tank)) return true;
+            if (!Applicable(tank) || !Owns(tank) || !Plugin.Settings.Has(tank, Enhancement.Deployment)) return true;
             VehicleObservation memory = Observe(tank);
             if (memory.Npc) return true;
             if (!memory.Visible) { ai.AddAction(EnemyActionType.Wait, 0.33f); return false; }

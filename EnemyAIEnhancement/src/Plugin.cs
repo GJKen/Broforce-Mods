@@ -5,15 +5,61 @@ using UnityEngine;
 using UnityModManagerNet;
 
 [assembly: AssemblyTitle("EnemyAIEnhancement")]
-[assembly: AssemblyVersion("0.19.5.0")]
+[assembly: AssemblyVersion("0.23.1.0")]
 
 namespace EnemyAIEnhancement
 {
-    public sealed class Settings : UnityModManager.ModSettings
+    public sealed partial class Settings : UnityModManager.ModSettings
     {
         public bool RememberTargets = true;
         public bool PursueTargets = true;
         public bool AvoidGrenades = true;
+        public bool ShareIntel = true;
+        public bool InfantryTactics = true;
+        public bool MeleeTactics = true;
+        public bool HellTactics = true;
+        public bool CommandTactics = true;
+        public bool JetpackTactics = true;
+        public bool ScoutEscape = true;
+        public bool ArmedVehicles = true;
+        public bool TransportTactics = true;
+        public bool WormTactics = true;
+        public bool BossTactics = true;
+        public string SettingsLanguage = "system";
+
+        internal bool TacticsEnabled(EnemyKind kind)
+        {
+            switch (kind)
+            {
+                case EnemyKind.Unsupported: return false;
+                case EnemyKind.Scout: return ScoutEscape;
+                case EnemyKind.Jetpack:
+                case EnemyKind.JetpackRocket: return JetpackTactics;
+                case EnemyKind.Facehugger:
+                case EnemyKind.Xenomorph:
+                case EnemyKind.Dog:
+                case EnemyKind.Skinless:
+                case EnemyKind.Brute:
+                case EnemyKind.Melter:
+                case EnemyKind.Mosquito: return MeleeTactics;
+                case EnemyKind.Warlock:
+                case EnemyKind.Boomer:
+                case EnemyKind.Executioner:
+                case EnemyKind.LostSoul: return HellTactics;
+                case EnemyKind.Elite:
+                case EnemyKind.General:
+                case EnemyKind.Alarmist: return CommandTactics;
+                case EnemyKind.Trooper:
+                case EnemyKind.Bazooka:
+                case EnemyKind.Grenadier:
+                case EnemyKind.Shield:
+                case EnemyKind.Suicide:
+                case EnemyKind.Bruiser:
+                case EnemyKind.UndeadTrooper:
+                case EnemyKind.UndeadSuicide: return InfantryTactics;
+                default: return false;
+            }
+        }
 
         public override void Save(UnityModManager.ModEntry entry) { Save(this, entry); }
     }
@@ -30,14 +76,18 @@ namespace EnemyAIEnhancement
             try
             {
                 Settings = UnityModManager.ModSettings.Load<Settings>(entry);
+                bool migrate = Settings.EnemySettingsVersion < 2;
+                Settings.InitializeEnemies();
+                if (migrate) Settings.Save(entry);
                 harmony = new Harmony(HarmonyId);
                 harmony.PatchAll(Assembly.GetExecutingAssembly());
+                SkillThreats.Install(harmony);
                 entry.OnToggle = Toggle;
                 entry.OnUnload = Unload;
-                entry.OnGUI = Draw;
+                entry.OnGUI = SettingsUI.Draw;
                 entry.OnSaveGUI = delegate(UnityModManager.ModEntry mod) { Settings.Save(mod); };
                 Enabled = true;
-                entry.Logger.Log("Enemy AI Enhancement 0.19.5 loaded: living target selection and native NPC target continuity.");
+                entry.Logger.Log("Enemy AI Enhancement 0.23.1 loaded: shared skill threat geometry and stable helicopter approach routes.");
                 return true;
             }
             catch (Exception error)
@@ -60,20 +110,8 @@ namespace EnemyAIEnhancement
             Enabled = false;
             Controller.Reset(true);
             harmony.UnpatchAll(HarmonyId);
+            SettingsUI.Release();
             return true;
-        }
-
-        private static void Draw(UnityModManager.ModEntry entry)
-        {
-            bool memory = Settings.RememberTargets;
-            bool pursuit = Settings.PursueTargets;
-            bool grenades = Settings.AvoidGrenades;
-            Settings.RememberTargets = GUILayout.Toggle(memory, "Remember lost targets (6 seconds)");
-            Settings.PursueTargets = GUILayout.Toggle(pursuit, "Pursue targets (16 tiles, native routes where supported)");
-            Settings.AvoidGrenades = GUILayout.Toggle(grenades, "Retreat from explosive grenades");
-            GUILayout.Label("Only the enemy owner makes decisions; replicas use native synchronized actions.");
-            if (memory != Settings.RememberTargets || pursuit != Settings.PursueTargets || grenades != Settings.AvoidGrenades)
-                Controller.Reset(true);
         }
 
         // Small counters for runtime verification; no per-frame logging or retained game objects.

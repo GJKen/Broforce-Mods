@@ -79,21 +79,22 @@ namespace EnemyAIEnhancement
                 (!visible || Vector2.Distance(new Vector2(mook.X, mook.Y), new Vector2(npcX, npcY)) < Vector2.Distance(new Vector2(mook.X, mook.Y), hero)))
             { memories.Remove(ai); return false; }
             if (memory == null && !visible) return false;
-            memory = GetMemory(ai, mook); memory.NextSense = now + SenseInterval;
-            if (!suicide && Plugin.Settings.AvoidGrenades && TryRetreat(ai, mook, memory)) return true;
+            memory = GetMemory(ai, mook); memory.NextSense = now + ResponseInterval(mook);
+            if (!suicide && Plugin.Settings.Has(mook, Enhancement.GrenadeAvoidance) && TryRetreat(ai, mook, memory)) return true;
             if (visible)
             {
                 seenPlayer = target; memory.Player = target; memory.LastSeen = hero; memory.SeenAt = now;
                 if (Mathf.Abs(hero.y - mook.Y) > 20f) return false;
-                if (suicide) return Plugin.Settings.PursueTargets && SuicideCombat(ai, mook, memory, force);
-                if (Plugin.Settings.PursueTargets && Mathf.Abs(hero.x - mook.X) > 128f && TryPursue(ai, mook, memory)) return true;
+                if (suicide) return Plugin.Settings.Has(mook, Enhancement.Pursuit) && SuicideCombat(ai, mook, memory, force);
+                if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && Mathf.Abs(hero.x - mook.X) > 128f && TryPursue(ai, mook, memory)) return true;
+                if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
                 Attack(ai, mook, memory, force);
                 undeadCooldowns[ai] = ai.actionQueue[ai.actionQueue.Count - 1];
                 return true;
             }
-            if (Plugin.Settings.RememberTargets && memory.Player >= 0 && Targets.Alive(memory.Player) && now - memory.SeenAt <= MemorySeconds)
+            if (Plugin.Settings.Has(mook, Enhancement.Memory) && memory.Player >= 0 && Targets.Alive(memory.Player) && now - memory.SeenAt <= MemorySeconds(mook))
             {
-                if (Plugin.Settings.PursueTargets && TryPursue(ai, mook, memory)) return true;
+                if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && TryPursue(ai, mook, memory)) return true;
                 Search(ai, mook, memory, force); return true;
             }
             memory.Player = -1; memory.Plan = Plan.None; seenPlayer = -10;

@@ -1,5 +1,6 @@
 using HarmonyLib;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Reflection.Emit;
 
 namespace EnemyAIEnhancement
@@ -51,6 +52,7 @@ namespace EnemyAIEnhancement
     {
         private static void Postfix(PolymorphicAI __instance, Mook ___mook, ref int ___seenEnemyNum)
         {
+            if (Controller.DiscoveryPending(__instance)) return;
             Controller.LocalIntel(__instance, ___mook, ref ___seenEnemyNum);
             Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, false);
         }
@@ -122,9 +124,35 @@ namespace EnemyAIEnhancement
     [HarmonyPatch(typeof(PolymorphicAI), "FullyAlert")]
     internal static class RememberAlert
     {
-        private static void Postfix(PolymorphicAI __instance, Mook ___mook, float x, float y, int playerNum)
+        private static void Prefix(PolymorphicAI __instance, out bool __state)
+        { __state = __instance.mentalState != MentalState.Alerted; }
+
+        private static void Postfix(PolymorphicAI __instance, Mook ___mook, float x, float y, int playerNum, bool __state)
         {
             Controller.RememberAlert(__instance, ___mook, x, y, playerNum);
+            if (__state)
+            {
+                Controller.ReactToPlayer(__instance, ___mook, playerNum);
+                VehicleController.ReactToPlayer(__instance, playerNum);
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class DetonateInRange
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            return new MethodBase[] { AccessTools.Method(typeof(SuicideAI), "GetInput", null, null),
+                AccessTools.Method(typeof(UndeadSuicideAI), "GetInput", null, null),
+                AccessTools.Method(typeof(AlienMelterAI), "GetInput", null, null) };
+        }
+
+        private static void Postfix(PolymorphicAI __instance, Mook ___mook, ref bool fire, ref bool special1)
+        {
+            if (!Controller.DetonateNearPlayer(__instance, ___mook)) return;
+            fire = true;
+            special1 = false;
         }
     }
 

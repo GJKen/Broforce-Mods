@@ -37,17 +37,18 @@ namespace EnemyAIEnhancement
     internal static partial class Controller
     {
         private const float SenseInterval = 0.2f;
-        private const float MemorySeconds = 6f;
-        private const int PursuitTiles = 16;
+        internal static float ResponseInterval(Unit unit) { return SenseInterval + Plugin.Settings.Value(unit, Enhancement.ResponseTime); }
+        private static float MemorySeconds(Unit unit) { return Plugin.Settings.Value(unit, Enhancement.Memory); }
+        private static int PursuitTiles(Unit unit) { return Mathf.RoundToInt(Plugin.Settings.Value(unit, Enhancement.Pursuit)); }
+        private static readonly Dictionary<PolymorphicAI, ActionObject> discoveryWaits = new Dictionary<PolymorphicAI, ActionObject>();
         private static readonly Dictionary<PolymorphicAI, Memory> memories = new Dictionary<PolymorphicAI, Memory>();
-        private static readonly List<Grenade> threats = new List<Grenade>();
         private static object mapUnits;
         internal static int Plans, Searches, Retreats, ReceivedQueues;
         internal static int TrackedCount { get { return memories.Count; } }
 
         private static bool Supported(PolymorphicAI ai, Mook mook)
         {
-            return Plugin.Enabled && mook != null && Kind(ai, mook) != EnemyKind.Unsupported && mook.playerNum < 0 &&
+            return Plugin.Enabled && mook != null && Kind(ai, mook) != EnemyKind.Unsupported && Plugin.Settings.Any(mook) && mook.playerNum < 0 &&
                 ai.IsMine && mook.IsMine && mook.health > 0 && !mook.beingControlledByTriggerAction &&
                 !Map.isEditing && Map.units != null && !GameModeController.IsLevelFinished() && !ArmouredNativePhase(mook);
         }
@@ -92,8 +93,55 @@ namespace EnemyAIEnhancement
             memory.SeenAt = Time.time;
         }
 
+        internal static void ReactToPlayer(PolymorphicAI ai, Mook mook, int player)
+        {
+            if (!Supported(ai, mook) || !Plugin.Settings.Enabled(ai, mook, Enhancement.Reaction) || !Targets.Alive(player) || !ai.IsAlerted() ||
+                GroundNativePhase(ai, mook) || NinjaNativePhase(ai, mook)) return;
+            EnemyKind kind = Kind(ai, mook);
+            if (kind != EnemyKind.Trooper && kind != EnemyKind.Bazooka && kind != EnemyKind.Grenadier &&
+                kind != EnemyKind.Bruiser && kind != EnemyKind.Suicide && !IsUndead(kind) &&
+                !AggressiveGround(ai, mook) && !IsInterceptKind(kind) && !IsJetpack(kind)) return;
+            if (IsJetpack(kind) ? JetpackNativePhase((MookJetpack)mook) : !mook.IsOnGround()) return;
+            if (GroundCommitted(ai) || (kind == EnemyKind.Dog &&
+                (DogSpecialPhase((DogAI)ai, (MookDog)mook) || DogCommitted(ai))) ||
+                (kind == EnemyKind.Xenomorph && (XenomorphNativePhase((XenomorphAI)ai, (AlienXenomorph)mook) || XenomorphCommitted(ai))) ||
+                (IsNewMelee(kind) && (GroundPathNativePhase(ai, mook) || kind == EnemyKind.Brute && BruteCommitted(ai)))) return;
+            int target = player;
+            if (!Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target) ||
+                PreferNativeNPC(ai, mook, true, HeroController.GetPlayerPosition(target))) return;
+            // Only replace the native discovery greeting, never a jump, attack or scripted action.
+            ClearDiscoveryQueue(ai);
+        }
+
+        internal static void ClearDiscoveryQueue(PolymorphicAI ai)
+        {
+            if (DiscoveryPending(ai)) return;
+            foreach (ActionObject action in ai.actionQueue)
+                if (action.type != EnemyActionType.Wait && action.type != EnemyActionType.GreetPlayer &&
+                    action.type != EnemyActionType.FacePoint && action.type != EnemyActionType.PlaySpecialSound) return;
+            float remaining = 0f;
+            foreach (ActionObject action in ai.actionQueue) if (action.type == EnemyActionType.Wait) remaining += Mathf.Max(0f, action.duration);
+            float strength = Plugin.Settings.Value(ai.GetComponent<Unit>(), Enhancement.Reaction);
+            if (strength <= 0f) return;
+            ai.ClearActionQueue(true);
+            if (strength < 1f && remaining > 0f)
+            {
+                ai.AddAction(EnemyActionType.Wait, remaining * (1f - strength));
+                discoveryWaits[ai] = ai.actionQueue[0];
+            }
+        }
+
+        internal static bool DiscoveryPending(PolymorphicAI ai)
+        {
+            ActionObject wait;
+            if (!discoveryWaits.TryGetValue(ai, out wait)) return false;
+            if (ai.actionQueue.Contains(wait)) return true;
+            discoveryWaits.Remove(ai); return false;
+        }
+
         internal static bool Tick(PolymorphicAI ai, Mook mook, ref int seenPlayer, bool force)
         {
+            if (Plugin.Enabled && DiscoveryPending(ai)) return true;
             if (NinjaNativePhase(ai, mook)) return false;
             EnemyKind kind = mook != null ? Kind(ai, mook) : EnemyKind.Unsupported;
             if (kind == EnemyKind.Scout)
@@ -141,7 +189,7 @@ namespace EnemyAIEnhancement
                 (ai.actionQueue.Count > 0 && ai.actionQueue[0].type == EnemyActionType.Wait))) return true;
             // Native SuicideAI owns every frame after ignition, including its next charge actions.
             if (SuicideCommitted(ai)) return false;
-            if (kind == EnemyKind.Suicide && (!Plugin.Settings.PursueTargets ||
+            if (kind == EnemyKind.Suicide && (!Plugin.Settings.Enabled(ai, mook, Enhancement.Pursuit) ||
                 HasAction(ai, EnemyActionType.PlaySpecialSound))) return false;
             // Finish the whole burst and its cooldown before reacquiring or avoiding a grenade.
             if (kind == EnemyKind.Bruiser)
@@ -151,12 +199,12 @@ namespace EnemyAIEnhancement
                 if (ai.actionQueue.Count > 0) return true;
             }
             // A committed throw must reach its release frame without changing aim or restarting Fire.
-            if (mook is MookGrenadier && (bool)throwing.GetValue(mook)) return true;
+            if (mook is MookGrenadier && ((bool)throwing.GetValue(mook) || GroundCommitted(ai))) return true;
             float now = Time.time;
             if (!force && now < memory.NextSense) return false;
-            memory.NextSense = now + SenseInterval;
+            memory.NextSense = now + ResponseInterval(mook);
 
-            if (!flight && kind != EnemyKind.Suicide && Plugin.Settings.AvoidGrenades && TryRetreat(ai, mook, memory)) return true;
+            if (!flight && kind != EnemyKind.Suicide && Plugin.Settings.Enabled(ai, mook, Enhancement.GrenadeAvoidance) && TryRetreat(ai, mook, memory)) return true;
             if (memory.Plan == Plan.Retreat)
             {
                 ai.ClearActionQueue(true);
@@ -190,17 +238,18 @@ namespace EnemyAIEnhancement
                 if (kind == EnemyKind.Bruiser) return BruiserCombat(ai, mook, memory, force);
                 if (kind != EnemyKind.Trooper)
                     return SpecialistCombat(ai, mook, memory, force);
-                if (Plugin.Settings.PursueTargets && Mathf.Abs(memory.LastSeen.x - mook.X) > 128f &&
+                if (Plugin.Settings.Enabled(ai, mook, Enhancement.Pursuit) && Mathf.Abs(memory.LastSeen.x - mook.X) > 128f &&
                     TryPursue(ai, mook, memory)) return true;
+                if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
                 Attack(ai, mook, memory, force);
                 return true;
             }
 
-            if (Plugin.Settings.RememberTargets && memory.Player >= 0 &&
-                Targets.Alive(memory.Player) && now - memory.SeenAt <= MemorySeconds)
+            if (Plugin.Settings.Enabled(ai, mook, Enhancement.Memory) && memory.Player >= 0 &&
+                Targets.Alive(memory.Player) && now - memory.SeenAt <= MemorySeconds(mook))
             {
                 if (flight) return JetpackSearch(ai, (MookJetpack)mook, memory, force);
-                if (Plugin.Settings.PursueTargets && TryPursue(ai, mook, memory)) return true;
+                if (Plugin.Settings.Enabled(ai, mook, Enhancement.Pursuit) && TryPursue(ai, mook, memory)) return true;
                 Search(ai, mook, memory, force);
                 return true;
             }
@@ -233,7 +282,6 @@ namespace EnemyAIEnhancement
             if (turning)
             {
                 ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-                ai.AddAction(EnemyActionType.Wait, Mathf.Max(0.2f, ai.sightDelay));
             }
             ai.AddAction(EnemyActionType.Fire, ai.attackTime);
             ai.AddAction(EnemyActionType.Wait, Mathf.Max(0.2f, ai.delayBetweenFiring));
@@ -247,7 +295,7 @@ namespace EnemyAIEnhancement
             if (Mathf.Abs(point.y - mook.Y) > 20f || Mathf.Abs(point.x - mook.X) < 18f)
                 return false;
             int targetColumn = Mathf.Clamp(Map.GetCollumn(point.x),
-                memory.AnchorColumn - PursuitTiles, memory.AnchorColumn + PursuitTiles);
+                memory.AnchorColumn - PursuitTiles(mook), memory.AnchorColumn + PursuitTiles(mook));
             int direction = System.Math.Sign(targetColumn - mook.collumn);
             if (direction == 0) return false;
             int destination = mook.collumn;
@@ -306,56 +354,23 @@ namespace EnemyAIEnhancement
         private static bool SafeRoute(Mook mook, int destination)
         {
             int distance = System.Math.Abs(destination - mook.collumn);
-            if (distance > PursuitTiles) return false;
+            if (distance > PursuitTiles(mook)) return false;
             int direction = System.Math.Sign(destination - mook.collumn);
             for (int i = 1; i <= distance; i++)
                 if (!SafeStep(mook, mook.collumn + direction * i)) return false;
             return true;
         }
 
-        private static bool IsExplosive(Grenade grenade)
-        {
-            // Smoke, holograms and character-specific devices have different effects and fuse rules.
-            Type type = grenade.GetType();
-            return grenade.damage > 0 && (type == typeof(Grenade) || type == typeof(GrenadeSmall) ||
-                type == typeof(GrenadeCluster));
-        }
-
-        private static float DangerRadius(Grenade grenade, Mook mook)
-        {
-            return Mathf.Max(28f, grenade.range * 1.5f + mook.HalfWidth + 8f);
-        }
-
         private static float Clearance(float x, float y, Mook mook)
         {
-            float result = float.PositiveInfinity;
-            for (int i = 0; i < threats.Count; i++)
-            {
-                Grenade grenade = threats[i];
-                float dx = grenade.X - x, dy = grenade.Y - y;
-                result = Mathf.Min(result, Mathf.Sqrt(dx * dx + dy * dy) - DangerRadius(grenade, mook));
-            }
-            return result;
+            Bounds body = new Bounds(new Vector3(x, y + mook.height * 0.5f, 0f), new Vector3(mook.HalfWidth * 2f, mook.height, 0f));
+            return PlayerSkillThreats.Clearance(body);
         }
 
         private static bool TryRetreat(PolymorphicAI ai, Mook mook, Memory memory)
         {
-            threats.Clear();
-            if (Map.grenades == null) return false;
-            for (int i = 0; i < Map.grenades.Count; i++)
-            {
-                Grenade grenade = Map.grenades[i];
-                if (grenade == null || !grenade.gameObject.activeInHierarchy || grenade.life <= 0f ||
-                    grenade.life > 1.5f || !IsExplosive(grenade)) continue;
-                float radius = DangerRadius(grenade, mook);
-                if (Mathf.Abs(grenade.X - mook.X) > radius + 96f || Mathf.Abs(grenade.Y - mook.Y) > radius)
-                    continue;
-                Vector3 start = new Vector3(mook.X, mook.Y + 8f, 0f);
-                Vector3 delta = new Vector3(grenade.X, grenade.Y + 3f, 0f) - start;
-                if (!Physics.Raycast(start, delta, Mathf.Max(0f, delta.magnitude - 4f), Map.groundLayer | Map.fragileLayer))
-                    threats.Add(grenade);
-            }
-            if (threats.Count == 0) return false;
+            PlayerSkillThreats.Gather(mook);
+            if (PlayerSkillThreats.Areas.Count == 0) return false;
             float current = Clearance(mook.X, mook.Y, mook);
             if (current >= 0f) return false;
             int destination = mook.collumn;
@@ -400,6 +415,7 @@ namespace EnemyAIEnhancement
             dogCooldowns.Remove(ai);
             undeadCooldowns.Remove(ai);
             groundCooldowns.Remove(ai);
+            discoveryWaits.Remove(ai);
             MookNinjaAI ninja = ai as MookNinjaAI;
             if (ninja != null) { ninjaWarnings.Remove(ninja); ninjaRevealsSent.Remove(ninja); }
         }
@@ -410,6 +426,7 @@ namespace EnemyAIEnhancement
             VehicleController.Reset();
             TransportController.Reset();
             BossController.Reset();
+            SkillThreats.Reset();
             if (cancelOwnedPlans)
                 foreach (KeyValuePair<PolymorphicAI, Memory> pair in memories)
                 {
@@ -436,7 +453,7 @@ namespace EnemyAIEnhancement
                 }
             memories.Clear();
             RestoreJetpackHeights();
-            threats.Clear();
+            discoveryWaits.Clear();
             ninjaRevealsSent.Clear();
             mapUnits = null;
         }

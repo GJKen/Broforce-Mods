@@ -87,7 +87,8 @@ namespace EnemyAIEnhancement
             if (Mathf.Abs(memory.LastSeen.y - mook.Y) > 16f) return false; // Native path/climbing can handle other levels.
             // Conservative flat-ground reach from each prefab's native leap velocities and gravity.
             float reach = Mathf.Min(90f, mook.attackJumpXSpeed * 2f * mook.attackJumpYSpeed / 726f * 0.8f);
-            if (distance > reach) return Plugin.Settings.PursueTargets && TryPursue(ai, mook, memory);
+            if (distance > reach) return Plugin.Settings.Has(mook, Enhancement.Pursuit) && TryPursue(ai, mook, memory);
+            if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
             if (!FacehuggerRoute(mook, memory.LastSeen.x)) return false;
             bool bite = distance <= 18f && !ai.alwaysWindup;
             float rise = mook.attackJumpYSpeed * mook.attackJumpYSpeed / 1452f;
@@ -109,7 +110,7 @@ namespace EnemyAIEnhancement
             Mook mook = ai.GetComponent<Mook>();
             if (Kind(ai, mook) != EnemyKind.Facehugger || !Supported(ai, mook) ||
                 ai.mentalState != MentalState.Alerted || FacehuggerEnvironment((FacehuggerAI)ai, (AlienFaceHugger)mook)) return false;
-            return FacehuggerCommitted(ai, mook) || (ai.GetSeenPlayerNum() >= 0 && ai.GetSeenPlayerNum() < 4);
+            return FacehuggerCommitted(ai, mook) || Plugin.Settings.Has(mook, Enhancement.Attack) && (ai.GetSeenPlayerNum() >= 0 && ai.GetSeenPlayerNum() < 4);
         }
     }
 

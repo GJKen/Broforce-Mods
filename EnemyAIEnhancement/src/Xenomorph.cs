@@ -92,15 +92,18 @@ namespace EnemyAIEnhancement
                 (!visible || Vector2.Distance(new Vector2(mook.X, mook.Y), new Vector2(npcX, npcY)) < Vector2.Distance(new Vector2(mook.X, mook.Y), hero)))
             { memories.Remove(ai); return false; }
             if (memory == null && !visible) return false;
-            memory = GetMemory(ai, mook); memory.NextSense = now + SenseInterval;
-            if (Plugin.Settings.AvoidGrenades && TryRetreat(ai, mook, memory)) return true;
+            memory = GetMemory(ai, mook); memory.NextSense = now + ResponseInterval(mook);
+            if (Plugin.Settings.Has(mook, Enhancement.GrenadeAvoidance) && TryRetreat(ai, mook, memory)) return true;
             if (visible)
             {
-                seenPlayer = target; SampleVisible(memory, target, hero, now);
-                if (Mathf.Abs(hero.y - mook.Y) > 16f || Mathf.Abs(hero.x - mook.X) > 24f)
-                    return Plugin.Settings.PursueTargets && InterceptPursue(ai, mook, memory, true);
-                int direction = hero.x < mook.X ? -1 : 1;
+                seenPlayer = target; SampleVisible(memory, mook, target, hero, now);
+                Vector2 aim = MeleeAttackPoint(memory, mook, ai.attackHoldFireDelay, mook.speed);
                 float travel = Mathf.Max(24f, mook.speed * (ai.attackHoldFireDuration + ai.attackHoldFireDelay));
+                float reach = Mathf.Max(24f, Mathf.Min(ai.attackRangeX, travel));
+                if (Mathf.Abs(aim.y - mook.Y) > 16f || Mathf.Abs(aim.x - mook.X) > reach)
+                    return Plugin.Settings.Has(mook, Enhancement.Pursuit) && InterceptPursue(ai, mook, memory, true);
+                if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
+                int direction = aim.x < mook.X ? -1 : 1;
                 if (!XenomorphRoute(mook, mook.X + direction * travel)) return false;
                 float jump = ai.jumpWhileAttacking ? (mook.useAttackJumpForceForAttack ? mook.attackJumpForce : mook.jumpForce) : 0f;
                 float rise = jump * jump / 1452f;
@@ -108,6 +111,7 @@ namespace EnemyAIEnhancement
                 if (Physics.CheckBox(new Vector3(mook.X + direction * travel * 0.5f, mook.Y + 1f + (height + rise) * 0.5f, 0f),
                     new Vector3(travel * 0.5f + mook.HalfWidth, (height + rise) * 0.5f, 1f), Quaternion.identity, Map.groundLayer | Map.fragileLayer)) return false;
                 Begin(ai, memory, Plan.Attack, 0, direction);
+                memory.PursuitPoint = aim;
                 ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
                 ai.AddAction(EnemyActionType.Fire, ai.attackTime);
                 ai.AddAction(EnemyActionType.Wait, Mathf.Max(ai.delayBetweenFiring, ai.attackHoldFireDelay + ai.attackHoldFireDuration));
@@ -115,9 +119,9 @@ namespace EnemyAIEnhancement
                 faceLastAttack.SetValue(ai, now);
                 return true;
             }
-            if (Plugin.Settings.RememberTargets && memory.Player >= 0 && Targets.Alive(memory.Player) && now - memory.SeenAt <= MemorySeconds)
+            if (Plugin.Settings.Has(mook, Enhancement.Memory) && memory.Player >= 0 && Targets.Alive(memory.Player) && now - memory.SeenAt <= MemorySeconds(mook))
             {
-                if (Plugin.Settings.PursueTargets && InterceptPursue(ai, mook, memory, false)) return true;
+                if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && InterceptPursue(ai, mook, memory, false)) return true;
                 Search(ai, mook, memory, force); return true;
             }
             memory.Player = -1; memory.Plan = Plan.None; seenPlayer = -10;

@@ -53,17 +53,17 @@ namespace EnemyAIEnhancement
             float distance = Mathf.Abs(memory.LastSeen.x - mook.X);
             if (kind == EnemyKind.Shield)
             {
-                if (Plugin.Settings.PursueTargets && distance > 32f && TryPursue(ai, mook, memory)) return true;
+                if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && distance > 32f && TryPursue(ai, mook, memory)) return true;
+                if (!Plugin.Settings.Has(mook, Enhancement.Guard)) return false;
                 Guard(ai, mook, memory, force);
                 return true;
             }
             float minimum = kind == EnemyKind.Bazooka ? 64f : 80f;
             if (distance < minimum)
             {
-                if (!TrySpace(ai, mook, memory, minimum)) Guard(ai, mook, memory, force);
+                if (!Plugin.Settings.Has(mook, Enhancement.Pursuit) || !TrySpace(ai, mook, memory, minimum)) Guard(ai, mook, memory, force);
                 return true;
             }
-            if (Plugin.Settings.PursueTargets && distance > 160f && TryPursue(ai, mook, memory)) return true;
             int direction = memory.LastSeen.x < mook.X ? -1 : 1;
             // Rockets travel horizontally. Grenades need room at the hand and over the thrower;
             // this clearance check deliberately does not pretend to predict the random native arc.
@@ -71,18 +71,23 @@ namespace EnemyAIEnhancement
             bool blocked = kind == EnemyKind.Bazooka
                 ? Mathf.Abs(memory.LastSeen.y - mook.Y) > 20f || Physics.SphereCast(new Ray(start, Vector3.right * direction),
                     3f, distance - 8f, Map.groundLayer | Map.fragileLayer)
-                : Mathf.Abs(memory.LastSeen.y - mook.Y) > 48f ||
+                : distance > 192f || Mathf.Abs(memory.LastSeen.y - mook.Y) > 48f ||
                     Physics.CheckSphere(start + Vector3.right * direction * 8f, 4f, Map.groundLayer | Map.fragileLayer) ||
                     Physics.SphereCast(new Ray(start, Vector3.right * direction), 4f, 24f, Map.groundLayer | Map.fragileLayer) ||
                     Physics.SphereCast(new Ray(start, Vector3.up), 4f, 16f, Map.groundLayer | Map.fragileLayer);
-            if (blocked) { Guard(ai, mook, memory, force); return true; }
+            if (blocked)
+            {
+                if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && distance > 160f && TryPursue(ai, mook, memory)) return true;
+                Guard(ai, mook, memory, force); return true;
+            }
+            if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
             if (!force && memory.Plan == Plan.Attack && memory.Direction == direction && ai.actionQueue.Count > 0)
                 return true;
             Begin(ai, memory, Plan.Attack, 0, direction);
             ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-            ai.AddAction(EnemyActionType.Wait, Mathf.Max(0.2f, ai.sightDelay));
             ai.AddAction(EnemyActionType.Fire, 0.1f);
             ai.AddAction(EnemyActionType.Wait, Mathf.Max(kind == EnemyKind.Bazooka ? 1.4f : 1.6f, ai.delayBetweenFiring));
+            groundCooldowns[ai] = ai.actionQueue[ai.actionQueue.Count - 1];
             return true;
         }
 
@@ -93,7 +98,7 @@ namespace EnemyAIEnhancement
             for (int step = 1; step <= 2; step++)
             {
                 int column = mook.collumn + direction * step;
-                if (System.Math.Abs(column - memory.AnchorColumn) > PursuitTiles || !SafeStep(mook, column)) break;
+                if (System.Math.Abs(column - memory.AnchorColumn) > PursuitTiles(mook) || !SafeStep(mook, column)) break;
                 destination = column;
                 if (Mathf.Abs(column * 16f - memory.LastSeen.x) >= minimum) break;
             }

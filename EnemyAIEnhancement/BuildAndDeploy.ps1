@@ -20,6 +20,7 @@ $references = @(
     (Join-Path $managedPath 'UnityEngine.CoreModule.dll'),
     (Join-Path $managedPath 'UnityEngine.PhysicsModule.dll'),
     (Join-Path $managedPath 'UnityEngine.IMGUIModule.dll'),
+    (Join-Path $managedPath 'UnityEngine.TextRenderingModule.dll'),
     (Join-Path $managedPath 'Assembly-CSharp.dll'),
     (Join-Path $ummPath 'UnityModManager.dll'),
     (Join-Path $ummPath '0Harmony.dll')
