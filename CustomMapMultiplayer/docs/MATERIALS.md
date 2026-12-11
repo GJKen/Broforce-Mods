@@ -4,7 +4,22 @@
 
 `issues/` 平铺保存 `ISSUES-YYYY-MM-DD-问题.md` 与中英文索引，不建立子目录；完成状态在索引中标注。问题正文只保留现象、原因、修复及必要验收边界，不依赖仅本地附件。截图、原始结果、旧正文、交接、进度、缓存和跨问题汇总放在与 `docs/` 同级的 `materials/`；历史版本说明归入对应材料专题，`Release/` 只保留当前发布材料。
 
-迁移不改变材料的提交范围。已跟踪的文件继续作为迁移变更保留；仅本地材料仍由 `.git/info/exclude` 按准确路径排除，不改共享 `.gitignore`，也不排除整个 `materials/`。
+本项目的 `materials/` 一律仅本地保留，不作为公开仓库或安装包的内容。按用户要求，原先已跟踪的 12 份历史材料取消 Git 跟踪，本地文件及内容保留；其它项目的材料范围不受影响。所有层级的材料继续由本仓库 `.git/info/exclude` 中的 `materials/` 目录规则忽略，不逐文件维护排除路径，也不改共享 `.gitignore`。
+
+## 公开结论与本地材料对应
+
+公开指南和问题正文保留必要的修复、验证及未验边界，不依赖本地附件。下表左侧是本地历史定位信息，不是公开下载链接；原始交接、逐批结果、截图和 JSON 不再作为公开阅读入口。
+
+| 本地历史材料 | 公开结论入口 |
+| --- | --- |
+| `materials/world-sync-coverage/recheck.md` | [世界同步修复与验证范围](TESTING.md#世界同步复核与验证范围)，各类细节链接至对应 issue |
+| `materials/world-sync-coverage/RELEASE-0.5.6.md` | [特殊敌人修复及历史精简与回归](../issues/ISSUES-2026-11-22-特殊敌人与榴弹效果同步.md#历史精简与回归) |
+| `materials/evidence/2026-11-09-online-join-prompt/` | [联机加入提示](WORKSHOP.md#联机加入提示)及对应问题记录 |
+| `materials/evidence/2026-11-09-workshop-swap/` | [重复加入保护](WORKSHOP.md#晚加入与重入)及对应问题记录 |
+| `materials/evidence/2026-11-09-official-join/` | [关闭地图注入后的状态清理](WORKSHOP.md#workshop-地图注入)及对应问题记录 |
+| `materials/handoff.md`、`materials/issue-archive-index/` | 仅保留历史过程；当前状态以 [README](../README.md)、[开发索引](DEVELOPMENT.md)和[问题索引](../issues/README.md)为准 |
+
+以下迁移表继续保留旧路径到本地现路径的映射，不表示这些材料仍由 Git 跟踪或在远端提供。
 
 ## 2026-12-02：恢复 docs 的 11 份指南
 
