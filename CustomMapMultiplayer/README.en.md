@@ -73,22 +73,17 @@ Each player controls automatic AFK independently. If both players want to avoid 
 
 See [AFK behavior](docs/AFK.md).
 
-## Selected Fixes
+## FRP Direct
 
-Fixes supported by recorded samples include:
+When official multiplayer has very high latency, FRP Direct is an alternative to consider.
 
-- Selected cross-peer attacks failing to deal damage, duplicate damage, and incorrect damage/gib ordering.
-- Mines failing to explode, exploding at the wrong location, or having their countdown interrupted.
-- Selected missing grenade and hit effects, and inconsistent damaged scenery appearance or collision state.
-- Selected persistent statuses and surviving skill effects not being restored correctly on late join.
-- Missing Warlock portals and summons, unhandled Lost Soul cross-peer contact damage, and missing Screecher/Baneling terminal effects on replicas.
-- Missing mirrored explosion effects for Mega and other grenades that inherit their effect method.
-- Invisible captives after cage destruction, gun-emplacement driver-ejection differences, and spear endpoint and terminal-effect issues.
-- Desperabro's companions not ending their performance or updating their positions correctly for other players.
-- BroveHeart's skill failing to activate for other players, including when using the last charge.
-- Bone worm head/body divergence, flesh terrain regeneration and destruction effects, boss fire rain, and red boss-laser ground impacts, width, and eye glow.
+The host selects **Host** and joining players select **Client**. A working server-side UDP forward and the correct address, ports, and room password are required. Maps must still be subscribed to and downloaded through Steam.
 
-Each fix has a specific verification scope. See the [issue index](issues/README.en.md) and [world-sync review](materials/world-sync-coverage/recheck.md) for samples and limits.
+Joining players do not automatically connect to the saved server address on game startup. Open or refresh the room list, or click `↻` beside the address, to start connecting. After three consecutive failed attempts, an error notification appears and retries stop; refresh manually once the host is online. The `↻` button uses the address and password currently entered. For LAN play, the address can be left blank to discover the host through the room list.
+
+Three-machine basic FRP multiplayer has been verified; four-machine play and complete capacity boundaries remain unverified. **FRP does not support host migration**: the host leaving ends the room. This FRP restriction does not describe ordinary Steam rooms.
+
+See [networking and rooms](docs/NETWORKING.md) for configuration.
 
 ## Known Limits
 
@@ -98,33 +93,37 @@ Custom-character adaptation was outside this round; Aquabro's existing implement
 
 Historical level-transition, black-screen, and joining issues retain their records. They should be assessed against actual subsequent incidents, rather than assumed to reproduce in the current version. Complete coverage of every character, mechanism, or long session is not claimed.
 
-## FRP Direct
-
-When official multiplayer has very high latency, FRP Direct is an alternative to consider.
-
-The host selects **Host** and joining players select **Client**. A working server-side UDP forward and the correct address, ports, and room password are required. Maps must still be subscribed to and downloaded through Steam.
-
-Three-machine basic FRP multiplayer has been verified; four-machine play and complete capacity boundaries remain unverified. **FRP does not support host migration**: the host leaving ends the room. This FRP restriction does not describe ordinary Steam rooms.
-
-See [networking and rooms](docs/NETWORKING.md) for configuration.
-
 ## Common Questions
 
 **What if I cannot join a room or load the map?**
 
 First check that both players have the same Mod build and have subscribed to and downloaded the same map. Look for a missing-subscription message. Avoid repeatedly joining during map loading. If the issue continues, record the screen each player is on and the actions that led to it.
 
-**How do I return to official maps?**
+**How do I return to the original online Arcade mode?**
 
-Disable Workshop injection and FRP Direct, leave the room, and create a new official Arcade online room. Disabling the options does not immediately switch the map currently being played.
+Each player should complete these steps on their own client:
+
+1. Leave the current room and return to the main menu.
+2. Open **CustomMapMultiplayer** in UMM. Disable **Workshop map injection** on the **Workshop Map Configuration** page, then disable direct connections on the **FRP Direct** page.
+3. From the main menu, open **Arcade**, select a difficulty, then choose **Online**. Create or join a regular Steam room to play the original levels.
+
+Disabling these options does not immediately switch the map being played. Leave the old room before entering the original online flow again.
 
 **Where are the logs?**
 
-Open the diagnostic log directory from UMM's Diagnostic Logs page. When reporting a problem, include the map, both characters, each player's role and observations, logs from the same reproduction on both machines, and reproduction steps.
+1. Open **CustomMapMultiplayer** in UMM, select **Diagnostic Logs** in the left-hand list, and click **Open diagnostic log directory**. This opens the folder actually used by the local game; logs are stored separately from the Mod's DLL installation directory.
+2. Sort by modification time and collect the matching pair for the incident: `diagnostics-*.log` contains ordinary events, and `diagnostics-*.trace.log` contains trace output. Include both files even if one is zero bytes.
+3. Plugin startup and subsequent room creation or joining generate separate logs. Use the incident time and the host/client identifier in the filename to select the files for the affected room. For multiplayer issues, the host and joining player should each open their local folder and provide logs from the same reproduction.
+4. When reproducing an issue again, first select a suitable **Diagnostic log preset**, such as **Join / Rejoin**, **AFK / Failure**, or **Workshop**. Use **Full** when more detailed tracing is requested. Both players can also enter the same **Diagnostic session ID** before creating or joining the room to make the files easier to correlate.
+
+Include the map title or Workshop ID, level, each player's host/client role and character, reproduction steps, what each player saw, and the approximate incident time. See [diagnostic logs (Chinese)](docs/DIAGNOSTICS.md) for more details.
 
 ## Further Reading
 
 - [Workshop maps and multiplayer](docs/WORKSHOP.md) · [Networking and rooms](docs/NETWORKING.md)
 - [AFK spectator mode](docs/AFK.md) · [Chinese chat](docs/CHAT.md)
-- [Issue records](issues/README.en.md) · [World-sync fixes and verification scope](materials/world-sync-coverage/recheck.md)
-- [Build and deployment](docs/BUILD.md) · [Developer documentation](docs/DEVELOPMENT.md)
+- [Diagnostic logs](docs/DIAGNOSTICS.md) · [Testing and acceptance](docs/TESTING.md)
+- [Issue records](issues/README.en.md) · [World-sync fixes and verification scope](docs/TESTING.md#世界同步复核与验证范围)
+- [Developer documentation index](docs/DEVELOPMENT.md) · [Architecture and code responsibilities](docs/ARCHITECTURE.md)
+- [Custom menu button development](docs/CUSTOM-MENU-BUTTONS.md) · [Build and deployment](docs/BUILD.md)
+- [Material index and historical path mappings](docs/MATERIALS.md)

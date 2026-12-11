@@ -22,32 +22,27 @@
 
 不得仅凭单端画面或日志断定网络根因。若只能取得部分证据，先核对 `buildHash`，并在结论中明确缺失的证据。提交日志前删除用户名、地址、端口、绝对路径和无关环境信息。
 
-## 一键进入已设置三方图
+## 双端联机入口
 
-日常快速回归不需要逐步操作菜单。目标端已经通过桌面 `Broforce.url` 启动、Unity Inspector Mod 已加载、Workshop 地图已订阅时，在对应端点一次调用外部 MCP 测试脚本：
+需要启动或重建测试联机时，先读取本项目 `AGENTS.md` 中的当前环境约定。统一入口位于仓库的 `Broforce_src/unity-inspector-mcp`；从仓库根目录运行：
 
-```text
-mcp__unity_inspector__execute_script(
-    path="D:\\Study\\C#\\Broforce-Mods\\Broforce_src\\unity-inspector-mcp\\scripts\\csharp\\quick-online-workshop.cs",
-    args={workshopId:"3715087178", playerLimit:"3"})
+```powershell
+& '.\Broforce_src\unity-inspector-mcp\start-dual-workshop.cmd' --mode frp
 ```
 
-脚本读取 Mod 的 Workshop 注入配置，复用原生街机 Normal、Online、创建房间、`newJoin` 和 `JoinScreen.RequestJoin` 流程；地图由 Mod 在联机状态切换时注入，不再打开原生 Workshop 地图列表。准备界面只登记参与槽位，不能调用关卡内的 `HeroController.AddLocalPlayer`，因为此时没有 `HeroController` 实例。已有线上房主会话时只继续原生进入地图流程。调用结束后只检查一次 `game_state`，验收 `scene=Test Evan2`、`playerCount>=1`，必要时再截图。脚本属于 Unity Inspector 测试辅助，不进入 Mod DLL；只有脚本失败或需要定位中间状态时，才使用下方的逐步 MCP 观测流程。
+入口自动完成双端启动、Inspector 就绪、参数应用、房主建房入图、加入方入房和最终状态核对。默认使用已配置的内网测试端为房主、本机为加入方；端点和启动方式由本地配置决定，公开文档不保存机器地址或绝对工作区路径。
 
-## 本机一键加入已有三方图房间
+- `--mode steam|frp` 选择传输层，入口默认 Steam；本项目的后续角色同步回归按现有约定显式使用 `--mode frp`。
+- `--workshop-id` 和 `--scene-name` 覆盖双方当前进程内的地图配置，不保存设置文件；未传时读取房主现有配置。地图须双方已安装可读或已订阅，旧式 UGC 仍由原生下载/读取，最终实际加载才算成功。
+- `--frp-endpoint HOST:PORT` 可覆盖本次加入端的 FRP 地址，未传时沿用已配置地址。内网直连与公网 FRP 分别记录，不能仅凭域名或配置项宣称已验证公网转发。
+- Steam 分支使用动态字符串 Lobby ID 和原生加入流程；FRP 分支使用实际 `FindLobby` / `JoinLobby`，不以 Steam Lobby 作为成功条件。
+- 最终检查双方地图和场景一致、玩家数相同且至少为 2、各有本地玩家及正确角色；FRP 还需核对 Host 和非零世界 epoch。以入口的最终核对结果判断成功，不能把 helper 提交回执当作已完成联机。
 
-房主已经创建 Steam 房间并进入 Workshop 地图时，先在房主端读取本次动态 Lobby ID，再在本机端执行加入脚本。Lobby ID 每次建房都会变化，不得写死在脚本或文档中：
+单端快速开房仍可使用外部测试脚本 `scripts/csharp/quick-online-workshop.cs`；加入已有 Steam 房间使用 `scripts/csharp/quick-join-workshop-lobby.cs`，FRP 使用 `scripts/csharp/quick-join-frp-workshop.cs`，路径均相对上述工具目录。Steam 的 `lobbyId` 从房主实时读取并保持字符串，不转为 JavaScript Number。脚本是异步 runner，提交成功只表示请求已交给游戏；统一入口会继续等待并核对最终加载。定位中间流程时才单独调用 helper，日常联机使用统一入口。
 
-```text
-mcp__unity_inspector_remote__execute_code(
-    code="SteamLayer.Instance.LobbySteamId.ToString()")
+过渡中的 `MissionScreenVietnam` 或 `newJoin` 不能立即判为失败。脚本运行期间不重复发起宽泛状态枚举或截图；读取必要的最终状态，异常时按实际阶段定位。已启用的 TestMod 自动清理能力可按当前测试配置使用，手工清敌不加入正常入图流程。
 
-mcp__unity_inspector__execute_script(
-    path="D:\\Study\\C#\\Broforce-Mods\\Broforce_src\\unity-inspector-mcp\\scripts\\csharp\\quick-join-workshop-lobby.cs",
-    args={lobbyId:"房主端刚读取的 Lobby ID"})
-```
-
-脚本默认校验 Workshop `3715087178` 和场景 `Test Evan2`；只有测试其它地图或需要额外限定房主时才传 `workshopId`、`sceneName` 或 `hostName`。脚本只用于 Steam Lobby，不用于 FRP Direct。它先从 Steam 读取目标 Lobby 的 Workshop ID、场景、版本、容量和可选房主名，校验通过后调用原生 `SteamLayer.JoinLobby`；Workshop 晚加入加载和本地角色生成继续由 CustomMapMultiplayer 处理。`execute_script` 成功只表示异步 runner 已提交；通常等待约 8–12 秒后检查一次本机 `game_state`，目标为 `scene=Test Evan2`、`isInGame=true`、`playerCount>=2`，并确认一个玩家带 `[local]`。最后在房主端检查一次 `game_state`，确认双方都看到相同玩家数。
+现场复用、退出、部署及清理遵循当前任务与适用的 `AGENTS.md`；确需重启时，确认游戏完全退出后至少等待 4 秒。
 
 ## MCP 受控观测
 
@@ -91,7 +86,41 @@ handoff=正式源码文件、构建哈希和后续验收要求
 
 ## 专项验收
 
-2026-11-20 已按用户要求停止全量角色、形态与机关扩测；本节保留各历史构建的定向方法和结果，不是当前继续执行的测试计划。当前版本范围与已知限制见[版本复核摘要](../materials/world-sync-coverage/recheck.md)。
+历史全量角色、形态与机关扩测保持停止。本节记录已有专项的方法和结果；后续按具体改动选择必要范围，不自动恢复全量测试。当前功能和版本见 [README](../README.md)，逐项结果及未验边界见[问题索引](../issues/README.md)；世界同步的历史复核结论见下方汇总。
+
+### 同房切图与进出房通知
+
+房主在图内选择另一张已订阅地图并请求切换，核对双方保留同一房间、采用目标战役第一关、世界 epoch 更新且各自本地槽位有效。仅选择地图不能提前改变当前房间身份；非房主、同图、重复请求及加载中请求应被拒绝。
+
+缺订阅或内容检查失败时应保留原地图和会话，并向全员给出对应玩家及具体原因。普通进出房通知由各端开关独立控制，默认关闭；它不应影响切图结果通知。成员加入/离开、超时、多加入方和切换后重入应按本次改动另选样本。
+
+已有 FRP 双端往返切图、缺订阅取消、进出房通知及切图后重入定向结果；Steam Lobby、超过两端、预检期间成员变化/超时和长期游玩仍待覆盖。实际构建与失败样本见[切图记录](../issues/ISSUES-2026-12-06-房间内切换Workshop地图.md)。
+
+### 地图排行榜
+
+查询逻辑的已有模拟检查入口为 `tests/Test-WorkshopLeaderboard.ps1`，只在查询实现变化时选择运行；模拟检查不能替代实际 Steam 和游戏 UI。
+
+游戏内按改动覆盖 UMM/暂停菜单入口、查询选图不改配置、全球/好友榜、分页跳转、连续本人定位、整行主页点击、内外层裁切和光标恢复。选图页 Esc 只返回排行榜，再次返回暂停菜单；关闭、切场景或停用 Mod 后不得保留查询或光标接管。
+
+已有查询类模拟检查、系统光标检查、本机设置入口和 FRP 房主定向实测；主页恢复访问由用户确认。加入方、多端、其它分辨率、异常网络和长期回归未因此完成，见[排行榜记录](../issues/ISSUES-2026-12-08-排行榜定位闪退与玩家主页.md)。
+
+### 世界同步复核与验证范围
+
+G1–G7 是历史问题分类。原报告列出的具体主路径已有修复和定向证据，不能据此宣称世界同步全覆盖。下表保留历史构建的结果；0.5.5–0.5.6 的等价精简及后续发行没有重跑全部旧矩阵，旧检查数也不能合并成当前构建的实机用例数。
+
+| 范围 | 已有修复及代表证据 | 实现边界与未验范围 |
+| --- | --- | --- |
+| G1：直接伤害与关联终态 | Unit.Damage、GibNow/Gib 可靠转交目标拥有端，保留 Damage→Gib 顺序；TeleFrag 普通/特殊目标、Brobocop、BroDredd 及公共多段有双向计数，见[直接伤害记录](../issues/ISSUES-2026-11-17-直接Unit伤害与碎尸顺序转交.md) | 无 NID、未登记或失效来源不排队补发；DamageOptional 的同步 bool/ref 返回值不跨网返回。全部技能输入、处决入口、Boss 战及恶劣网络未完整覆盖。 |
+| G2：生命周期与地形延迟副作用 | 已修复埋雷继承外层来源的重复伤害、自然 Mine 键错位和自身坍塌抢占倒计时；真实运动/射线踏雷、双方 primed 后独立坍塌及英雄实际伤害有双向证据，见[埋雷与延迟副作用记录](../issues/ISSUES-2026-11-17-地形埋雷重复伤害与延迟副作用核验.md) | 替换块、支撑链、五指爆心和延迟组件保留各自原构建计数。不是任意辅助函数或地图事件的一次性系统；全部陷阱、支撑树、触发器、燃烧传播、晚加入和长期运行未覆盖，重复入口不等于重复有效结算。 |
+| G3：派生手雷生成 | 有网络身份来源的本地手雷发布共享生成描述，在 Launch 前登记；Cluster、Molotov 及部分持续载体有双向样本，见[派生手雷记录](../issues/ISSUES-2026-11-17-派生手雷与命中音画同步.md) | 无来源/NID 的第三方工厂保留原语义，任意动态 prefab 字段不完整序列化；全 prefab、反弹、来源销毁和归属变化未逐项覆盖。持续载体的加入/重入另有 G7 结果，不能继续写成尚未实现。 |
+| G4：命中音画与派生表现 | 重播实际派生 MakeEffects、随机状态、喷血及选定 Hurt/Burn/Fizzle/Death 音频参数，保留 Aquabro 外部接管，见[命中音画记录](../issues/ISSUES-2026-11-17-派生手雷与命中音画同步.md) | 已有播放调用和参数验证不等于完整人工试听；普通 Rocket 的随机音频仍可能不同，AudioClip 按名解析有重名/未加载限制。不是全局音画总线，也不自动覆盖任意外部声明。 |
+| G5：场景物件受损阶段 | sprite、已知材质、受损标记、碰撞和子物体阶段进入状态；受损特效独立重播，基线不补播，见[物件状态记录](../issues/ISSUES-2026-11-17-场景物件受损阶段与后注册清理.md) | 未标识的自定义材质、门/机关计时、奖励触发器等私有状态未通用化；全部 prefab 的碰撞/子物体组合和长期时序未验。 |
+| G6：终态先到、对象后注册 | 迟到对象在原生初始化后消费墓碑并清理 Map/Registry/Sync，保留 Owner/life/epoch；真实 AlienBrute 双向倒序和负对照有证据，见[后注册清理记录](../issues/ISSUES-2026-11-17-场景物件受损阶段与后注册清理.md) | 需要可识别身份和已处理的生命周期；SetActive(false) 或返池不自动等于 Removed。其它全部类型、自然复活、真实切图及 Host migration 未由该样本验收。 |
+| G7：持续状态与载体恢复 | 异常剩余时间、燃烧年龄、寄生依赖及载体 Owner/serial 状态已有恢复；真实 Steam 加入/重入、受控非房主恢复、pending 和终态有证据，见[持续状态记录](../issues/ISSUES-2026-11-17-中途加入持续状态与载体恢复.md) | 气云恢复活动格代表 Puff，不精确重建全部历史粒子、随机外观、声音或 timeScale 历史；延长效果跨越加载的受控样本不等于自然技能时序，非房主恢复夹具不等于第三端真实晚加入。 |
+
+历史复核已排除将 TearGas 与 stunTime 的年龄关联条件直接认定为缺陷：原版 Mook.TearGas 设置 stunTime 和 choking，StopBeingStunned 清除 choking，并没有独立的 choking 倒计时；外部脚本直接改字段属于另行兼容范围。
+
+2026-11-20 的角色验证仅为当时构建的正常输入或短窗观察；Desperabro/BroveHeart 的后续修复按[各自问题记录](../issues/README.md)判断，旧分歧不能写成当前仍必现。自定义适配、任意机关组合、多加入方、网络劣化及完整人工音画没有因本次汇总而扩大验收范围。
 
 ### 直接伤害转交与生命周期生成
 
@@ -177,6 +206,8 @@ G6 双向持有真实 AlienBrute InstantiateRPC，先接收 Removed，再释放�
 | 房主退出/Host migration | Steam 单加入方房主退出后已完成官方 Host migration 并通过用户验收；多加入方迁移、死亡/任务失败状态、突然断线和多轮回归仍需覆盖；FRP Direct 对照测试确认房主退出后直接返回主菜单，不属于本 issue 的受影响路径 |
 | AFK/失败 | 自动 AFK 和主动 AFK 的基础双端场景，以及当前 Steam Workshop 地图的死亡返回、原头像、本地化提示、正常救援、重开出生和快速连续返回已完成验收；远端槽位移除后的 Host 存活人数、失败判定、不同地图、FRP Direct 对应专项、高延迟和长期多轮重入仍需覆盖 |
 | Workshop 地图 | 缺订阅时的自动识别、按 UMM 语言提示和加载阻止已实现；双端实测已确认中英文提示正确，且缺图时成功在进入 Workshop 加载动画前拦截切换。其它地图、高延迟和长期运行仍需覆盖；`GeneratePole.Awake`、`BroBase` 或特效可能抛出地图自身异常 |
+| 同房切换 Workshop 地图与通知 | FRP 双端切图、缺订阅取消、普通通知开关和切图后重入已有定向实测；Steam Lobby、多加入方、预检成员变化/超时和长期游玩待验，见上方专项及对应 issue |
+| 地图排行榜 | 查询模拟、系统光标检查、本机设置入口和 FRP 房主实测已有结果；加入方、多端、其它分辨率、异常网络和长期回归待验 |
 | Workshop 切关 | `3715087178` 的重复结束动作保护已实现并构建，普通成功、静默成功、失败重试和最终结算仍待双端复测；`3781818421` 仍作为独立问题保留 |
 | 世界对象 | 已登记非英雄对象具有状态、生成和终态通路，包含活动单位、弹体及部分 Boss/载具专用处理；各类定向结果见 issue，不代表所有 AI、钱币、载具及完整战斗流程均已验收 |
 | 主动引爆 | DemolitionBro 已有恢复实测；McBrover 的世界会话使用公共 Death/效果路径，双向原生主动 Death 效果定向通过，完整角色输入与长期残留仍待验收；普通网络 Grenade 保留原生生成 |
@@ -184,15 +215,3 @@ G6 双向持有真实 AlienBrute InstantiateRPC，先接收 Removed，再释放�
 | 其它 Mod | Swap Bros 2.1.5 的 Always spawn as chosen bro 已通过离线和 Steam 联机测试；用户确认离线和联机房间均按锁定角色生成，地图强制角色优先仍按 `ignoreForcedBros` 设置执行 |
 | FRP Direct | 三机基础联机和静态 `1` 人房满员提示已通过；代码支持地图内动态设置 `1` 至 `4` 人上限并保留现有成员；四机、`2` 至 `4` 人容量边界、降额后重入、多地图、高延迟和长期稳定性仍未专项验收；不支持主机迁移 |
 | 原生崩溃 | 异常与崩溃时间接近不能单独证明因果，必须结合双方诊断和游戏日志 |
-### 优化后的实际时序
-
-`quick-online-workshop.cs` 是异步 runner。`execute_script` 返回 `success=true` 时，只表示 runner 已提交，不表示地图已经完成加载。推荐固定使用以下最短流程：
-
-1. 目标为 5700G 内网端时使用 `mcp__unity_inspector_remote__*`；目标为本机时使用 `mcp__unity_inspector__*`，同一轮不要混用端点。
-2. 目标端未运行时启动一次，等待 Inspector 就绪。
-3. 只调用一次 `quick-online-workshop.cs`。
-4. 脚本提交后不要逐菜单调用接口，也不要高频轮询 `game_state`、`list_enemies` 或截图。当前环境通常需要约 8-12 秒完成地图过渡，这段时间由游戏和 Mod 自己运行。
-5. 地图加载时间结束后只读取一次 `game_state`，目标为 `scene=Test Evan2`、`isInGame=true`、`playerCount>=1`。
-6. 需要清敌时不要把 MCP 调用放在地图进入关键路径：已启用的 `TestMod` 会在游戏内自动清除当前屏幕敌人。只有用户明确要求手动补杀或验证接口时，才执行一次 `TestMod.Plugin.KillVisibleEnemiesNow()`。
-
-不要把脚本返回后的 `MissionScreenVietnam` 或 `newJoin` 过渡状态立即判定为失败；也不要在过渡期间连续发起 MCP 查询。若最终一次检查仍未到达目标场景，报告实际状态，只有用户要求继续等待或排查时才进入逐步观测流程。

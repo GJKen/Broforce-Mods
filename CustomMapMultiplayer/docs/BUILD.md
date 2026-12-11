@@ -37,7 +37,9 @@ powershell -ExecutionPolicy Bypass -File .\BuildAndDeploy.ps1 -Configuration Rel
 
 脚本读取并保留 `Release\UMM\Mods\CustomMapMultiplayer\Info.json`，输出 `Release\CustomMapMultiplayer.zip` 并嵌入 `Build hash`，覆盖同一目录下的 DLL；项目安装包固定包含顶层 `manifest.json`、`README.md`、`icon.png`，以及 UMM 子目录中的 `Info.json`。部署目标的 `Info.json` 每次均从该构建元数据文件同步，DLL 程序集版本也从该文件的版本生成。对于 UNC 测试部署目标，脚本先按主机名检查 TCP 445；目标机器不通时只跳过该远端部署并继续完成构建和本机部署，目标机器可达但目录创建或复制失败时仍视为部署失败，不得继续双端测试。
 
-`CustomMapMultiplayer.csproj` 的 `OutputPath` 也指向 `Release\UMM\Mods\CustomMapMultiplayer`；`bin\Debug` 旧文件不得用于测试。IDE/MSBuild 只有正确读取本机 props 并执行构建后目标时才可替代脚本。
+`CustomMapMultiplayer.csproj` 的 `OutputPath` 也指向 `Release\UMM\Mods\CustomMapMultiplayer`；`bin\Debug` 旧文件不得用于测试。本机部署根由 `UnityModManagerPath` 的同级 `Mods\GJKen-CustomMapMultiplayer` 目录确定，DLL 与 `Info.json` 直接放在该目录下，不再额外套一层 `CustomMapMultiplayer`，避免重复 DLL。
+
+IDE/MSBuild 的 `DeployCustomMapMultiplayer` 构建后目标读取同一本机 props，将目标 DLL 和包内 `Info.json` 复制到上述本机目录；它不执行标准脚本的停进程、远端部署或 ZIP 打包。发布打包及实机验收的构建/部署仍使用 `BuildAndDeploy.ps1`，不能只凭 IDE 构建成功认定双端已更新。
 
 聊天功能依赖 `UnityEngine.UI.dll` 的 `UnityEngine.UI.Text`、`RectTransform` 和文本布局 API，碰撞器相关代码依赖 `UnityEngine.PhysicsModule.dll`，实际 `AudioClip` 的命中声音传播依赖 `UnityEngine.AudioModule.dll`。这些程序集必须同时出现在项目引用和标准构建脚本的必需文件、编译引用列表中；它们由 Broforce 从 `Broforce_beta_Data/Managed` 加载，不属于 Mod 安装包。缺失时应视为构建失败，不要使用缺少运行库的游戏安装或旧 DLL 进行验收。
 
@@ -73,7 +75,7 @@ ZIP 导入到 r2modman 后，插件 DLL 位于 `UMM\Mods\CustomMapMultiplayer`�
 
 ## 相关约定
 
-- 当前发行版本为 0.5.17、世界协议 35；相关修复与验收边界见[问题索引](../issues/README.md)。[0.5.6 版本说明](../materials/world-sync-coverage/RELEASE-0.5.6.md)仅记录该历史版本的定向双端验证，不代表当前构建重跑全部矩阵。
+- 当前发行版本为 0.5.17、世界协议 35；相关修复与验收边界见[问题索引](../issues/README.md)。[0.5.5–0.5.6 历史精简与回归](../issues/ISSUES-2026-11-22-特殊敌人与榴弹效果同步.md#历史精简与回归)只记录对应历史版本的定向结果，不代表当前构建重跑全部矩阵。
 
 - `LocalBroforcePath.props` 包含机器专用路径，不应提交。
 - 标准构建完成后只做基本结果确认。
