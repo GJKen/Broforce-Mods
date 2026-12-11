@@ -65,13 +65,15 @@ namespace EnemyAIEnhancement
         }
 
         internal Enhancement Active(EnemyId id)
+        { return ActiveFeatures(id, ~Enhancement.None); }
+        private Enhancement ActiveFeatures(EnemyId id, Enhancement features)
         {
             if (enemyIndex.Count == 0) InitializeEnemies();
             EnemyDefinition definition; EnemyOptions options;
             if (!EnemyCatalogue.ById.TryGetValue(id, out definition) || !enemyIndex.TryGetValue(id, out options)) return Enhancement.None;
-            Enhancement active = definition.Features & ~options.Disabled;
+            Enhancement active = definition.Features & ~options.Disabled & features;
             foreach (EnhancementValue value in options.Values)
-                if (value.Value <= 0f && EnemyTuning.Supports(id, value.Feature)) active &= ~value.Feature;
+                if (value.Value <= 0f && (active & value.Feature) != 0 && EnemyTuning.Supports(id, value.Feature)) active &= ~value.Feature;
             return active;
         }
         private static float NormalizeHealth(float value)
@@ -100,7 +102,7 @@ namespace EnemyAIEnhancement
                 if (value.Feature == feature) { value.Value = amount; return; }
             enemyIndex[id].Values.Add(new EnhancementValue { Feature = feature, Value = amount });
         }
-        internal bool Has(EnemyId id, Enhancement feature) { return (Active(id) & feature) != 0; }
+        internal bool Has(EnemyId id, Enhancement feature) { return ActiveFeatures(id, feature) != Enhancement.None; }
         internal void SetGroupValue(int group, Enhancement feature, float amount)
         {
             foreach (EnemyDefinition enemy in EnemyCatalogue.All)

@@ -110,9 +110,7 @@ namespace EnemyAIEnhancement
             if (!clearShot) { Guard(ai, mook, memory, force); return true; }
             if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
             Begin(ai, memory, Plan.Attack, 0, direction);
-            ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-            ai.AddAction(EnemyActionType.Fire, ai.attackTime);
-            ai.AddAction(EnemyActionType.Wait, Mathf.Max(rocket ? 1.4f : 0.2f, ai.delayBetweenFiring));
+            QueueAttackActions(ai, mook, direction, true, ai.attackTime, Mathf.Max(rocket ? 1.4f : 0.2f, ai.delayBetweenFiring));
             memory.FlightCooldown = ai.actionQueue[ai.actionQueue.Count - 1];
             return true;
         }

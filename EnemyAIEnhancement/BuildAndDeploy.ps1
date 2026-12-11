@@ -53,7 +53,7 @@ $modsPaths = @((Join-Path (Split-Path -Parent $ummPath) 'Mods'))
 if (-not [string]::IsNullOrWhiteSpace($testModsPath)) { $modsPaths += $testModsPath }
 # Stop the remote game separately before using TestDeployModsPath.
 foreach ($modsPath in ($modsPaths | Select-Object -Unique)) {
-    $destination = Join-Path $modsPath 'GJKen-EnemyAIEnhancement\EnemyAIEnhancement'
+    $destination = Join-Path $modsPath 'GJKen-EnemyAIEnhancement'
     New-Item -ItemType Directory -Force -Path $destination | Out-Null
     Copy-Item -LiteralPath $outputPath -Destination $destination -Force
     Copy-Item -LiteralPath (Join-Path $packagePath 'Info.json') -Destination $destination -Force

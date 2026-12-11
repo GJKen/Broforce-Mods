@@ -222,9 +222,10 @@ namespace EnemyAIEnhancement
         internal static EnemyId Identify(Unit unit)
         {
             if (unit == null) return EnemyId.Unsupported;
-            if (unit.GetType() == typeof(Satan)) return EnemyId.Satan;
-            if (unit.GetType() == typeof(MookHellSoulCatcher)) return EnemyId.SoulCatcher;
-            if (unit.GetType() == typeof(AlienSandWorm) || unit.GetType() == typeof(AlienGiantSandWorm)) return EnemyId.SandWorm;
+            Type type = unit.GetType();
+            if (type == typeof(Satan)) return EnemyId.Satan;
+            if (type == typeof(MookHellSoulCatcher)) return EnemyId.SoulCatcher;
+            if (type == typeof(AlienSandWorm) || type == typeof(AlienGiantSandWorm)) return EnemyId.SandWorm;
             Mook mook = unit as Mook;
             PolymorphicAI ai = mook == null ? null : mook.enemyAI != null ? mook.enemyAI : mook.GetComponent<PolymorphicAI>();
             if (mook != null && ai != null)
@@ -233,8 +234,9 @@ namespace EnemyAIEnhancement
                 {
                     case EnemyKind.Trooper:
                         if (mook is MookNinja) return EnemyId.NinjaMook;
-                        if (mook.name.IndexOf("Scientist", StringComparison.OrdinalIgnoreCase) >= 0) return EnemyId.ScientistMook;
-                        return mook.name.IndexOf("Strong", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.StrongMook : EnemyId.Mook;
+                        string name = mook.name;
+                        if (name.IndexOf("Scientist", StringComparison.OrdinalIgnoreCase) >= 0) return EnemyId.ScientistMook;
+                        return name.IndexOf("Strong", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.StrongMook : EnemyId.Mook;
                     case EnemyKind.Suicide: return mook.name.IndexOf("BigGuy", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.SuicideBruiser : EnemyId.SuicideMook;
                     case EnemyKind.Bruiser:
                         if (mook is MookArmouredGuy) return mook.name.IndexOf("Brown", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.BrownMech : EnemyId.Mech;
@@ -263,10 +265,8 @@ namespace EnemyAIEnhancement
                     case EnemyKind.LostSoul: return EnemyId.LostSoul;
                 }
             }
-            Type type = unit.GetType();
-            bool behind = unit.name.IndexOf("Behind", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (type == typeof(HellBoneWormMiniboss)) return behind ? EnemyId.BonewormBehind : EnemyId.Boneworm;
-            if (type == typeof(AlienWormFacehuggerLauncher)) return behind ? EnemyId.AlienFacehuggerWormBehind : EnemyId.AlienFacehuggerWorm;
+            if (type == typeof(HellBoneWormMiniboss)) return unit.name.IndexOf("Behind", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.BonewormBehind : EnemyId.Boneworm;
+            if (type == typeof(AlienWormFacehuggerLauncher)) return unit.name.IndexOf("Behind", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.AlienFacehuggerWormBehind : EnemyId.AlienFacehuggerWorm;
             if (type == typeof(AlienMinibossSandWorm)) return EnemyId.AlienWorm;
             if (type == typeof(AlienGiantBossSandworm)) return EnemyId.LargeAlienWorm;
             if (type == typeof(SatanMiniboss)) return EnemyId.SatanMiniboss;
@@ -285,9 +285,10 @@ namespace EnemyAIEnhancement
             Tank tank = unit as Tank;
             if (type == typeof(Tank) && tank.weapon != null)
             {
-                if (tank.weapon.GetType() == typeof(TankCannon)) return EnemyId.CannonTank;
-                if (tank.weapon.GetType() == typeof(TankrocketBattery)) return EnemyId.RocketTank;
-                if (tank.weapon.GetType() == typeof(TankMookLauncher)) return EnemyId.MookLauncherTank;
+                Type weaponType = tank.weapon.GetType();
+                if (weaponType == typeof(TankCannon)) return EnemyId.CannonTank;
+                if (weaponType == typeof(TankrocketBattery)) return EnemyId.RocketTank;
+                if (weaponType == typeof(TankMookLauncher)) return EnemyId.MookLauncherTank;
             }
             return EnemyId.Unsupported;
         }

@@ -39,6 +39,11 @@ namespace EnemyAIEnhancement
         private const float SenseInterval = 0.2f;
         internal static float ResponseInterval(Unit unit) { return SenseInterval + Plugin.Settings.Value(unit, Enhancement.ResponseTime); }
         private static float MemorySeconds(Unit unit) { return Plugin.Settings.Value(unit, Enhancement.Memory); }
+        private static bool MemoryExpired(Mook mook, Memory memory, float now)
+        {
+            return !Plugin.Settings.Has(mook, Enhancement.Memory) || memory.Player < 0 ||
+                !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds(mook);
+        }
         private static int PursuitTiles(Unit unit) { return Mathf.RoundToInt(Plugin.Settings.Value(unit, Enhancement.Pursuit)); }
         private static readonly Dictionary<PolymorphicAI, ActionObject> discoveryWaits = new Dictionary<PolymorphicAI, ActionObject>();
         private static readonly Dictionary<PolymorphicAI, Memory> memories = new Dictionary<PolymorphicAI, Memory>();
@@ -103,8 +108,8 @@ namespace EnemyAIEnhancement
                 !AggressiveGround(ai, mook) && !IsInterceptKind(kind) && !IsJetpack(kind)) return;
             if (IsJetpack(kind) ? JetpackNativePhase((MookJetpack)mook) : !mook.IsOnGround()) return;
             if (GroundCommitted(ai) || (kind == EnemyKind.Dog &&
-                (DogSpecialPhase((DogAI)ai, (MookDog)mook) || DogCommitted(ai))) ||
-                (kind == EnemyKind.Xenomorph && (XenomorphNativePhase((XenomorphAI)ai, (AlienXenomorph)mook) || XenomorphCommitted(ai))) ||
+                (DogSpecialPhase((DogAI)ai, (MookDog)mook) || MeleeCommitted(ai, dogCooldowns))) ||
+                (kind == EnemyKind.Xenomorph && (XenomorphNativePhase((XenomorphAI)ai, (AlienXenomorph)mook) || MeleeCommitted(ai, xenoCooldowns))) ||
                 (IsNewMelee(kind) && (GroundPathNativePhase(ai, mook) || kind == EnemyKind.Brute && BruteCommitted(ai)))) return;
             int target = player;
             if (!Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target) ||
@@ -116,11 +121,13 @@ namespace EnemyAIEnhancement
         internal static void ClearDiscoveryQueue(PolymorphicAI ai)
         {
             if (DiscoveryPending(ai)) return;
+            float remaining = 0f;
             foreach (ActionObject action in ai.actionQueue)
+            {
                 if (action.type != EnemyActionType.Wait && action.type != EnemyActionType.GreetPlayer &&
                     action.type != EnemyActionType.FacePoint && action.type != EnemyActionType.PlaySpecialSound) return;
-            float remaining = 0f;
-            foreach (ActionObject action in ai.actionQueue) if (action.type == EnemyActionType.Wait) remaining += Mathf.Max(0f, action.duration);
+                if (action.type == EnemyActionType.Wait) remaining += Mathf.Max(0f, action.duration);
+            }
             float strength = Plugin.Settings.Value(ai.GetComponent<Unit>(), Enhancement.Reaction);
             if (strength <= 0f) return;
             ai.ClearActionQueue(true);
@@ -279,12 +286,15 @@ namespace EnemyAIEnhancement
                 return;
             bool turning = ai.FacingDirection != direction;
             Begin(ai, memory, Plan.Attack, 0, direction);
-            if (turning)
-            {
-                ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-            }
-            ai.AddAction(EnemyActionType.Fire, ai.attackTime);
-            ai.AddAction(EnemyActionType.Wait, Mathf.Max(0.2f, ai.delayBetweenFiring));
+            QueueAttackActions(ai, mook, direction, turning, ai.attackTime, Mathf.Max(0.2f, ai.delayBetweenFiring));
+        }
+
+        private static void QueueAttackActions(PolymorphicAI ai, Mook mook, int direction,
+            bool facePoint, float fireTime, float waitTime)
+        {
+            if (facePoint) ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
+            ai.AddAction(EnemyActionType.Fire, fireTime);
+            ai.AddAction(EnemyActionType.Wait, waitTime);
         }
 
         private static bool TryPursue(PolymorphicAI ai, Mook mook, Memory memory)
@@ -294,8 +304,9 @@ namespace EnemyAIEnhancement
         {
             if (Mathf.Abs(point.y - mook.Y) > 20f || Mathf.Abs(point.x - mook.X) < 18f)
                 return false;
+            int pursuitTiles = PursuitTiles(mook);
             int targetColumn = Mathf.Clamp(Map.GetCollumn(point.x),
-                memory.AnchorColumn - PursuitTiles(mook), memory.AnchorColumn + PursuitTiles(mook));
+                memory.AnchorColumn - pursuitTiles, memory.AnchorColumn + pursuitTiles);
             int direction = System.Math.Sign(targetColumn - mook.collumn);
             if (direction == 0) return false;
             int destination = mook.collumn;
@@ -406,6 +417,13 @@ namespace EnemyAIEnhancement
             Plans++;
         }
 
+        private static void EndMemoryPlan(PolymorphicAI ai, Memory memory, ref int seenPlayer)
+        {
+            Begin(ai, memory, Plan.None, 0, 0);
+            memory.Player = -1; seenPlayer = -10;
+            ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f);
+        }
+
         internal static void Forget(PolymorphicAI ai)
         {
             RestoreJetpackHeight(ai.GetComponent<MookJetpack>());
@@ -424,7 +442,6 @@ namespace EnemyAIEnhancement
         {
             WormController.Reset();
             VehicleController.Reset();
-            TransportController.Reset();
             BossController.Reset();
             SkillThreats.Reset();
             if (cancelOwnedPlans)
@@ -434,13 +451,13 @@ namespace EnemyAIEnhancement
                     Mook mook = pair.Key.GetComponent<Mook>();
                     if (mook == null || mook.playerNum >= 0 || mook.beingControlledByTriggerAction || !mook.IsMine) continue;
                     EnemyKind kind = Kind(pair.Key, mook);
-                    if (!(kind == EnemyKind.Xenomorph && XenomorphCommitted(pair.Key)) &&
+                    if (!(kind == EnemyKind.Xenomorph && MeleeCommitted(pair.Key, xenoCooldowns)) &&
                         !(IsNewMelee(kind) && NewMeleePreserves(pair.Key, mook)) &&
                         !(AggressiveGround(pair.Key, mook) && (GroundCommitted(pair.Key) || GroundNativePhase(pair.Key, mook))) &&
                         !(CommandKind(kind) && (GroundCommitted(pair.Key) || GroundNativePhase(pair.Key, mook))) &&
                         !(kind == EnemyKind.Elite && (ElitePhase((BigGuyEliteAI)pair.Key, (MookBigGuyElite)mook) || EliteCommitted(pair.Key))) &&
                         !(IsUndead(kind) && (UndeadCommitted(pair.Key) || UndeadNativePhase(pair.Key, mook))) &&
-                        !(kind == EnemyKind.Dog && (DogCommitted(pair.Key) || DogSpecialPhase((DogAI)pair.Key, (MookDog)mook))) &&
+                        !(kind == EnemyKind.Dog && (MeleeCommitted(pair.Key, dogCooldowns) || DogSpecialPhase((DogAI)pair.Key, (MookDog)mook))) &&
                         kind != EnemyKind.Scout && !NinjaNativePhase(pair.Key, mook) &&
                         !(kind == EnemyKind.Facehugger && FacehuggerCommitted(pair.Key, mook)) &&
                         !(IsJetpack(kind) && pair.Value.FlightCooldown != null && pair.Key.actionQueue.Contains(pair.Value.FlightCooldown)) &&

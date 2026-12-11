@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -117,12 +118,13 @@ namespace EnemyAIEnhancement
         // Small counters for runtime verification; no per-frame logging or retained game objects.
         public static string GetStatus()
         {
+            int transports = VehicleController.Observations.Keys.Count(tank => tank is MookTruck || tank is MookMotorBike || tank is DrillCarrier);
             return "enabled=" + Enabled + "; tracked=" + Controller.TrackedCount +
                 "; plans=" + Controller.Plans + "; searches=" + Controller.Searches +
                 "; retreats=" + Controller.Retreats + "; received=" + Controller.ReceivedQueues +
                 "; worms=" + WormController.Observations.Count + "; wormSelections=" + WormController.Selections + "; wormReceived=" + WormController.Received +
-                "; vehicles=" + VehicleController.Observations.Count + "; vehicleSelections=" + VehicleController.Selections + "; vehicleReceived=" + VehicleController.Received +
-                "; transports=" + TransportController.Observations.Count + "; transportSelections=" + TransportController.Selections + "; transportPlans=" + TransportController.Plans + "; transportReceived=" + TransportController.Received +
+                "; vehicles=" + (VehicleController.Observations.Count - transports) + "; vehicleSelections=" + VehicleController.Selections + "; vehicleReceived=" + VehicleController.Received +
+                "; transports=" + transports + "; transportSelections=" + TransportController.Selections + "; transportPlans=" + TransportController.Plans + "; transportReceived=" + TransportController.Received +
                 "; bosses=" + BossController.Observations.Count + "; bossSelections=" + BossController.Selections + "; bossCycles=" + BossController.Cycles + "; bossReceived=" + BossController.Received;
         }
     }

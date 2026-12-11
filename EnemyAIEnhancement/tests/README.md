@@ -12,26 +12,28 @@ mode=remote-rocket执行13项Bro Dredd遥控火箭检查：原生Fire未注册Ma
 
 mode=robocop执行12项原生Brobocop追踪弹检查：无Burt标记的弹体注册、转向前的锁定提前识别、8像素命中范围、朝锁定目标的路径预测、实际规划风险降低与提前重规划，以及未锁定、过远、友军、零伤害和关闭避让的排除。正常Update对照另外检查机体移动和失血，不能以检测或Evading标志证明躲过完整追踪过程。
 
-settings-ui-regression默认检查中英文、970/810两种宽度的28个真实UMM视图，覆盖按钮、开关、说明和输入文字为白色、18像素段落间距、说明使用完整卡片宽度、移除重复敌人名、紧凑范围标签与每个滑块对应的数值输入框。另以真实GUILayout输入返回值和输入缓存执行13项检查，覆盖精细小数保留、百分比换算、清空、小数点编辑、上下限，以及非法字符和粘贴拒绝；不仅检查非法值没有保存，也检查非法文本没有留在输入框中，不写用户配置。mode=kopter只检查中英文直升机卡片并执行相同输入检查；全程读取控件和布局数据，不依赖截图。
+settings-ui-regression默认检查中英文、970/810两种宽度的28个真实UMM视图，覆盖按钮、开关、标题和输入文字为白色，说明及范围标签为橙色；另查18像素段落间距、说明使用完整卡片宽度、移除重复敌人名、紧凑范围标签与每个滑块对应的数值输入框。测试还核对关闭直升机追击开关后其专属数值控件禁用、后续攻击控件状态不受影响，以及外层禁用期间GUI状态得到保留。另以真实GUILayout输入返回值和输入缓存执行13项检查，覆盖精细小数保留、百分比换算、清空、小数点编辑、上下限，以及非法字符和粘贴拒绝；不仅检查非法值没有保存，也检查非法文本没有留在输入框中，不写用户配置。mode=kopter只检查中英文直升机卡片并执行相同输入检查；全程读取控件和布局数据，不依赖截图。
 
 | 脚本 | 范围 |
 | --- | --- |
 | [health-regression.cs](health-regression.cs) | 血量默认值、独立保存、XML兼容、真实预制体初始化、重复乘算拒绝、伤后不回血和玩家排除 |
 | [skill-geometry-regression.cs](skill-geometry-regression.cs) | 默认36项公共伤害查询、危险装置、阵营、传播区域、反弹区和冲刺检查；mode=custom在Jotabro/MichaelBro现场检查自动发现及真实拳击/刀击查询。使用内存空地图和存活玩家；不改角色DLL，不代表技能自由战斗躲避验收 |
 | [player-skill-threat-regression.cs](player-skill-threat-regression.cs) | mode=status读取当前技能；mode=audit仅列原生手雷字段类型（须对照实际UseSpecial，不能把预制体默认字段当作角色实际技能）；mode=skills在离线Aquabro现场检查四技能持续威胁、飞机避让与地面撤离 |
-| [kopter-regression.cs](kopter-regression.cs) | 默认40条直升机定向检查；先mode=fixture建立内存空地图并加入玩家。mode=chase执行8项近身穿越、转身与移动目标跟随检查；mode=corner/platform各6项墙角/平台检查；mode=cooldown执行20项冷却和站位距离检查。mode=natural/platform-natural分别运行24秒正常Update绕障样本，mode=chase-natural运行18秒正常Update移动追赶样本，mode=status读取结果。受控步进的移动目标速度由脚本提供，正常Update样本使用实际感知。结束卸载并返回普通关卡；不写用户设置或地图文件，不代表自由战斗和双端联机验收 |
-| [aggression-opportunity-regression.cs](aggression-opportunity-regression.cs) | 五组断言：远程与喷气兵立即攻击、近战可见预判和原生扑击输入、两类原生俯冲、五类武装载具及三类自爆，另检查反应/攻击/预判/追击/引爆分别关闭；mode=fixture创建内存地狱平台，需先关闭TestMod自动清场并用fire加入玩家；section支持ranged/melee/air/vehicles/explosives分组，各组以实际PASS输出计数 |
+| [kopter-regression.cs](kopter-regression.cs) | 默认40条直升机定向检查；先mode=fixture建立内存空地图并加入玩家。mode=chase执行8项近身穿越、转身与移动目标跟随检查；mode=corner/platform各6项墙角/平台检查；mode=cooldown执行23项冷却和站位距离检查，XML冷却上限为30秒。mode=natural/platform-natural分别运行24秒正常Update绕障样本，mode=chase-natural运行18秒正常Update移动追赶样本，mode=status读取结果。受控步进的移动目标速度由脚本提供，正常Update样本使用实际感知。结束卸载并返回普通关卡；不写用户设置或地图文件，不代表自由战斗和双端联机验收 |
+| [aggression-opportunity-regression.cs](aggression-opportunity-regression.cs) | 远程与喷气兵立即攻击、近战可见预判和原生扑击输入、两类原生俯冲、五类武装载具及三类自爆，另检查反应/攻击/预判/追击/引爆分别关闭；mode=fixture创建内存地狱平台，需先关闭TestMod自动清场并用fire加入玩家；section支持ranged/melee/air/vehicles/explosives及queues分组。queues调用六个真实攻击计划入口，检查条件转向、FacePoint/Fire/Wait完整顺序、具体时长和冷却槽对末尾Wait的对象引用；临时原生计时字段只改测试克隆，finally清理并恢复设置/玩家，不写用户配置。默认all包含queues，各组以实际PASS输出计数，受控调用不代表自然联机战斗 |
 | [reaction-detonation-regression.cs](reaction-detonation-regression.cs) | 32条断言：步兵发现即战斗、开火前无等待、原生冷却、两种自爆兵范围内外与背后停步、开关/拥有权/剧情/失效目标/遮挡，以及原生Update实际爆炸；末尾爆炸会破坏测试区域，完成后重开关卡 |
-| [feature-switch-regression.cs](feature-switch-regression.cs) | 1406条断言：59个实际原生预制体身份、逐项独立关闭、全部关闭回退门槛、旧XML迁移、重复加载、内存XML保存及中英文功能说明；不生成对象或写用户设置文件 |
-| [settings-tuning-regression.cs](settings-tuning-regression.cs) | 检查全部适用滑块的默认值、上下限、跨敌人隔离、分类批量调整与旧设置/XML兼容；覆盖步兵速度倍率、每敌人响应时间、恐怖直升机距离及近距回撤配置。另检查反应等待与攻击预判上限，finally恢复设置并删除对象，不写用户设置文件 |
+| [feature-switch-regression.cs](feature-switch-regression.cs) | 62个实际原生预制体身份、逐项独立关闭、全部关闭回退门槛、旧XML迁移、重复加载、内存XML保存及中英文功能说明；临时克隆检查可变名称、精确AI配对、空引用和Unity已销毁对象，finally清理，不写用户设置文件。mode=descriptions仅检查目录与中英文说明 |
+| [settings-tuning-regression.cs](settings-tuning-regression.cs) | 检查全部适用滑块的默认值、上下限、跨敌人隔离、分类批量调整与旧设置/XML兼容；覆盖步兵速度倍率、每敌人响应时间、恐怖直升机距离及近距回撤配置。另检查反应等待与攻击预判上限；mode=movement执行115项定向检查，覆盖六个原生移动目标的单份补丁、方法体内倍率、返回恢复、关闭/1倍/拥有权门槛，以及Climber真实嵌套调用逐层恢复。使用离线已加载地图及临时原生预制体，finally恢复设置、补丁并删除对象，不写用户设置文件 |
 | [settings-ui-regression.cs](settings-ui-regression.cs) | 观察真实UMM面板的中英文、置顶批量调整、六类批量页与单敌人页、语言页及两种窗口宽度；检查数值滑块、逐项恢复按钮、分类按钮、175像素左栏和长名称换行。启动后以mode=status读取结果，不用execute_code查询动态脚本类型；20秒未完成即失败并恢复，结束后卸载脚本 |
-| [scope-authority-regression.cs](scope-authority-regression.cs) | 真实支持碰撞与障碍、近身/指挥边界、拥有端和控制条件 |
-| [transport-regression.cs](transport-regression.cs) | 初始化后的真实载具预制体、武器拥有权转换与运输阶段 |
-| [boss-fallback-regression.cs](boss-fallback-regression.cs) | 实际注入的原生查询签名、关闭/失去增强资格后的回退与Boss动作分支 |
-| [target-lifecycle-regression.cs](target-lifecycle-regression.cs) | 63条断言：尸体与存活玩家选敌、原生发现入口、复活空角色的四组观察、真实村民目标交还、声音警报与记忆过期及友军情报 |
+| [scope-authority-regression.cs](scope-authority-regression.cs) | 真实支持碰撞与障碍、近身/指挥边界、拥有端和控制条件；mode=routes检查蛇/抱脸虫/两种异形的地面支撑、边界、起终点及中途障碍和身体高度差异；同模式传families=shared改查Dog/HellDog、Brute/Melter、抱脸虫/两种异形、两种Undead的共享路线。需7格平坦净空（大身体还需对应高度净空），结束恢复临时支撑并清理对象 |
+| [transport-regression.cs](transport-regression.cs) | 初始化后的真实载具预制体、武器拥有权转换与运输阶段；mode=truckthink以真实MookTruck/DumpTruck和受控地面检查部署、追击、原生回退及翻斗车单次行驶，并断言每次TruckThink只评估一次Deployable及对应净空查询；mode=observations检查加农炮坦克与运兵卡车的可见/记忆、目标切换、速度采样窗口及镜像消费；mode=lifecycle检查载具观察生命周期。使用临时独立设置并恢复玩家和对象，不写用户设置 |
+| [boss-fallback-regression.cs](boss-fallback-regression.cs) | 默认26项实际注入的原生查询签名、关闭/失去增强资格后的回退与Boss动作分支；mode=consumers执行31项瞄准/提交点、原生回退惰性、Satan火焰和坦克/火箭/投弹器真实消费入口检查。玩家槽和观察点为受控夹具，临时设置、补丁及生成物结束恢复；不代表自然战斗或双端联机验收 |
+| [target-lifecycle-regression.cs](target-lifecycle-regression.cs) | 原有63条断言覆盖尸体选敌、复活空角色、NPC交还、声音警报与情报；mode=memory定向检查六个真实原生消费入口的可见记录、遮挡后记忆、严格到期边界、关闭/死亡/缺失目标及NaN，并区分地面计划与飞行队列的清理责任；mode=sensing的78项检查覆盖四类真实Tick的无目标不建记忆、查询顺序/次数、节流/force、NPC竖向范围与等距比较、到期/NaN/销毁引用，以及真实手雷撤离前不提交目标。mode=cooldowns的30项检查覆盖多Wait、Fire前Wait、失效缓存、hold-fire、独立家族槽、Forget/地图清理、Reset与真实Land，保留Facehugger/Undead/Suicide/Brute差异；两模式使用临时独立设置并在finally恢复 |
 | [target-lifecycle-online.cs](target-lifecycle-online.cs) | 双端受控摆位后运行原生AI，读取发现、警觉、喊叫与气泡调用计数；卸载恢复自动清场设置并清理自建网络对象 |
 
 在离线关卡、存活玩家和满足脚本几何要求的场景运行。脚本会临时生成受控对象、修改玩家或拥有权状态、安装测试补丁，并在finally中恢复；执行后卸载脚本，核对现场已恢复，再退出游戏。不要把这些受控调用写成自然联机战斗验收。
+
+transport-regression的mode=lifecycle检查11种真实载具共用的观察生命周期，覆盖速度采样窗口、固定运输偏好与可调目标优先、NPC优先和无AI钻机、严格记忆到期及NaN、死亡/缺失玩家、镜像与拥有权失配、销毁、缓存地图转换和Reset；保留原有两类RPC的NPC标识范围及独立状态计数。使用临时设置和玩家槽，结束恢复，不写用户配置；缓存转换为受控调用，不代表自然换图或双端网络传输验收。
 
 kopter-regression的mode=corner执行6项墙角检查，复现整体包围盒误判、确认逐个机身碰撞体可通行及原生移动继续追击，并检查真实墙体仍阻挡机身和移动航段。使用mode=fixture的空地图及存活玩家运行。mode=join在重启后的空地图通过原生入口加入本地玩家。mode=attack执行14项连续预判、预热接近重叠、换向/跳跃、失准弹槽及越侧收枪检查；mode=attack-natural执行15秒正常Update受控轨迹，记录发现、预热和首发时刻、弹道交叉及高度接近计数。计数不是自由战斗命中率，也不是跨角色伤害对照。
 
@@ -41,4 +43,4 @@ mode=loop-natural仅用于普通关卡campaignIndex=1、levelIndex=3的已知平
 
 feature-switch仅需加载离线地图，不要求存活玩家。settings-ui可在主菜单运行，不生成战斗对象；绘制时临时使用独立设置，期间不要操作面板，完成或卸载会恢复设置、页面、滚动位置和窗口尺寸。
 
-生命周期回归在0.19.5双端各运行一次，旧脚本的验证范围以原记录为准。近期精简的等价检查和双端验证范围见 [验证说明](../docs/VALIDATION.md)。其它观察脚本、逐批探针、基线DLL和地图副本仅本地保留，不作为本目录的公开依赖。
+生命周期回归在0.19.5双端各运行一次，旧脚本的验证范围以原记录为准。近期精简的等价检查和双端验证范围见 [验证说明](../docs/VALIDATION.md)。其它观察脚本、逐批探针、基线DLL和地图副本仅本地保留，不作为本目录的公开依赖。本地脚本及优化材料已归入 `materials/code-optimization/`，旧路径与现路径见[文档索引](../docs/README.md#本地材料与路径映射)。

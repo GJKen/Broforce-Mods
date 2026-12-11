@@ -729,7 +729,7 @@ public static class KopterTacticsRegression
         var loaded=(Settings)xml.Deserialize(new System.IO.StringReader(buffer.ToString())); Entry(loaded,"InitializeEnemies");
         Check(loaded.KopterAttackCooldown==0f && ((Enhancement)Entry(loaded,"Active",EnemyId.Terrorkopter)&Enhancement.Attack)!=0, "zero cooldown survives XML without disabling attacks");
         Check(loaded.KopterCloseRetreatDistance==80f, "close retreat trigger survives XML");
-        loaded.KopterAttackCooldown=99f; Entry(loaded,"InitializeEnemies"); Check(loaded.KopterAttackCooldown==3f,"cooldown upper bound is three seconds");
+        loaded.KopterAttackCooldown=99f; Entry(loaded,"InitializeEnemies"); Check(loaded.KopterAttackCooldown==30f,"cooldown upper bound is thirty seconds");
         loaded.KopterAttackCooldown=float.NaN; Entry(loaded,"InitializeEnemies"); Check(loaded.KopterAttackCooldown==0.35f,"invalid XML cooldown restores default");
         TankChaingun gun=(TankChaingun)body.weapon;
         int limit=gun.chainGunFireLimit, spins=gun.chaingunFiringWindupSpins, spread=gun.bulletSpreadYI;

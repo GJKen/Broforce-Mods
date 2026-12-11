@@ -15,6 +15,7 @@ namespace EnemyAIEnhancement
         internal Vector3 Position, Velocity, Aim, Committed;
         internal float SeenAt = float.NegativeInfinity, TrackedAt = float.NegativeInfinity, NextSense, NextSend, ReceivedAt;
         internal bool Visible, Npc, HasCommit;
+        internal Vector3 Target { get { return HasCommit ? Committed : Aim; } }
     }
 
     internal static class BossController
@@ -348,58 +349,62 @@ namespace EnemyAIEnhancement
             if (ai is MammothTankPolyAI) return true; // Native first-sight wait is 6.7 seconds.
             ai.FullyAlert(memory.Position.x, memory.Position.y, memory.Player); return false;
         }
+        private static BossObservation PlayerObservation(PolymorphicAI ai)
+        {
+            BossObservation memory = Observe(ai.GetComponent<Unit>());
+            return memory == null || memory.Npc ? null : memory;
+        }
         internal static Vector3 Point(int player, PolymorphicAI ai)
         {
-            Unit body = ai.GetComponent<Unit>(); BossObservation memory = Observe(body);
-            if (memory == null || memory.Npc) return HeroController.GetPlayerPos(player);
-            return memory.HasCommit ? memory.Committed : memory.Aim;
+            BossObservation memory = PlayerObservation(ai);
+            return memory == null ? HeroController.GetPlayerPos(player) : memory.Target;
         }
         internal static Vector3 Position(int player, PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            return memory == null || memory.Npc ? HeroController.GetPlayerPosition(player) : memory.HasCommit ? memory.Committed : memory.Aim;
+            BossObservation memory = PlayerObservation(ai);
+            return memory == null ? HeroController.GetPlayerPosition(player) : memory.Target;
         }
         internal static Vector3 NearestPoint(float x, float y, PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            return memory == null || memory.Npc ? HeroController.GetNearestPlayerPos(x, y) : memory.HasCommit ? memory.Committed : memory.Aim;
+            BossObservation memory = PlayerObservation(ai);
+            return memory == null ? HeroController.GetNearestPlayerPos(x, y) : memory.Target;
         }
         internal static Vector3 RandomPoint(PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            return memory == null || memory.Npc ? HeroController.GetRandomPlayerPos() : memory.HasCommit ? memory.Committed : memory.Aim;
+            BossObservation memory = PlayerObservation(ai);
+            return memory == null ? HeroController.GetRandomPlayerPos() : memory.Target;
         }
         internal static Vector3 SatanPoint(PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            return memory == null || memory.Npc ? ai.GetTargetPosition() : memory.HasCommit ? memory.Committed : memory.Aim;
+            BossObservation memory = PlayerObservation(ai);
+            return memory == null ? ai.GetTargetPosition() : memory.Target;
         }
         internal static void PointRef(int player, ref float x, ref float y, PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            if (memory == null || memory.Npc) { HeroController.GetPlayerPos(player, ref x, ref y); return; }
-            Vector3 p = memory.HasCommit ? memory.Committed : memory.Aim; x = p.x; y = p.y;
+            BossObservation memory = PlayerObservation(ai);
+            if (memory == null) { HeroController.GetPlayerPos(player, ref x, ref y); return; }
+            Vector3 p = memory.Target; x = p.x; y = p.y;
         }
         internal static int Nearest(float x, float y, float rx, float ry, PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            return memory == null || memory.Npc ? HeroController.GetNearestPlayer(x, y, rx, ry) : memory.Player;
+            BossObservation memory = PlayerObservation(ai);
+            return memory == null ? HeroController.GetNearestPlayer(x, y, rx, ry) : memory.Player;
         }
         internal static int ActualNearest(float x, float y, float rx, float ry, PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            return memory == null || memory.Npc ? HeroController.GetActualNearestPlayer(x, y, rx, ry) : memory.Player;
+            BossObservation memory = PlayerObservation(ai);
+            return memory == null ? HeroController.GetActualNearestPlayer(x, y, rx, ry) : memory.Player;
         }
         internal static bool NearestRef(float x, float y, float rx, float ry, ref int player, PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            if (memory == null || memory.Npc) return HeroController.GetNearestPlayer(x, y, rx, ry, ref player);
+            BossObservation memory = PlayerObservation(ai);
+            if (memory == null) return HeroController.GetNearestPlayer(x, y, rx, ry, ref player);
             player = memory.Player; return player >= 0;
         }
         internal static bool Nearby(float x, float y, float rx, float ry, PolymorphicAI ai)
         {
-            BossObservation memory = Observe(ai.GetComponent<Unit>());
-            return memory == null || memory.Npc ? HeroController.IsPlayerNearby(x, y, rx, ry) : memory.Visible && Mathf.Abs(memory.Position.x - x) < rx && Mathf.Abs(memory.Position.y - y) < ry;
+            BossObservation memory = PlayerObservation(ai);
+            return memory == null ? HeroController.IsPlayerNearby(x, y, rx, ry) : memory.Visible && Mathf.Abs(memory.Position.x - x) < rx && Mathf.Abs(memory.Position.y - y) < ry;
         }
         internal static void WeaponPoint(int player, ref float x, ref float y, TankWeapon weapon)
         {
@@ -407,7 +412,7 @@ namespace EnemyAIEnhancement
             MammothKopter mammoth = body as MammothKopter;
             if (mammoth != null && (!mammoth.grenadeLauncherEnabled || mammoth.mamKopAI.mamKopterThinkState != MammothKopterAI.ThinkState.ShootAtBottom)) memory = null;
             if (memory == null || memory.Npc) { HeroController.GetPlayerPos(player, ref x, ref y); return; }
-            Vector3 p = memory.HasCommit ? memory.Committed : memory.Aim; x = p.x; y = p.y;
+            Vector3 p = memory.Target; x = p.x; y = p.y;
         }
         internal static void Launcher(HelicopterMookLauncher weapon)
         {
@@ -425,13 +430,13 @@ namespace EnemyAIEnhancement
             int player = (int)Field(weapon, "targetPlayerNum");
             if (memory == null || memory.Npc)
             { if (player >= 0) weapon.SetTargetPlayerNum(player, HeroController.GetPlayerPos(player)); return; }
-            weapon.SetTargetPlayerNum(memory.Player, memory.HasCommit ? memory.Committed : memory.Aim);
+            weapon.SetTargetPlayerNum(memory.Player, memory.Target);
         }
         internal static void Rocket(PID destination, bool immediate, bool ignoreSession, bool delay, RpcSignature<float, float, int> method, float x, float y, int player, MechRocketBattery weapon)
         {
             GoliathMech body = weapon.GetComponentInParent<GoliathMech>(); BossObservation memory = body == null ? null : Observe(body);
             if (memory != null && !memory.Npc && memory.Player >= 0 && Owns(body))
-            { Vector3 p = memory.HasCommit ? memory.Committed : memory.Aim; x = p.x; y = p.y + 8f; player = -1; }
+            { Vector3 p = memory.Target; x = p.x; y = p.y + 8f; player = -1; }
             global::Networking.Networking.RPC<float, float, int>(destination, immediate, ignoreSession, delay, method, x, y, player);
         }
         internal static void Forget(NetworkObject value) { Unit body = value as Unit; if (body != null) { Observations.Remove(body); KopterController.Forget(body as Mookopter); } }
@@ -488,66 +493,41 @@ namespace EnemyAIEnhancement
             foreach (Type type in new[] { typeof(SatanMinibossAI), typeof(DolfLundgrenAI), typeof(MookopterPolyAI), typeof(GoliathMechAI) })
                 foreach (string name in new[] { "DoAlertedThink", "StartBombardment", "IsPlayerTooClose", "IsPlayerOnTopOfMe", "CheckThinkTurnaround" })
                 { MethodInfo method = type.GetMethod(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly); if (method != null) yield return method; }
-        }
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            foreach (CodeInstruction instruction in instructions)
-            {
-                MethodInfo call = instruction.operand as MethodInfo; string name = null;
-                if (call != null) Replacements.TryGetValue(call, out name);
-                if (name == null) yield return instruction;
-                else { yield return new CodeInstruction(OpCodes.Ldarg_0, null).MoveLabelsFrom(instruction); yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(BossController), name, null, null)); }
-            }
-        }
-    }
-    [HarmonyPatch]
-    internal static class BossWeapons
-    {
-        private static IEnumerable<MethodBase> TargetMethods()
-        {
-            return new MethodBase[] {
+            foreach (MethodBase method in new MethodBase[] {
                 AccessTools.Method(typeof(TankMassiveGun), "RunFiring", null, null),
                 AccessTools.Method(typeof(HelicopterMookLauncher), "FireWeapon", null, null),
-                AccessTools.Method(typeof(MechRocketBattery), "FireWeapon", null, null)
-            };
+                AccessTools.Method(typeof(MechRocketBattery), "FireWeapon", null, null),
+                AccessTools.Method(typeof(SatanMiniboss), "StartFlameFiring", null, null),
+                AccessTools.Method(typeof(SatanMiniboss), "AnimateSpecial2", null, null),
+                AccessTools.Method(typeof(SatanMiniboss), "PressSpecial2", null, null),
+                AccessTools.Method(typeof(SatanMiniboss), "AnimateForceField", null, null)
+            }) yield return method;
         }
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
+            bool ai = typeof(PolymorphicAI).IsAssignableFrom(original.DeclaringType), satan = original.DeclaringType == typeof(SatanMiniboss);
             foreach (CodeInstruction instruction in instructions)
             {
-                MethodInfo call = instruction.operand as MethodInfo;
-                string name = call != null && call.DeclaringType == typeof(HeroController) && call.Name == "GetPlayerPos" ? "WeaponPoint" :
-                    call != null && original.DeclaringType == typeof(MechRocketBattery) && call.DeclaringType == typeof(global::Networking.Networking) && call.Name == "RPC" ? "Rocket" : null;
+                MethodInfo call = instruction.operand as MethodInfo; string name = null;
+                if (call != null)
+                {
+                    if (ai) Replacements.TryGetValue(call, out name);
+                    else if (satan) { if (call.Name == "GetTargetPosition" && call.DeclaringType == typeof(PolymorphicAI)) name = "SatanPoint"; }
+                    else if (call.DeclaringType == typeof(HeroController) && call.Name == "GetPlayerPos") name = "WeaponPoint";
+                    else if (original.DeclaringType == typeof(MechRocketBattery) && call.DeclaringType == typeof(global::Networking.Networking) && call.Name == "RPC") name = "Rocket";
+                }
                 if (name == null) yield return instruction;
-                else { yield return new CodeInstruction(OpCodes.Ldarg_0, null).MoveLabelsFrom(instruction); yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(BossController), name, null, null)); }
+                else
+                {
+                    // Satan's AI receiver is already on the stack; other adapters append the caller.
+                    if (!satan) yield return new CodeInstruction(OpCodes.Ldarg_0, null).MoveLabelsFrom(instruction);
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(BossController), name, null, null)).MoveLabelsFrom(instruction);
+                }
             }
         }
     }
     [HarmonyPatch(typeof(HelicopterMookLauncher), "FireWeapon")]
     internal static class EnabledBossLauncher { private static void Prefix(HelicopterMookLauncher __instance) { BossController.Launcher(__instance); } }
-    [HarmonyPatch]
-    internal static class SatanObservedTarget
-    {
-        private static IEnumerable<MethodBase> TargetMethods()
-        {
-            return new MethodBase[] {
-                AccessTools.Method(typeof(SatanMiniboss), "StartFlameFiring", null, null),
-                AccessTools.Method(typeof(SatanMiniboss), "AnimateSpecial2", null, null),
-                AccessTools.Method(typeof(SatanMiniboss), "PressSpecial2", null, null),
-                AccessTools.Method(typeof(SatanMiniboss), "AnimateForceField", null, null)
-            };
-        }
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            foreach (CodeInstruction instruction in instructions)
-            {
-                MethodInfo call = instruction.operand as MethodInfo;
-                if (call != null && call.Name == "GetTargetPosition" && call.DeclaringType == typeof(PolymorphicAI))
-                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(BossController), "SatanPoint", null, null)).MoveLabelsFrom(instruction);
-                else yield return instruction;
-            }
-        }
-    }
     [HarmonyPatch]
     internal static class MassiveBossAim
     {

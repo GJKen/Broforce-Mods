@@ -2,9 +2,11 @@
 // #description Check per-enemy slider isolation, native endpoints, movement multipliers, helicopter distance persistence and real prefab waits/prediction. No settings file writes.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Xml.Serialization;
 using EnemyAIEnhancement;
 using HarmonyLib;
@@ -21,6 +23,7 @@ public static class EnemySettingsTuningRegression
     public static void Main()
     {
         if (!Connect.IsOffline || Map.Instance == null || !Map.Instance.HasBeenSetup) throw new Exception("Loaded offline map required.");
+        if (ScriptContext.GetArg("mode", "") == "movement") { CheckMovement(); return; }
         passed = 0; int sliders = 0;
         Settings settings = new Settings(); Init(settings);
         foreach (object entry in (IEnumerable)Mod.GetType("EnemyAIEnhancement.EnemyCatalogue").GetField("All", Flags).GetValue(null))
@@ -56,6 +59,16 @@ public static class EnemySettingsTuningRegression
         settings.KopterAttackDistance = 216f;
         settings.KopterWarmupTime = 0f;
         settings.KopterAttackCooldown = 15.125f;settings.KopterCloseRetreatDistance=384f;
+        Settings masks = new Settings(); Init(masks);
+        Check(!Has(masks, EnemyId.Mook, Enhancement.None) && !Has(masks, EnemyId.Unsupported, ~Enhancement.None), "empty and unsupported feature queries stay inactive");
+        Set(masks, EnemyId.Mook, Enhancement.Memory, 0f); Set(masks, EnemyId.Mook, Enhancement.Pursuit, 0f);
+        Check(!Has(masks, EnemyId.Mook, Enhancement.Memory | Enhancement.Pursuit), "combined query excludes both zero-valued features");
+        Check(Has(masks, EnemyId.Mook, Enhancement.Memory | Enhancement.Attack), "combined query accepts any remaining active feature");
+        typeof(Settings).GetMethod("Set", Flags).Invoke(masks, new object[] { EnemyId.Mook, Enhancement.Attack, false });
+        Check(!Has(masks, EnemyId.Mook, Enhancement.Memory | Enhancement.Attack), "combined query respects zero values and disabled switches together");
+        masks.Enemies.First(e => e.Enemy == EnemyId.Mook).Values.Add(new EnhancementValue { Feature = Enhancement.Memory, Value = 12f });
+        Check(!Has(masks, EnemyId.Mook, Enhancement.Memory), "duplicate serialized values retain zero-value suppression");
+        Check(Has(masks, EnemyId.Mook, Enhancement.Reaction) && Has(masks, EnemyId.Mook, Enhancement.Memory | Enhancement.Reaction), "unrelated zero values leave single and combined reaction queries active");
         XmlSerializer xml = new XmlSerializer(typeof(Settings)); StringWriter buffer = new StringWriter(); xml.Serialize(buffer, settings);
         Settings loaded = (Settings)xml.Deserialize(new StringReader(buffer.ToString())); Init(loaded); Init(loaded);
         Check(Value(loaded, EnemyId.Mook, Enhancement.Memory) == 45.5f, "expanded duration XML persistence");
@@ -154,6 +167,15 @@ public static class EnemySettingsTuningRegression
                         Check((bool)Controller.GetMethod("DiscoveryPending", Flags).Invoke(null, new object[] { ai }), "pending discovery blocks enhanced replanning");
                     }
                 }
+                ai.ClearActionQueue(true);
+                ai.AddAction(EnemyActionType.Wait, -0.2f); ai.AddAction(EnemyActionType.Wait, 0.6f);
+                Set(settings, id, Enhancement.Reaction, 0.5f);
+                Controller.GetMethod("ClearDiscoveryQueue", Flags).Invoke(null, new object[] { ai });
+                Check(ai.actionQueue.Count == 1 && Mathf.Approximately(ai.actionQueue[0].duration, 0.3f), "negative discovery waits contribute zero duration");
+                ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.4f); ai.AddAction(EnemyActionType.Fire, 0.2f);
+                ActionObject committed = ai.actionQueue[1];
+                Controller.GetMethod("ClearDiscoveryQueue", Flags).Invoke(null, new object[] { ai });
+                Check(ai.actionQueue.Count == 2 && ai.actionQueue[1] == committed && ai.actionQueue[0].duration == 0.4f, "discovery hook leaves queues containing committed attacks unchanged");
                 if (id == EnemyId.AttackDog)
                 {
                     object memory = Activator.CreateInstance(Mod.GetType("EnemyAIEnhancement.Memory"), true);
@@ -176,6 +198,175 @@ public static class EnemySettingsTuningRegression
             field.SetValue(null, original);
         }
         ScriptContext.Logger("PASS " + passed + " tuning assertions; " + sliders + " independent enemy/feature sliders, actual native prefab waits and prediction caps; no settings file changed.");
+    }
+    private static readonly List<string> movementTrace = new List<string>();
+    private static readonly List<float> movementValues = new List<float>();
+    private static Unit movementActor;
+    private static void CheckMovement()
+    {
+        passed = 0;
+        FieldInfo settingsField = typeof(Plugin).GetField("Settings", Flags), enabledField = typeof(Plugin).GetField("Enabled", Flags);
+        object original = settingsField.GetValue(null), enabled = enabledField.GetValue(null);
+        Settings settings = new Settings(); Init(settings);
+        List<GameObject> fixtures = new List<GameObject>();
+        Harmony probe = new Harmony("EnemyAI.MovementRegression");
+        MethodInfo[] entries = {
+            AccessTools.Method(typeof(TestVanDammeAnim), "CalculateMovement"), AccessTools.Method(typeof(TestVanDammeAnim), "RunMovement"),
+            AccessTools.Method(typeof(AlienClimber), "RunMovement"), AccessTools.Method(typeof(Tank), "Update"),
+            AccessTools.Method(typeof(Mookopter), "RunMovement"), AccessTools.Method(typeof(MookBlimp), "RunMovement") };
+        try
+        {
+            settingsField.SetValue(null, settings); enabledField.SetValue(null, true);
+            foreach (MethodInfo entry in entries)
+            {
+                Patches patches = Harmony.GetPatchInfo(entry);
+                Check(patches != null && patches.Prefixes.Count(p => p.owner == "GJKen.EnemyAIEnhancement" && p.PatchMethod.DeclaringType.Name.StartsWith("Scale")) == 1 &&
+                    patches.Postfixes.Count(p => p.owner == "GJKen.EnemyAIEnhancement" && p.PatchMethod.DeclaringType.Name.StartsWith("Scale")) == 1,
+                    entry.DeclaringType.Name + "." + entry.Name + " has one movement prefix/postfix");
+                probe.Patch(entry, null, null, new HarmonyMethod(typeof(EnemySettingsTuningRegression).GetMethod("MovementBodyProbe")));
+            }
+            foreach (MethodBase extra in Harmony.GetAllPatchedMethods())
+            {
+                Patches patches = Harmony.GetPatchInfo(extra);
+                if (patches.Prefixes.Any(p => p.owner == "GJKen.EnemyAIEnhancement" && p.PatchMethod.DeclaringType.Name.StartsWith("Scale")))
+                    Check(entries.Contains(extra), "movement target belongs to original six-method set");
+            }
+            foreach (string kind in new[] { "Mook", "Facehugger", "CannonTank", "Terrorkopter", "Blimp" })
+            {
+                Type utilities = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("RocketLib.Utils.UnitTypes")).First(t => t != null);
+                Unit prefab = (Unit)utilities.GetMethod("GetUnitPrefab").Invoke(null,
+                    new object[] { Enum.Parse(utilities.Assembly.GetType("RocketLib.Utils.UnitType"), kind), -1, false });
+                movementActor = UnityEngine.Object.Instantiate(prefab.gameObject, new Vector3(700f, 400f, 0f), Quaternion.identity).GetComponent<Unit>();
+                fixtures.Add(movementActor.gameObject);
+                AccessTools.Method(movementActor.GetType(), "Start").Invoke(movementActor, null);
+                foreach (MonoBehaviour component in movementActor.GetComponentsInChildren<MonoBehaviour>()) component.enabled = false;
+                movementActor.SetOwner(PID.MyID);
+                EnemyId id = (EnemyId)Mod.GetType("EnemyAIEnhancement.EnemyCatalogue").GetMethod("Identify", Flags).Invoke(null, new object[] { movementActor });
+                MethodInfo entry = kind == "Mook" ? entries[0] : kind == "Facehugger" ? entries[2] : kind == "CannonTank" ? entries[3] : kind == "Terrorkopter" ? entries[4] : entries[5];
+                foreach (string gate in new[] { "scaled", "one", "feature-off", "plugin-off", "settings-null", "remote", "local-unsynced" })
+                {
+                    settingsField.SetValue(null, gate == "settings-null" ? null : settings);
+                    enabledField.SetValue(null, gate != "plugin-off");
+                    Set(settings, id, Enhancement.MovementSpeed, gate == "one" ? 1f : 1.5f);
+                    typeof(Settings).GetMethod("Set", Flags).Invoke(settings, new object[] { id, Enhancement.MovementSpeed, gate != "feature-off" });
+                    movementActor.SetOwner(gate == "remote" || gate == "local-unsynced" ? new PID(99) : PID.MyID);
+                    AccessTools.Field(typeof(NetworkObject), "syncronize").SetValue(movementActor, gate != "local-unsynced");
+                    if (gate == "remote") Check(!movementActor.IsMine, kind + " remote ownership fixture");
+                    float multiplier = gate == "scaled" || gate == "local-unsynced" ? 1.5f : 1f;
+                    PrepareMovement(kind);
+                    movementTrace.Clear(); movementValues.Clear();
+                    InvokeMovement(entry, movementActor);
+                    Check(movementTrace.Count > 0 && movementTrace[0] == entry.DeclaringType.Name + "." + entry.Name &&
+                        Mathf.Approximately(movementValues[0], kind == "Terrorkopter" || kind == "Blimp" ? 0.01f * multiplier : 80f * (kind == "Facehugger" ? 1f : multiplier)),
+                        kind + " " + gate + " multiplier inside original body");
+                    Check(Mathf.Approximately(MovementValue(movementActor, entry.Name), kind == "Terrorkopter" || kind == "Blimp" ? 0.01f : 80f),
+                        kind + " " + gate + " restored on native return");
+                    if (kind == "Mook")
+                    {
+                        Check(Mathf.Approximately(movementActor.xI, 80f * multiplier), "native CalculateMovement consumes gated speed");
+                        movementTrace.Clear(); movementValues.Clear(); InvokeMovement(entries[1], movementActor);
+                        Check(movementTrace.Contains("TestVanDammeAnim.RunMovement") && Mathf.Approximately(movementValues[0], 80f * multiplier) &&
+                            ((TestVanDammeAnim)movementActor).speed == 80f && movementActor.X > 700f, "native RunMovement scales, moves and restores");
+                    }
+                    if (kind == "Facehugger") Check(movementTrace.Count == 3 && Mathf.Approximately(movementValues[1], 80f * multiplier) &&
+                        movementValues[2] == 80f, "unattached climber only scales the native base movement: " + string.Join(",", movementTrace.ToArray()) + " / " + string.Join(",", movementValues.Select(v => v.ToString()).ToArray()));
+                    if (kind == "Terrorkopter" || kind == "Blimp")
+                    {
+                        if (gate == "scaled")
+                        {
+                            Check(movementActor.X > 700f, kind + " native movement consumes scaled time");
+                            movementTrace.Clear(); movementValues.Clear(); InvokeMovement(entries[3], movementActor);
+                            Check(movementTrace[0] == "Tank.Update" && movementValues[0] == 80f && ((Tank)movementActor).tankSpeed == 80f,
+                                kind + " Tank.Update exclusion preserves tankSpeed");
+                        }
+                    }
+                }
+                if (kind == "Facehugger")
+                {
+                    movementActor.SetOwner(PID.MyID); AccessTools.Field(typeof(NetworkObject), "syncronize").SetValue(movementActor, false);
+                    settingsField.SetValue(null, settings); enabledField.SetValue(null, true);
+                    Set(settings, id, Enhancement.MovementSpeed, 1.5f);
+                    PrepareMovement(kind);
+                    AccessTools.Field(typeof(AlienClimber), "wallAttachDirection").SetValue(movementActor, DirectionEnum.Left);
+                    AccessTools.Field(typeof(TestVanDammeAnim), "frozenTime").SetValue(movementActor, 1f);
+                    movementTrace.Clear(); movementValues.Clear();
+                    InvokeMovement(entries[2], movementActor);
+                    Check(movementTrace.Count == 3 && movementTrace[0] == "AlienClimber.RunMovement" && movementValues[0] == 120f &&
+                        movementTrace[1] == "TestVanDammeAnim.RunMovement" && movementValues[1] == 180f,
+                        "climber attached native base call retains both multiplier layers");
+                    Check(movementTrace[2] == "resume" && movementValues[2] == 120f && ((TestVanDammeAnim)movementActor).speed == 80f,
+                        "nested base restores outer scaled state before outer restores original");
+                }
+                if (movementActor is Mook) Controller.GetMethod("Forget", Flags).Invoke(null, new object[] { ((Mook)movementActor).enemyAI });
+                UnityEngine.Object.DestroyImmediate(movementActor.gameObject); movementActor = null;
+            }
+            Check((float)Mod.GetType("EnemyAIEnhancement.MovementSpeedController").GetMethod("Multiplier", Flags).Invoke(null, new object[] { null }) == 1f,
+                "missing unit returns native multiplier");
+            ScriptContext.Logger("PASS " + passed + " movement assertions; six installed targets, native bodies, gates and nested restore; no settings file changed.");
+        }
+        finally
+        {
+            movementActor = null;
+            probe.UnpatchAll(probe.Id);
+            foreach (GameObject fixture in fixtures) if (fixture != null) UnityEngine.Object.DestroyImmediate(fixture);
+            settingsField.SetValue(null, original); enabledField.SetValue(null, enabled);
+        }
+    }
+    private static void PrepareMovement(string kind)
+    {
+        movementActor.SetXY(700f, 400f); movementActor.transform.position = new Vector3(700f, 400f, 0f);
+        movementActor.health = 100; movementActor.xI = kind == "Mook" ? 200f : 20f; movementActor.yI = 0f; movementActor.actionState = ActionState.Running;
+        AccessTools.Field(movementActor.GetType(), "t").SetValue(movementActor, 0.01f);
+        TestVanDammeAnim character = movementActor as TestVanDammeAnim;
+        if (character != null)
+        {
+            character.speed = 80f; character.right = character.wasRight = true; character.left = character.fire = character.wasFire = false;
+            AccessTools.Field(typeof(TestVanDammeAnim), "frozenTime").SetValue(character, 0f);
+            AccessTools.Field(typeof(TestVanDammeAnim), "dashing").SetValue(character, false);
+            if (character is AlienClimber) AccessTools.Field(typeof(AlienClimber), "wallAttachDirection").SetValue(character, DirectionEnum.None);
+        }
+        Tank tank = movementActor as Tank;
+        if (tank != null)
+        {
+            tank.tankSpeed = 80f; tank.left = tank.right = tank.fire = false;
+            AccessTools.Field(tank.GetType(), "groundHeight").SetValue(tank, 0f);
+            if (kind == "Terrorkopter")
+            {
+                AccessTools.Field(typeof(Mookopter), "kopterTargetX").SetValue(tank, 750f);
+                AccessTools.Field(typeof(Mookopter), "kopterTargetY").SetValue(tank, 400f);
+            }
+            if (kind == "Blimp") AccessTools.Field(typeof(MookBlimp), "targetY").SetValue(tank, 400f);
+        }
+    }
+    private static void InvokeMovement(MethodInfo method, Unit actor)
+    {
+        DynamicMethod call = new DynamicMethod("NativeMovement", typeof(void), new[] { typeof(Unit) }, typeof(EnemySettingsTuningRegression), true);
+        ILGenerator il = call.GetILGenerator(); il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Castclass, method.DeclaringType); il.Emit(OpCodes.Call, method); il.Emit(OpCodes.Ret);
+        ((Action<Unit>)call.CreateDelegate(typeof(Action<Unit>)))(actor);
+    }
+    private static float MovementValue(Unit actor, string method)
+    { return actor is TestVanDammeAnim ? ((TestVanDammeAnim)actor).speed : method == "Update" ? ((Tank)actor).tankSpeed : (float)AccessTools.Field(actor.GetType(), "t").GetValue(actor); }
+    public static void MovementSample(Unit actor, string entry)
+    {
+        if (actor != movementActor) return;
+        movementTrace.Add(entry); movementValues.Add(MovementValue(actor, entry == "Tank.Update" ? "Update" : "RunMovement"));
+    }
+    public static IEnumerable<CodeInstruction> MovementBodyProbe(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+    {
+        MethodInfo sample = typeof(EnemySettingsTuningRegression).GetMethod("MovementSample");
+        List<CodeInstruction> result = new List<CodeInstruction>();
+        result.Add(new CodeInstruction(OpCodes.Ldarg_0)); result.Add(new CodeInstruction(OpCodes.Ldstr, __originalMethod.DeclaringType.Name + "." + __originalMethod.Name));
+        result.Add(new CodeInstruction(OpCodes.Call, sample));
+        foreach (CodeInstruction instruction in instructions)
+        {
+            result.Add(instruction);
+            if (__originalMethod.DeclaringType == typeof(AlienClimber) && instruction.opcode == OpCodes.Call &&
+                instruction.operand is MethodInfo && ((MethodInfo)instruction.operand).Name == "RunMovement")
+            {
+                result.Add(new CodeInstruction(OpCodes.Ldarg_0)); result.Add(new CodeInstruction(OpCodes.Ldstr, "resume")); result.Add(new CodeInstruction(OpCodes.Call, sample));
+            }
+        }
+        return result;
     }
     private static object CallTuning(string name, EnemyId id, Enhancement feature)
     { return Tuning.GetMethod(name, Flags, null, new[] { typeof(EnemyId), typeof(Enhancement) }, null).Invoke(null, new object[] { id, feature }); }

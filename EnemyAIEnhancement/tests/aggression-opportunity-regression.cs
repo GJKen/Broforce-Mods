@@ -1,6 +1,6 @@
 // #name Aggressive Attack Opportunities
-// #description Five offline initialized-prefab sections for immediate attacks, predictive lunges, native cooldowns and independent reaction/attack/prediction/pursuit/detonation switches; each section reports its assertion count.
-// #args mode: fixture creates an in-memory empty Hell platform (auto-kill must be off); regression runs checks.
+// #description Offline initialized-prefab checks for immediate attacks, predictive lunges, native cooldowns, independent switches and the six real attack queue entry points.
+// #args mode: fixture creates an in-memory empty Hell platform (auto-kill must be off); regression runs checks. section: all/ranged/melee/air/vehicles/explosives/queues.
 using System;
 using System.Collections;
 using System.Linq;
@@ -52,6 +52,7 @@ public static class AggressionOpportunityRegression
         {
             settingsField.SetValue(null, new EnemyAIEnhancement.Settings()); enabledField.SetValue(null, true);
             hero.invulnerable = true; hero.enabled = false; passed = 0;
+            if (section == "all" || section == "queues") CheckAttackQueues();
             if (section == "all" || section == "ranged") foreach (string prefab in new[] { "ZMook", "ZMookBazooka", "ZMook Grenadier", "ZMookWarlock", "ZMookHellBoomer", "ZHellBigGuy", "ZMookJetpack", "ZMookJetpackBazooka" })
             {
                 Make(prefab); bool jet = actor is MookJetpack;
@@ -189,7 +190,7 @@ public static class AggressionOpportunityRegression
                 Switch(EnemyAIEnhancement.Enhancement.Detonation, true); Switch(EnemyAIEnhancement.Enhancement.Pursuit, true);
                 Entry(actor, "Update"); Check((bool)Get(actor, "exploded"), prefab + " actual unit Update performs native explosion"); Cleanup();
             }
-            ScriptContext.Logger("PASS " + passed + " aggressive opportunity assertions; offline controlled real prefabs, not natural multiplayer.");
+            ScriptContext.Logger("PASS " + passed + " aggressive opportunity assertions; section=" + section + "; offline controlled real prefabs, not natural multiplayer.");
         }
         finally
         {
@@ -197,6 +198,92 @@ public static class AggressionOpportunityRegression
             hero.SetPosition(original); hero.invulnerable = invulnerable; hero.enabled = heroEnabled;
             settingsField.SetValue(null, settings); enabledField.SetValue(null, enabled);
         }
+    }
+    private static void CheckAttackQueues()
+    {
+        // Attack's conditional turn is tested through the real entry, not QueueAttackActions.
+        Make("ZMook");
+        try
+        {
+            for (int sample = 0; sample < 2; sample++)
+            {
+                Reset(); ai.ForceFacingDirection(1); Target(sample == 0 ? 96f : -96f, 0f);
+                ai.attackTime = 0.37f; ai.delayBetweenFiring = sample == 0 ? 0.05f : 2.5f;
+                object memory = Call("GetMemory", ai, actor); Set(memory, "LastSeen", new Vector2(hero.X, hero.Y));
+                Call("Attack", ai, actor, memory, true);
+                string label = "Controller.Attack " + (sample == 0 ? "aligned" : "turning");
+                CheckAttackQueue(label, sample != 0, sample == 0 ? 1 : -1, 0.37f, sample == 0 ? 0.2f : 2.5f, null, memory);
+                ActionObject[] committed = ai.actionQueue.ToArray();
+                Call("Attack", ai, actor, memory, false);
+                Check(ai.actionQueue.SequenceEqual(committed), label + " non-forced same plan preserves action objects");
+            }
+        }
+        finally { Cleanup(); }
+
+        // Literal expectations cover each distinct Fire/Wait policy with short and long native delays.
+        CheckQueueEntry("ZMook", "GroundTick", 0.37f, 0.2f, "groundCooldowns");
+        CheckQueueEntry("ZMookBazooka", "GroundTick", 0.1f, 1.4f, "groundCooldowns");
+        CheckQueueEntry("ZMookWarlock", "GroundTick", 0.1f, 2f, "groundCooldowns");
+        CheckQueueEntry("ZHellBigGuy", "GroundTick", 0.37f, 2f, "groundCooldowns");
+        CheckQueueEntry("ZMookBazooka", "SpecialistCombat", 0.1f, 1.4f, "groundCooldowns");
+        CheckQueueEntry("ZMook Grenadier", "SpecialistCombat", 0.1f, 1.6f, "groundCooldowns");
+        CheckQueueEntry("ZMookJetpack", "JetpackCombat", 0.37f, 0.2f, "FlightCooldown");
+        CheckQueueEntry("ZMookJetpackBazooka", "JetpackCombat", 0.37f, 1.4f, "FlightCooldown");
+        CheckQueueEntry("ZMookDog", "DogTick", 0.37f, 0.6f, "dogCooldowns");
+        CheckQueueEntry("ZAlienXenomorph", "XenomorphTick", 0.37f, 0.6f, "xenoCooldowns");
+    }
+    private static void CheckQueueEntry(string prefab, string entry, float fireTime, float shortWait, string cooldown)
+    {
+        Make(prefab);
+        try
+        {
+            if (actor is MookJetpack)
+            {
+                actor.SetPosition(new Vector3(actor.X, actor.Y + 64f, 0));
+                Set(actor, "jetpacksOn", true); Set(actor, "jetpacksDelay", 0f);
+            }
+            for (int sample = 0; sample < 2; sample++)
+            {
+                Reset(); ai.ForceFacingDirection(-1);
+                if (actor is MookJetpack) ((MookJetpack)actor).jetPackHeight = actor.Y;
+                ai.attackTime = 0.37f; ai.delayBetweenFiring = sample == 0 ? 0.05f : 2.5f;
+                if (ai is DogAI) { ((DogAI)ai).attackHoldFireDuration = 0.45f; ((DogAI)ai).attackHoldFireDelay = 0.15f; }
+                Target(entry == "DogTick" || entry == "XenomorphTick" ? Mathf.Min(((DogAI)ai).attackRangeX, 24f) : 96f, 0f);
+                object memory = Call("GetMemory", ai, actor);
+                Set(memory, "Player", 0); Set(memory, "LastSeen", new Vector2(hero.X, hero.Y)); Set(memory, "SeenAt", Time.time);
+                if (entry == "GroundTick" || entry == "DogTick" || entry == "XenomorphTick")
+                    Call(entry, new object[] { ai, actor, 0, true });
+                else Call(entry, ai, actor, memory, true);
+                CheckAttackQueue(entry + " " + prefab + " delay=" + ai.delayBetweenFiring, true, 1,
+                    fireTime, sample == 0 ? shortWait : 2.5f, cooldown, memory);
+                if (entry == "SpecialistCombat")
+                {
+                    ActionObject[] committed = ai.actionQueue.ToArray();
+                    Call(entry, ai, actor, memory, false);
+                    Check(ai.actionQueue.SequenceEqual(committed), entry + " " + prefab + " non-forced same plan preserves action objects");
+                }
+            }
+        }
+        finally { Cleanup(); }
+    }
+    private static void CheckAttackQueue(string label, bool face, int direction, float fireTime, float waitTime, string cooldown, object memory)
+    {
+        int fire = face ? 1 : 0;
+        Check(ai.actionQueue.Count == fire + 2 && (!face || ai.actionQueue[0].type == EnemyActionType.FacePoint) &&
+            ai.actionQueue[fire].type == EnemyActionType.Fire && ai.actionQueue[fire + 1].type == EnemyActionType.Wait,
+            label + " exact FacePoint/Fire/Wait order, with FacePoint only when required");
+        if (face) Check(ai.actionQueue[0].gridPoint == new GridPoint(actor.collumn + direction, actor.row) &&
+            ai.actionQueue[0].duration == 0f, label + " face uses adjacent column, same row and zero duration");
+        Check(Mathf.Abs(ai.actionQueue[fire].duration - fireTime) < 0.0001f, label + " Fire duration=" + fireTime);
+        ActionObject wait = ai.actionQueue[fire + 1];
+        Check(Mathf.Abs(wait.duration - waitTime) < 0.0001f, label + " Wait duration=" + waitTime);
+        foreach (string field in new[] { "groundCooldowns", "dogCooldowns", "xenoCooldowns" })
+        {
+            IDictionary slots = (IDictionary)ctl.GetField(field, hidden).GetValue(null);
+            Check(field == cooldown ? object.ReferenceEquals(slots[ai], wait) : !slots.Contains(ai), label + " " + field + " owns only its exact Wait object");
+        }
+        Check(object.ReferenceEquals(Get(memory, "FlightCooldown"), cooldown == "FlightCooldown" ? wait : null),
+            label + " FlightCooldown owns only its exact Wait object");
     }
     private static void Make(string name)
     {
@@ -225,7 +312,7 @@ public static class AggressionOpportunityRegression
     private static bool ImmediateFire() { return ai.actionQueue.Any(a => a.type == EnemyActionType.Fire) && !ai.actionQueue.TakeWhile(a => a.type != EnemyActionType.Fire).Any(a => a.type == EnemyActionType.Wait); }
     private static void Tick() { object[] args = { ai, actor, 0, true }; Call("Tick", args); }
     private static bool InputFire() { object[] args = Enumerable.Repeat<object>(false, 11).ToArray(); Entry(ai, "GetInput", args); return (bool)args[5]; }
-    private static void Entry(object o, string name, params object[] args) { MethodInfo method = AccessTools.Method(o.GetType(), name); if (method != null) method.Invoke(o, args); }
+    private static void Entry(object o, string name, params object[] args) { MethodInfo method = AccessTools.Method(o.GetType(), name, null, null); if (method != null) method.Invoke(o, args); }
     private static object Get(object o, string name) { return AccessTools.Field(o.GetType(), name).GetValue(o); }
     private static void Set(object o, string name, object value) { AccessTools.Field(o.GetType(), name).SetValue(o, value); }
     private static object Call(string name, params object[] args) { return ctl.GetMethod(name, hidden).Invoke(null, args); }

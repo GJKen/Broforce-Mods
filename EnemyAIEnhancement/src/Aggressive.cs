@@ -36,12 +36,7 @@ namespace EnemyAIEnhancement
 
         private static bool GroundCommitted(PolymorphicAI ai)
         {
-            ActionObject cooldown;
-            if (groundCooldowns.TryGetValue(ai, out cooldown))
-            {
-                if (ai.actionQueue.Contains(cooldown)) return true;
-                groundCooldowns.Remove(ai);
-            }
+            if (CooldownPending(ai, groundCooldowns)) return true;
             int fire = ai.actionQueue.FindIndex(a => a.type == EnemyActionType.Fire);
             if (fire < 0) return false;
             for (int i = ai.actionQueue.Count - 1; i > fire; i--)
@@ -75,10 +70,9 @@ namespace EnemyAIEnhancement
             {
                 seenPlayer = target; memory.Player = target; memory.LastSeen = position; memory.SeenAt = now;
             }
-            else if (!Plugin.Settings.Enabled(ai, mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds(mook))
+            else if (MemoryExpired(mook, memory, now))
             {
-                Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10;
-                ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;
+                EndMemoryPlan(ai, memory, ref seenPlayer); return true;
             }
             if (mook.IsOnGround() && Plugin.Settings.Enabled(ai, mook, Enhancement.GrenadeAvoidance) && TryRetreat(ai, mook, memory)) return true;
             if (!visible)
@@ -105,9 +99,9 @@ namespace EnemyAIEnhancement
             if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
             int direction = position.x < mook.X ? -1 : 1;
             Begin(ai, memory, Plan.Attack, 0, direction);
-            ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-            ai.AddAction(EnemyActionType.Fire, kind == EnemyKind.Warlock ? 0.1f : kind == EnemyKind.Bazooka ? 0.1f : ai.attackTime);
-            ai.AddAction(EnemyActionType.Wait, Mathf.Max(kind == EnemyKind.Warlock || kind == EnemyKind.Executioner ? 2f : kind == EnemyKind.Bazooka ? 1.4f : 0.2f, ai.delayBetweenFiring));
+            QueueAttackActions(ai, mook, direction, true,
+                kind == EnemyKind.Warlock ? 0.1f : kind == EnemyKind.Bazooka ? 0.1f : ai.attackTime,
+                Mathf.Max(kind == EnemyKind.Warlock || kind == EnemyKind.Executioner ? 2f : kind == EnemyKind.Bazooka ? 1.4f : 0.2f, ai.delayBetweenFiring));
             groundCooldowns[ai] = ai.actionQueue[ai.actionQueue.Count - 1];
             return true;
         }

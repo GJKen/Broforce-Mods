@@ -84,9 +84,7 @@ namespace EnemyAIEnhancement
             if (!force && memory.Plan == Plan.Attack && memory.Direction == direction && ai.actionQueue.Count > 0)
                 return true;
             Begin(ai, memory, Plan.Attack, 0, direction);
-            ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-            ai.AddAction(EnemyActionType.Fire, 0.1f);
-            ai.AddAction(EnemyActionType.Wait, Mathf.Max(kind == EnemyKind.Bazooka ? 1.4f : 1.6f, ai.delayBetweenFiring));
+            QueueAttackActions(ai, mook, direction, true, 0.1f, Mathf.Max(kind == EnemyKind.Bazooka ? 1.4f : 1.6f, ai.delayBetweenFiring));
             groundCooldowns[ai] = ai.actionQueue[ai.actionQueue.Count - 1];
             return true;
         }

@@ -7,6 +7,9 @@ namespace EnemyAIEnhancement
 {
     internal static class SettingsUI
     {
+        private static readonly Enhancement[] enhancements = (Enhancement[])Enum.GetValues(typeof(Enhancement));
+        private static readonly List<EnemyDefinition> groupEnemies = new List<EnemyDefinition>();
+        private static readonly List<EnemyDefinition> applicableEnemies = new List<EnemyDefinition>();
         private static readonly List<Texture2D> backgrounds = new List<Texture2D>();
         private static readonly Dictionary<string, string> valueInputs = new Dictionary<string, string>();
         private static GUIStyle navigationPanel, contentPanel, sectionPanel;
@@ -90,13 +93,16 @@ namespace EnemyAIEnhancement
             DrawHeading(text.Groups[selectedPanel] + " · " + text.BulkLabel,
                 text.Pick("拖动滑块或直接输入数值，统一修改本类别支持该项的敌人；保留各敌人的独立开关。数值不一致时显示第一个适用敌人的值。",
                     "Use sliders or enter values to update applicable enemies in this category. Individual switches stay unchanged. Mixed values show the first applicable enemy's value."));
-            List<EnemyDefinition> enemies = EnemyCatalogue.All.FindAll(delegate(EnemyDefinition enemy) { return enemy.Group == selectedPanel; });
-            DrawGroupSlider(settings, text, enemies, Enhancement.None);
-            foreach (Enhancement feature in Enum.GetValues(typeof(Enhancement)))
+            groupEnemies.Clear();
+            foreach (EnemyDefinition enemy in EnemyCatalogue.All)
+                if (enemy.Group == selectedPanel) groupEnemies.Add(enemy);
+            DrawGroupSlider(settings, text, groupEnemies, Enhancement.None);
+            foreach (Enhancement feature in enhancements)
             {
-                Enhancement current = feature;
-                List<EnemyDefinition> applicable = enemies.FindAll(delegate(EnemyDefinition enemy) { return EnemyTuning.Supports(enemy.Id, current); });
-                if (applicable.Count > 0) DrawGroupSlider(settings, text, applicable, feature);
+                applicableEnemies.Clear();
+                foreach (EnemyDefinition enemy in groupEnemies)
+                    if (EnemyTuning.Supports(enemy.Id, feature)) applicableEnemies.Add(enemy);
+                if (applicableEnemies.Count > 0) DrawGroupSlider(settings, text, applicableEnemies, feature);
             }
         }
 
@@ -157,7 +163,7 @@ namespace EnemyAIEnhancement
             GUILayout.EndHorizontal();
             if (GUILayout.Button(text.Pick("恢复本敌人默认数值", "Reset this enemy's values"), toolbar))
             {
-                foreach (Enhancement feature in Enum.GetValues(typeof(Enhancement))) settings.SetValue(enemy.Id, feature, EnemyTuning.Default(enemy.Id, feature));
+                foreach (Enhancement feature in enhancements) settings.SetValue(enemy.Id, feature, EnemyTuning.Default(enemy.Id, feature));
                 if (enemy.Id == EnemyId.Terrorkopter)
                 {
                     settings.KopterAttackCooldown = Settings.DefaultKopterAttackCooldown;
@@ -177,7 +183,7 @@ namespace EnemyAIEnhancement
             GUILayout.Label(text.Pick("0.25～100 倍，默认 1 倍。对新生成的敌人及可受伤部件生效，整数血量至少为 1；独立于 AI 开关。", "0.25–100×, default 1×. Applies to newly spawned enemies and damageable parts; integer health is at least 1. Independent of AI switches."), help);
             GUILayout.EndVertical();
             GUILayout.Space(8f);
-            foreach (Enhancement feature in Enum.GetValues(typeof(Enhancement)))
+            foreach (Enhancement feature in enhancements)
             {
                 if (feature == Enhancement.None || (enemy.Features & feature) == 0) continue;
                 bool value = settings.SwitchedOn(enemy.Id, feature);
@@ -193,11 +199,7 @@ namespace EnemyAIEnhancement
                 float adjusted = DrawValueSlider("response:" + enemy.Id, response, EnemyTuning.Minimum(enemy.Id, Enhancement.ResponseTime),
                     EnemyTuning.Maximum(enemy.Id, Enhancement.ResponseTime), EnemyTuning.Step(Enhancement.ResponseTime), 1f);
                 if (!Mathf.Approximately(response, adjusted)) { settings.SetValue(enemy.Id, Enhancement.ResponseTime, adjusted); pendingValueChange = true; }
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(text.TuningMinimum(enemy.Id, Enhancement.ResponseTime), rangeLabel, GUILayout.ExpandWidth(false));
-                GUILayout.FlexibleSpace();
-                GUILayout.Label(text.TuningMaximum(enemy.Id, Enhancement.ResponseTime), rangeLabel, GUILayout.ExpandWidth(false));
-                GUILayout.EndHorizontal();
+                DrawRangeLabels(text.TuningMinimum(enemy.Id, Enhancement.ResponseTime), text.TuningMaximum(enemy.Id, Enhancement.ResponseTime));
                 GUILayout.Label(text.Pick("增强默认：", "Enhancement default: ") + EnemyTuning.Default(enemy.Id, Enhancement.ResponseTime).ToString("0.##",
                     System.Globalization.CultureInfo.InvariantCulture) + text.Pick(" 秒", " s"), help);
                 GUILayout.Label(text.FeatureHelp(enemy, Enhancement.ResponseTime), help);
@@ -258,57 +260,51 @@ namespace EnemyAIEnhancement
                     feature == Enhancement.Reaction || feature == Enhancement.Targeting ? 100f : 1f);
                 GUI.enabled = previousEnabled;
                 if (!Mathf.Approximately(amount, adjusted)) { settings.SetValue(enemy, feature, adjusted); pendingValueChange = true; }
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(text.TuningMinimum(enemy, feature), rangeLabel, GUILayout.ExpandWidth(false));
-                GUILayout.FlexibleSpace();
-                GUILayout.Label(text.TuningMaximum(enemy, feature), rangeLabel, GUILayout.ExpandWidth(false));
-                GUILayout.EndHorizontal();
+                DrawRangeLabels(text.TuningMinimum(enemy, feature), text.TuningMaximum(enemy, feature));
             }
             if (enemy == EnemyId.Terrorkopter && feature == Enhancement.Pursuit)
             {
-                GUILayout.Space(18f);
-                GUILayout.Label(text.KopterAttackDistanceLabel(settings.KopterAttackDistance), label);
-                bool previousEnabled = GUI.enabled;
-                GUI.enabled = previousEnabled && next;
-                float distance = DrawValueSlider("kopter:distance", settings.KopterAttackDistance,
-                    Settings.MinimumKopterAttackDistance, Settings.MaximumKopterAttackDistance, 8f, 1f);
-                GUI.enabled = previousEnabled;
-                if (!Mathf.Approximately(settings.KopterAttackDistance, distance))
-                { settings.KopterAttackDistance = distance; pendingValueChange = true; }
-                GUILayout.Label(text.Pick("32～280 像素，默认 152；在有效射程内选择可达站位。", "32–280 px, default 152; choose a reachable position within firing range."), help);
-                GUILayout.Space(18f);
-                GUILayout.Label(text.KopterCloseRetreatLabel(settings.KopterCloseRetreatDistance), label);
-                bool retreatEnabled = GUI.enabled;
-                GUI.enabled = retreatEnabled && next;
-                float retreat = DrawValueSlider("kopter:retreat", settings.KopterCloseRetreatDistance,
-                    Settings.DefaultKopterCloseRetreatDistance, Settings.MaximumKopterCloseRetreatDistance, 8f, 1f);
-                GUI.enabled = retreatEnabled;
-                if (!Mathf.Approximately(settings.KopterCloseRetreatDistance, retreat))
-                { settings.KopterCloseRetreatDistance = retreat; pendingValueChange = true; }
-                GUILayout.Label(text.Pick("0 关闭额外回撤，最大 512 像素；玩家进入该半径时尝试侧向撤离。", "0 disables extra retreat, maximum 512 px; attempt a lateral retreat when a player enters this radius."), help);
+                DrawKopterValue(ref settings.KopterAttackDistance, "kopter:distance", text.KopterAttackDistanceLabel(settings.KopterAttackDistance),
+                    text.Pick("32～280 像素，默认 152；在有效射程内选择可达站位。", "32–280 px, default 152; choose a reachable position within firing range."),
+                    next, Settings.MinimumKopterAttackDistance, Settings.MaximumKopterAttackDistance, 8f);
+                DrawKopterValue(ref settings.KopterCloseRetreatDistance, "kopter:retreat", text.KopterCloseRetreatLabel(settings.KopterCloseRetreatDistance),
+                    text.Pick("0 关闭额外回撤，最大 512 像素；玩家进入该半径时尝试侧向撤离。", "0 disables extra retreat, maximum 512 px; attempt a lateral retreat when a player enters this radius."),
+                    next, Settings.DefaultKopterCloseRetreatDistance, Settings.MaximumKopterCloseRetreatDistance, 8f);
             }
             if (enemy == EnemyId.Terrorkopter && feature == Enhancement.Attack)
             {
-                GUILayout.Space(18f);
-                GUILayout.Label(text.KopterWarmupLabel(settings.KopterWarmupTime), label);
-                bool warmupEnabled = GUI.enabled;
-                GUI.enabled = warmupEnabled && next;
-                float warmup = DrawValueSlider("kopter:warmup", settings.KopterWarmupTime, 0f, Settings.MaximumKopterWarmupTime, 0.05f, 1f);
-                GUI.enabled = warmupEnabled;
-                if (!Mathf.Approximately(settings.KopterWarmupTime, warmup)) { settings.KopterWarmupTime = warmup; pendingValueChange = true; }
-                GUILayout.Label(text.Pick("0 取消预热，默认 0.8 秒，最长 10 秒；只调整首发前旋转时间。", "0 skips warmup, default 0.8 s, maximum 10 s; changes the spin before the first shot."), help);
-                GUILayout.Space(18f);
-                GUILayout.Label(text.KopterCooldownLabel(settings.KopterAttackCooldown), label);
-                bool previousEnabled = GUI.enabled;
-                GUI.enabled = previousEnabled && next;
-                float adjusted = DrawValueSlider("kopter:cooldown", settings.KopterAttackCooldown, 0f, Settings.MaximumKopterAttackCooldown, 0.05f, 1f);
-                GUI.enabled = previousEnabled;
-                if (!Mathf.Approximately(settings.KopterAttackCooldown, adjusted)) { settings.KopterAttackCooldown = adjusted; pendingValueChange = true; }
-                GUILayout.Label(text.Pick("0 秒无冷却，默认 0.35 秒，最长 30 秒；每轮收枪后开始计时。", "0 s: no cooldown, default 0.35 s, maximum 30 s; starts after spin-down."), help);
+                DrawKopterValue(ref settings.KopterWarmupTime, "kopter:warmup", text.KopterWarmupLabel(settings.KopterWarmupTime),
+                    text.Pick("0 取消预热，默认 0.8 秒，最长 10 秒；只调整首发前旋转时间。", "0 skips warmup, default 0.8 s, maximum 10 s; changes the spin before the first shot."),
+                    next, 0f, Settings.MaximumKopterWarmupTime, 0.05f);
+                DrawKopterValue(ref settings.KopterAttackCooldown, "kopter:cooldown", text.KopterCooldownLabel(settings.KopterAttackCooldown),
+                    text.Pick("0 秒无冷却，默认 0.35 秒，最长 30 秒；每轮收枪后开始计时。", "0 s: no cooldown, default 0.35 s, maximum 30 s; starts after spin-down."),
+                    next, 0f, Settings.MaximumKopterAttackCooldown, 0.05f);
             }
             GUILayout.EndVertical();
             GUILayout.Space(8f);
             return next;
+        }
+
+        private static void DrawKopterValue(ref float amount, string control, string heading, string description, bool enabled,
+            float minimum, float maximum, float step)
+        {
+            GUILayout.Space(18f);
+            GUILayout.Label(heading, label);
+            bool previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && enabled;
+            float adjusted = DrawValueSlider(control, amount, minimum, maximum, step, 1f);
+            GUI.enabled = previousEnabled;
+            if (!Mathf.Approximately(amount, adjusted)) { amount = adjusted; pendingValueChange = true; }
+            GUILayout.Label(description, help);
+        }
+
+        private static void DrawRangeLabels(string minimum, string maximum)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(minimum, rangeLabel, GUILayout.ExpandWidth(false));
+            GUILayout.FlexibleSpace();
+            GUILayout.Label(maximum, rangeLabel, GUILayout.ExpandWidth(false));
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawLanguage(Settings settings, SettingsUiText text)

@@ -27,24 +27,6 @@ namespace EnemyAIEnhancement
                 (dog.GetType() == typeof(HellDog) && ((int)hellGrowth.GetValue(dog) > 0 || (bool)hellSpitting.GetValue(dog)));
         }
 
-        private static bool DogCommitted(PolymorphicAI ai)
-        {
-            ActionObject cooldown;
-            if (dogCooldowns.TryGetValue(ai, out cooldown))
-            {
-                if (ai.actionQueue.Contains(cooldown)) return true;
-                dogCooldowns.Remove(ai);
-            }
-            for (int i = 0; i < ai.actionQueue.Count; i++)
-                if (ai.actionQueue[i].type == EnemyActionType.Fire)
-                {
-                    for (int j = i + 1; j < ai.actionQueue.Count; j++)
-                        if (ai.actionQueue[j].type == EnemyActionType.Wait) dogCooldowns[ai] = ai.actionQueue[j];
-                    return true;
-                }
-            return (float)faceHoldFire.GetValue(ai) > 0f;
-        }
-
         private static float DogHeight(MookDog dog)
         { return Mathf.Max(dog.height, Mathf.Max(dog.headHeight, (float)dogStanding.GetValue(dog))); }
 
@@ -53,18 +35,9 @@ namespace EnemyAIEnhancement
             float width = dog.HalfWidth, height = DogHeight(dog);
             if (Mathf.Min(x, dog.X) - width < 0f || Mathf.Max(x, dog.X) + width >= Map.Width * 16f ||
                 dog.Y < 0f || dog.Y + height >= Map.Height * 16f) return false;
-            float feet = (float)feetWidth.GetValue(dog);
-            for (int c = Map.GetCollumn(Mathf.Min(x, dog.X) - feet); c <= Map.GetCollumn(Mathf.Max(x, dog.X) + feet); c++)
-                if (!Map.IsBlockSolid(c, dog.row - 1)) return false;
             Vector3 center = new Vector3(dog.X, dog.Y + 1f + height * 0.5f, 0f);
             Vector3 extents = new Vector3(width, height * 0.5f, 1f);
-            Vector3 delta = new Vector3(x - dog.X, 0f, 0f);
-            int layers = Map.groundLayer | Map.fragileLayer;
-            RaycastHit floor;
-            return Physics.Raycast(new Vector3(x, dog.Y + 4f, 0f), Vector3.down, out floor, 8f, layers) &&
-                Mathf.Abs(floor.point.y - dog.Y) < 2f && !Physics.CheckBox(center, extents, Quaternion.identity, layers) &&
-                !Physics.CheckBox(center + delta, extents, Quaternion.identity, layers) &&
-                (delta.sqrMagnitude < 0.01f || !Physics.BoxCast(center, extents, delta.normalized, Quaternion.identity, delta.magnitude, layers));
+            return SupportedGroundRoute(dog, x, center, extents, true);
         }
 
         private static bool DogTick(DogAI ai, MookDog dog, ref int seenPlayer, bool force)
@@ -74,7 +47,7 @@ namespace EnemyAIEnhancement
             if (memory != null && memory.DogFaction != dog.playerNum) { memories.Remove(ai); return false; }
             if (DogSpecialPhase(ai, dog)) return false;
             // Hold and delay can outlive Fire and the attack jump. Never replan them in midair.
-            if (DogCommitted(ai)) return true;
+            if (MeleeCommitted(ai, dogCooldowns)) return true;
             if (!dog.IsOnGround() || (dog.actionState != ActionState.Idle && dog.actionState != ActionState.Running)) return false;
             if (seenPlayer == -1) { memories.Remove(ai); return false; }
             PathAgent agent = ai.GetComponent<PathAgent>();
@@ -82,16 +55,10 @@ namespace EnemyAIEnhancement
                 HasAction(ai, EnemyActionType.Jump) || (ai.actionQueue.Count > 0 &&
                 (ai.actionQueue[0].type == EnemyActionType.Wait || memory == null))) return false;
             float now = Time.time;
-            if (!force && memory != null && now < memory.NextSense) return false;
             int target = seenPlayer;
-            bool visible = Targets.Sight(dog, dog.X, dog.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
-            Vector2 hero = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
-            int npc = int.MinValue; float npcX = 0f, npcY = 0f;
-            if (Map.CanSeeNPCEnemyUnit(dog.X, dog.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, dog.playerNum, ref npc, ref npcX, ref npcY) &&
-                (!visible || Vector2.Distance(new Vector2(dog.X, dog.Y), new Vector2(npcX, npcY)) < Vector2.Distance(new Vector2(dog.X, dog.Y), hero)))
-            { memories.Remove(ai); return false; }
-            if (memory == null && !visible) return false;
-            memory = GetMemory(ai, dog); memory.NextSense = now + ResponseInterval(dog);
+            bool visible; Vector2 hero;
+            memory = SenseGroundTarget(ai, dog, memory, force, now, ai.sightRangeY, ref target, out visible, out hero);
+            if (memory == null) return false;
             if (Plugin.Settings.Has(dog, Enhancement.GrenadeAvoidance) && TryRetreat(ai, dog, memory)) return true;
             if (visible)
             {
@@ -111,9 +78,7 @@ namespace EnemyAIEnhancement
                     new Vector3(travel * 0.5f + dog.HalfWidth, (height + rise) * 0.5f, 1f), Quaternion.identity, Map.groundLayer | Map.fragileLayer)) return false;
                 Begin(ai, memory, Plan.Attack, 0, direction);
                 memory.PursuitPoint = aim;
-                ai.AddAction(EnemyActionType.FacePoint, new GridPoint(dog.collumn + direction, dog.row), 0f);
-                ai.AddAction(EnemyActionType.Fire, ai.attackTime);
-                ai.AddAction(EnemyActionType.Wait, Mathf.Max(ai.delayBetweenFiring, ai.attackHoldFireDuration + ai.attackHoldFireDelay));
+                QueueAttackActions(ai, dog, direction, true, ai.attackTime, Mathf.Max(ai.delayBetweenFiring, ai.attackHoldFireDuration + ai.attackHoldFireDelay));
                 dogCooldowns[ai] = ai.actionQueue[ai.actionQueue.Count - 1];
                 return true;
             }

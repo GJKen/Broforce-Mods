@@ -47,17 +47,21 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
     private readonly List<string> captions = new List<string>();
     private readonly List<Rect> rectangles = new List<Rect>();
     private readonly List<string> labels = new List<string>(), toggles = new List<string>();
+    private readonly List<string> sliderLabels = new List<string>(), inputLabels = new List<string>();
     private readonly List<Rect> labelRects = new List<Rect>(), inputRects = new List<Rect>(), sliderRects = new List<Rect>();
     private readonly List<GUIStyle> labelStyles = new List<GUIStyle>();
     private readonly List<Color> controlColors = new List<Color>();
     private readonly List<Rect> toggleRects = new List<Rect>();
+    private readonly List<bool> sliderEnabled = new List<bool>(), inputEnabled = new List<bool>();
     private bool inputChecked;
     private string inputOverride;
+    private string lastLabel;
     private int sliderCount;
     private string[] languageChoices;
     private int view, settle;
     private float deadline;
     private bool capturing, ready, restored, stateCaptured;
+    private bool outerDisabledProbe, originalGuiEnabled, outerGuiRestored;
     public string Result = "running";
 
     public void Initialize()
@@ -88,6 +92,7 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
                 throw new Exception("Target memory must default to 12 seconds for every supported enemy.");
         }
         setSwitch.Invoke(isolated, new object[] { EnemyAIEnhancement.EnemyId.StrongMook, EnemyAIEnhancement.Enhancement.Memory, false });
+        setSwitch.Invoke(isolated, new object[] { EnemyAIEnhancement.EnemyId.Terrorkopter, EnemyAIEnhancement.Enhancement.Pursuit, false });
         batch.Invoke(isolated, new object[] { 0, EnemyAIEnhancement.Enhancement.Memory, 8f });
         if ((float)getValue.Invoke(isolated, new object[] { EnemyAIEnhancement.EnemyId.Mook, EnemyAIEnhancement.Enhancement.Memory }) != 8f ||
             (float)getValue.Invoke(isolated, new object[] { EnemyAIEnhancement.EnemyId.StrongMook, EnemyAIEnhancement.Enhancement.Memory }) != 8f ||
@@ -178,17 +183,17 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
     private static void RecordLabel(string __0, GUIStyle __1)
     {
         if (active == null || !active.capturing) return;
-        active.labels.Add(__0);active.labelRects.Add(ScreenRect());active.labelStyles.Add(__1);
+        active.labels.Add(__0);active.labelRects.Add(ScreenRect());active.labelStyles.Add(__1);active.lastLabel=__0;
     }
     private static void RecordToggle(string __1, GUIStyle __2)
     { if (active != null && active.capturing) { active.toggles.Add(__1); active.toggleRects.Add(ScreenRect()); active.controlColors.Add(__2.normal.textColor * GUI.color); } }
     private static void RecordChoices(string[] __1) { if (active != null && active.capturing) active.languageChoices = __1; }
     private static void RecordSlider()
-    { if (active != null && active.capturing) { active.sliderCount++;active.sliderRects.Add(ScreenRect()); } }
+    { if (active != null && active.capturing) { active.sliderCount++;active.sliderRects.Add(ScreenRect());active.sliderLabels.Add(active.lastLabel);active.sliderEnabled.Add(GUI.enabled); } }
     private static void RecordInput(ref string __result, GUIStyle __2)
     {
         if (active == null) return;
-        if (active.capturing) { active.inputRects.Add(ScreenRect());active.controlColors.Add(__2.normal.textColor * GUI.color); }
+        if (active.capturing) { active.inputRects.Add(ScreenRect());active.controlColors.Add(__2.normal.textColor * GUI.color);active.inputLabels.Add(active.lastLabel);active.inputEnabled.Add(GUI.enabled); }
         if (active.inputOverride != null) __result = active.inputOverride;
     }
 
@@ -237,13 +242,18 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
         if (active == null || active.Result != "running" || active.ready || active.settle > 0) return;
         active.capturing = Event.current.type == EventType.Repaint;
         if (active.capturing)
-        { active.captions.Clear(); active.rectangles.Clear(); active.labels.Clear(); active.labelRects.Clear();active.labelStyles.Clear();active.inputRects.Clear();active.sliderRects.Clear();active.controlColors.Clear();active.toggles.Clear(); active.toggleRects.Clear(); active.languageChoices = null; active.sliderCount = 0; }
+        {
+            active.captions.Clear(); active.rectangles.Clear(); active.labels.Clear(); active.labelRects.Clear();active.labelStyles.Clear();active.inputRects.Clear();active.sliderRects.Clear();active.controlColors.Clear();active.toggles.Clear(); active.toggleRects.Clear(); active.sliderLabels.Clear();active.inputLabels.Clear();active.sliderEnabled.Clear();active.inputEnabled.Clear();active.languageChoices = null; active.sliderCount = 0;active.lastLabel=null;
+            active.outerDisabledProbe=active.view==9;
+            if(active.outerDisabledProbe){active.originalGuiEnabled=GUI.enabled;GUI.enabled=false;}
+        }
     }
 
     private static void EndDraw()
     {
         if (active == null || !active.capturing) return;
         active.capturing = false; active.ready = true;
+        if(active.outerDisabledProbe){active.outerGuiRestored=!GUI.enabled;GUI.enabled=active.originalGuiEnabled;active.outerDisabledProbe=false;}
     }
 
     private void Update()
@@ -334,7 +344,8 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
                 {
                     if (feature == EnemyAIEnhancement.Enhancement.None || (features & feature) == 0) continue;
                     string name = (string)text.GetType().GetMethod("FeatureName", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(text, new[] { enemyField.GetValue(null), (object)feature });
-                    if (toggles[featureIndex] != name + (zh ? " · 已开启" : " · On") || toggleRects[featureIndex].x < rectangles[7].xMax)
+                    bool enabled = (EnemyAIEnhancement.EnemyId)enemyField.GetValue(null) != EnemyAIEnhancement.EnemyId.Terrorkopter || feature != EnemyAIEnhancement.Enhancement.Pursuit;
+                    if (toggles[featureIndex] != name + (enabled ? (zh ? " · 已开启" : " · On") : (zh ? " · 已关闭" : " · Off")) || toggleRects[featureIndex].x < rectangles[7].xMax)
                         throw new Exception("feature language or right column mismatch: " + feature);
                     string description = (string)text.GetType().GetMethod("FeatureHelp", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(text, new[] { selected, (object)feature });
                     if (!labels.Contains(description)) throw new Exception("missing localized feature help: " + feature);
@@ -379,6 +390,18 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
                     throw new Exception("compact range captions should remain on one line");
             }
             if(controlColors.Exists(color=>color!=Color.white))throw new Exception("button, toggle or numeric text is tinted instead of white");
+            if(view==9)
+            {
+                if(!outerGuiRestored || sliderEnabled.Exists(enabled=>enabled) || inputEnabled.Exists(enabled=>enabled))
+                    throw new Exception("outer disabled GUI state leaked into controls or was not restored");
+            }
+            if(view==22)
+            {
+                ExpectControlEnabled("Chaingun firing distance:",false);
+                ExpectControlEnabled("Close-range retreat trigger:",false);
+                ExpectControlEnabled("Chaingun warmup before first shot:",true);
+                ExpectControlEnabled("Chaingun burst cooldown:",true);
+            }
             view++;
             if (KopterOnly)
             {
@@ -390,6 +413,14 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
             else SelectView();
         }
         catch (Exception error) { Result = "FAIL view=" + view + " " + error.Message; Restore(); }
+    }
+    private void ExpectControlEnabled(string heading,bool expected)
+    {
+        int slider=sliderLabels.FindIndex(value=>value!=null&&value.StartsWith(heading,StringComparison.Ordinal));
+        int input=inputLabels.FindIndex(value=>value!=null&&value.StartsWith(heading,StringComparison.Ordinal));
+        if(slider<0||input<0||sliderEnabled[slider]!=expected||inputEnabled[input]!=expected)
+            throw new Exception("control enabled state mismatch: "+heading+" slider="+(slider<0?"missing":sliderEnabled[slider].ToString())+
+                " input="+(input<0?"missing":inputEnabled[input].ToString()));
     }
     private void OnLog(string message, string stack, LogType type)
     {

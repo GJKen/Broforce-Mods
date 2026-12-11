@@ -1,5 +1,5 @@
 // #name Individual Enemy Feature Switch Regression
-// #description Check every actual enemy-menu identity, feature isolation, legacy migration and XML persistence. No spawned objects or disk settings changes.
+// #description Check actual enemy-menu identity, live identity boundaries, feature isolation, legacy migration and XML persistence. Cleans its temporary clone; no disk settings changes.
 using System;
 using System.Collections;
 using System.IO;
@@ -22,9 +22,16 @@ public static class FeatureSwitchRegression
         passed = 0;
         object[] entries = ((IEnumerable)catalogue.GetField("All", flags).GetValue(null)).Cast<object>().ToArray();
         Check(entries.Length == 62, "59 AI enemies and three health-only enemies have separate definitions");
+        if (ScriptContext.GetArg("mode", "all") == "descriptions")
+        {
+            CheckDescriptions(entries);
+            ScriptContext.Logger("PASS " + passed + " catalogue and localized description assertions; no settings or objects changed.");
+            return;
+        }
         Settings defaults = new Settings(); Init(defaults);
         Type types = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("RocketLib.Utils.UnitTypes")).First(t => t != null);
         Type unitEnum = types.Assembly.GetType("RocketLib.Utils.UnitType");
+        CheckIdentityBoundaries(types, unitEnum);
         foreach (object entry in entries)
         {
             EnemyId id = (EnemyId)Get(entry, "Id"); Enhancement features = (Enhancement)Get(entry, "Features");
@@ -80,6 +87,40 @@ public static class FeatureSwitchRegression
         }
         Check(loaded.Enemies.Count == 62, "reload adds no duplicate enemy entries");
         Check(Active(loaded, EnemyId.Unsupported) == Enhancement.None, "unsupported identity has no enhancements");
+        CheckDescriptions(entries);
+        ScriptContext.Logger("PASS " + passed + " individual enemy/feature assertions; 62 actual native prefabs and XML in memory; no settings file changed.");
+    }
+    private static void CheckIdentityBoundaries(Type types, Type unitEnum)
+    {
+        Check(Identify(null) == EnemyId.Unsupported, "null unit is unsupported");
+        Unit prefab = (Unit)types.GetMethod("GetUnitPrefab").Invoke(null, new object[] { Enum.Parse(unitEnum, "Mook"), -1, false });
+        UnityEngine.GameObject fixture = null;
+        try
+        {
+            fixture = UnityEngine.Object.Instantiate(prefab.gameObject);
+            fixture.SetActive(false);
+            Mook mook = fixture.GetComponent<Mook>();
+            fixture.name = "Strong Scientist";
+            Check(Identify(mook) == EnemyId.ScientistMook, "scientist name takes precedence over strong");
+            fixture.name = "Strong";
+            Check(Identify(mook) == EnemyId.StrongMook, "renamed live variant is read again");
+            fixture.name = "Mook";
+            Check(Identify(mook) == EnemyId.Mook, "renamed live variant returns to ordinary mook");
+            PolymorphicAI original = mook.enemyAI;
+            Unit dog = (Unit)types.GetMethod("GetUnitPrefab").Invoke(null, new object[] { Enum.Parse(unitEnum, "AttackDog"), -1, false });
+            mook.enemyAI = dog.GetComponent<PolymorphicAI>();
+            Check(Identify(mook) == EnemyId.Unsupported, "mismatched exact unit and AI pair stays unsupported");
+            mook.enemyAI = null;
+            Check(Identify(mook) == EnemyId.Mook, "missing AI reference still uses the actual component");
+            mook.enemyAI = original;
+            UnityEngine.Object.DestroyImmediate(fixture); fixture = null;
+            Check(!ReferenceEquals(mook, null) && Identify(mook) == EnemyId.Unsupported, "destroyed Unity unit is rejected before managed type or name access");
+        }
+        finally { if (fixture != null) UnityEngine.Object.DestroyImmediate(fixture); }
+    }
+    private static EnemyId Identify(Unit unit) { return (EnemyId)catalogue.GetMethod("Identify", flags).Invoke(null, new object[] { unit }); }
+    private static void CheckDescriptions(object[] entries)
+    {
         foreach (string language in new[] { "zh", "en" })
         {
             object text = mod.GetType("EnemyAIEnhancement.SettingsUiLocalization").GetMethod("Get", flags).Invoke(null, new object[] { language });
@@ -89,10 +130,10 @@ public static class FeatureSwitchRegression
                 string title = (string)text.GetType().GetMethod("FeatureName", flags).Invoke(text, new object[] { Get(entry, "Id"), feature });
                 string help = (string)text.GetType().GetMethod("FeatureHelp", flags).Invoke(text, new[] { entry, (object)feature });
                 string name = (string)Get(entry, language == "zh" ? "Chinese" : "English");
-                Check(title.Length > 0 && help.StartsWith(name + ": "), language + " concrete enemy/feature description");
+                Check(title.Length > 0 && !string.IsNullOrEmpty(help) && !help.StartsWith(name + ":", StringComparison.Ordinal),
+                    language + " localized description without repeated enemy name: " + Get(entry, "Id") + "/" + feature);
             }
         }
-        ScriptContext.Logger("PASS " + passed + " individual enemy/feature assertions; 62 actual native prefabs and XML in memory; no settings file changed.");
     }
     private static Enhancement Features(object[] entries, EnemyId id) { return (Enhancement)Get(entries.First(e => (EnemyId)Get(e, "Id") == id), "Features"); }
     private static object Get(object obj, string name) { return obj.GetType().GetField(name, flags).GetValue(obj); }

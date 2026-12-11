@@ -15,6 +15,7 @@ public static class BossFallbackRegression
     private static readonly List<GameObject> fixtures=new List<GameObject>();
     private static readonly Dictionary<string,int> queries=new Dictionary<string,int>();
     private static int passed;private static bool refResult;private static int refPlayer;
+    private static int rocketTargets,rocketPlayer;private static Vector3 rocketPoint;
     public static void Main()
     {
         if(!Connect.IsOffline||!HeroController.PlayerIsAlive(0))throw new Exception("Offline healthy hero required");
@@ -22,19 +23,28 @@ public static class BossFallbackRegression
         Vector3 original=hero.transform.position;bool active=hero.enabled;int hp=hero.health;
         Vector3 cameraMin=(Vector3)AccessTools.Field(typeof(SortOfFollow),"minWorldPoint").GetValue(null),cameraMax=(Vector3)AccessTools.Field(typeof(SortOfFollow),"maxWorldPoint").GetValue(null);
         bool enabled=(bool)typeof(EnemyAIEnhancement.Plugin).GetField("Enabled",flags).GetValue(null);
+        FieldInfo settings=typeof(EnemyAIEnhancement.Plugin).GetField("Settings",flags);object savedSettings=settings.GetValue(null);
         HashSet<Projectile> prior=new HashSet<Projectile>(UnityEngine.Object.FindObjectsOfType<Projectile>());
+        HashSet<Grenade> priorGrenades=new HashSet<Grenade>(UnityEngine.Object.FindObjectsOfType<Grenade>());
         Vector3 site=new Vector3(480,Map.Height*16f-200,0);passed=0;
         try
         {
             hero.enabled=false;hero.health=500;
-            GameObject pg=new GameObject("EnemyAI.BossPlayerFixture");fixtures.Add(pg);Player second=pg.AddComponent<Player>();
+            // This controlled slot has no native instantiation data; keep its Player lifecycle inactive.
+            GameObject pg=new GameObject("EnemyAI.BossPlayerFixture");pg.SetActive(false);fixtures.Add(pg);Player second=pg.AddComponent<Player>();
             TestVanDammeAnim other=UnityEngine.Object.Instantiate(hero,site+Vector3.right*260,Quaternion.identity);fixtures.Add(other.gameObject);
             foreach(MonoBehaviour b in other.GetComponentsInChildren<MonoBehaviour>(true))b.enabled=false;
             other.playerNum=1;other.health=500;second.playerNum=1;second.character=other;HeroController.players[1]=second;
             hero.SetPosition(site+Vector3.left*200);other.SetPosition(site+Vector3.right*260);Physics.SyncTransforms();
-            foreach(MethodInfo m in typeof(HeroController).GetMethods().Where(m=>new[]{"GetPlayerPos","GetPlayerPosition","GetNearestPlayerPos","GetNearestPlayer","GetActualNearestPlayer"}.Contains(m.Name)))
+            foreach(MethodInfo m in typeof(HeroController).GetMethods().Where(m=>new[]{"GetPlayerPos","GetPlayerPosition","GetNearestPlayerPos","GetRandomPlayerPos","GetNearestPlayer","GetActualNearestPlayer"}.Contains(m.Name)))
                 ScriptContext.Harmony.Patch(m,new HarmonyMethod(typeof(BossFallbackRegression),"Query"));
             ScriptContext.Harmony.Patch(AccessTools.Method(typeof(HeroController),"GetNearestPlayer",new[]{typeof(float),typeof(float),typeof(float),typeof(float),typeof(int).MakeByRefType()}),null,new HarmonyMethod(typeof(BossFallbackRegression),"NearestReturned"));
+            if(ScriptContext.GetArg("mode","fallback")=="consumers")
+            {
+                EnemyAIEnhancement.Settings defaults=new EnemyAIEnhancement.Settings();
+                AccessTools.Method(typeof(EnemyAIEnhancement.Settings),"InitializeEnemies").Invoke(defaults,null);settings.SetValue(null,defaults);
+                Toggle(true);Consumers(site);ScriptContext.Logger("PASS "+passed+" focused query/weapon consumer checks");return;
+            }
             Unit satan=Make("SatanMiniboss",site);PolymorphicAI sai=satan.GetComponent<PolymorphicAI>();
             Toggle(false);Set(sai,"seenEnemyNum",1);Set(sai,"pattern",SatanBossPattern.Jumping);queries.Clear();Entry(sai,"DoAlertedThink");
             Check(Count("GetNearestPlayerPos:2")>0&&sai.actionQueue.Any(a=>a.type==EnemyActionType.Jump&&a.gridPoint.collumn==Map.GetCollumn(hero.X)),"disabled actual Satan cycle chooses nearest by call origin, not seen slot");
@@ -106,8 +116,62 @@ public static class BossFallbackRegression
             AccessTools.Field(typeof(SortOfFollow),"minWorldPoint").SetValue(null,cameraMin);AccessTools.Field(typeof(SortOfFollow),"maxWorldPoint").SetValue(null,cameraMax);
             foreach(GameObject f in fixtures)if(f!=null)UnityEngine.Object.DestroyImmediate(f);fixtures.Clear();
             foreach(Projectile p in UnityEngine.Object.FindObjectsOfType<Projectile>().Where(p=>!prior.Contains(p)))UnityEngine.Object.DestroyImmediate(p.gameObject);
-            hero.gameObject.SetActive(true);hero.SetPosition(original);hero.health=hp;hero.enabled=active;Toggle(enabled);Call("Reset");
+            foreach(Grenade g in UnityEngine.Object.FindObjectsOfType<Grenade>().Where(g=>!priorGrenades.Contains(g)))UnityEngine.Object.DestroyImmediate(g.gameObject);
+            settings.SetValue(null,savedSettings);hero.gameObject.SetActive(true);hero.SetPosition(original);hero.health=hp;hero.enabled=active;Toggle(enabled);Call("Reset");
         }
+    }
+    private static object Remember(Unit body,Vector3 aim,Vector3 committed)
+    {
+        object memory=Call("Observe",body);Check(memory!=null,"consumer fixture has eligible observation "+body.GetType().Name);
+        Set(memory,"NextSense",Time.time+100f);Set(memory,"Npc",false);Set(memory,"Player",0);Set(memory,"Aim",aim);Set(memory,"Committed",committed);return memory;
+    }
+    private static void Consumers(Vector3 site)
+    {
+        Vector3 aim=site+new Vector3(-120,20,0),committed=site+new Vector3(-80,50,0);
+        Unit satan=Make("SatanMiniboss",site);PolymorphicAI sai=satan.GetComponent<PolymorphicAI>();object memory=Remember(satan,aim,committed);
+        foreach(bool commit in new[]{false,true})
+        {
+            Set(memory,"HasCommit",commit);Vector3 target=commit?committed:aim;queries.Clear();
+            Check((Vector3)Call("Point",1,sai)==target,"point selects target commit="+commit);
+            Check((Vector3)Call("Position",1,sai)==target,"position selects target commit="+commit);
+            Check((Vector3)Call("NearestPoint",0f,0f,sai)==target,"nearest point selects target commit="+commit);
+            Check((Vector3)Call("RandomPoint",sai)==target,"random point selects target commit="+commit);
+            Check((Vector3)Call("SatanPoint",sai)==target,"Satan point selects target commit="+commit);
+            Check(queries.Count==0,"eligible vector adapters never evaluate native fallback commit="+commit);
+            Entry(satan,"StartFlameFiring");Check((Vector3)Get(satan,"targetPos")==target,"actual Satan receiver stack and flame target commit="+commit);
+        }
+        Set(memory,"Npc",true);Vector3 native=sai.GetTargetPosition();Entry(satan,"StartFlameFiring");
+        Check((Vector3)Get(satan,"targetPos")==native,"actual Satan NPC query retains native target");
+        queries.Clear();Call("RandomPoint",sai);Check(Count("GetRandomPlayerPos:0")==1,"NPC random fallback executes exactly once");
+        Toggle(false);queries.Clear();Call("RandomPoint",sai);Check(Count("GetRandomPlayerPos:0")==1,"disabled random fallback executes exactly once");
+        Toggle(true);
+        Unit tank=Make("StealthTank",site);TankMassiveGun massive=(TankMassiveGun)((Tank)tank).weapon;
+        memory=Remember(tank,aim,committed);tank.actionState=ActionState.Turning;Set(massive,"fire",true);Set(massive,"fireDelay",10f);Set(massive,"t",0f);Set(massive,"targetPlayerNum",0);
+        foreach(bool commit in new[]{false,true})
+        {
+            Set(memory,"HasCommit",commit);queries.Clear();Entry(massive,"RunFiring");
+            Check((Vector3)Get(massive,"targetPosition")== (commit?committed:aim)&&Count("GetPlayerPos:3")==0,"actual massive ref consumer commit="+commit);
+        }
+        Set(memory,"Npc",true);queries.Clear();Entry(massive,"RunFiring");
+        Check(Count("GetPlayerPos:3")==1&&(Vector3)Get(massive,"targetPosition")==HeroController.GetPlayerPos(0),"actual massive NPC ref fallback");
+        Set(memory,"Npc",false);massive.SetOwner(new PID(99));queries.Clear();Entry(massive,"RunFiring");
+        Check(Count("GetPlayerPos:3")==1,"actual massive owner conflict ref fallback");
+        Unit mech=Make("Terrorbot",site);MechRocketBattery rockets=(MechRocketBattery)((Mech)mech).weapon;memory=Remember(mech,aim,committed);Set(rockets,"targetPlayerNum",0);
+        ScriptContext.Harmony.Patch(AccessTools.Method(typeof(RocketSeeking),"Target"),null,new HarmonyMethod(typeof(BossFallbackRegression),"Targeted"));
+        foreach(bool commit in new[]{false,true})
+        {
+            Set(memory,"HasCommit",commit);rocketTargets=0;Entry(rockets,"FireWeapon",new object[]{0});
+            Check(rocketTargets==1&&rocketPlayer==-1&&Vector3.Distance(rocketPoint,(commit?committed:aim)+Vector3.up*8)<0.01f,"actual rocket RPC preserves fixed point and offset commit="+commit);
+        }
+        rockets.SetOwner(new PID(99));rocketTargets=0;Entry(rockets,"FireWeapon",new object[]{0});
+        Check(rocketTargets==0,"actual nonlocal rocket retains native no-spawn authority");
+        rockets.SetOwner(PID.MyID);mech.GetComponent<PolymorphicAI>().SetOwner(new PID(99));rocketTargets=0;Entry(rockets,"FireWeapon",new object[]{0});
+        Check(rocketTargets==1&&rocketPlayer==0,"actual rocket AI conflict preserves native RPC player");
+        MammothKopter mammoth=(MammothKopter)Make("Megacockter",site);HelicopterMookLauncher launcher=mammoth.mookLauncher;memory=Remember(mammoth,aim,committed);Set(memory,"HasCommit",true);
+        mammoth.grenadeLauncherEnabled=false;Set(launcher,"targetPlayerNum",1);queries.Clear();Entry(launcher,"FireWeapon",new object[]{0});
+        Check((int)Get(launcher,"targetPlayerNum")==1&&Count("GetPlayerPos:3")==1,"actual disabled launcher keeps native ref query");
+        mammoth.grenadeLauncherEnabled=true;Set(mammoth.mamKopAI,"mamKopterThinkState",MammothKopterAI.ThinkState.ShootAtBottom);queries.Clear();Entry(launcher,"FireWeapon",new object[]{0});
+        Check((int)Get(launcher,"targetPlayerNum")==0&&Count("GetPlayerPos:3")==0,"actual bottom launcher uses observation and shared ref adapter");
     }
     private static void Cycle(GoliathMechAI ai){Set(ai,"patternType",MechAIPattern.Stomping);Set(ai,"patternIndex",2);ai.actionQueue.Clear();Entry(ai,"DoAlertedThink");}
     private static Unit Make(string kind,Vector3 p)
@@ -129,6 +193,7 @@ public static class BossFallbackRegression
     private static void Toggle(bool b){typeof(EnemyAIEnhancement.Plugin).GetMethod("Toggle",flags).Invoke(null,new object[]{null,b});}
     public static void Query(MethodBase __originalMethod){string key=__originalMethod.Name+":"+__originalMethod.GetParameters().Length;queries[key]=Count(key)+1;}
     public static void NearestReturned(bool __result,int __4){refResult=__result;refPlayer=__4;}
+    public static void Targeted(float __0,float __1,int __2){rocketTargets++;rocketPoint=new Vector3(__0,__1,0);rocketPlayer=__2;}
     private static int Count(string key){int n;return queries.TryGetValue(key,out n)?n:0;}
     private static void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);passed++;ScriptContext.Logger("PASS "+name);}
 }

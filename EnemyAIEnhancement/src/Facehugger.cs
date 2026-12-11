@@ -43,12 +43,7 @@ namespace EnemyAIEnhancement
 
         internal static bool FacehuggerCommitted(PolymorphicAI ai, Mook mook)
         {
-            ActionObject cooldown;
-            if (faceCooldowns.TryGetValue(ai, out cooldown))
-            {
-                if (ai.actionQueue.Contains(cooldown)) return true;
-                faceCooldowns.Remove(ai);
-            }
+            if (CooldownPending(ai, faceCooldowns)) return true;
             for (int i = 0; i < ai.actionQueue.Count; i++)
                 if (ai.actionQueue[i].type == EnemyActionType.UseSpecial || ai.actionQueue[i].type == EnemyActionType.Fire)
                 {
@@ -66,18 +61,21 @@ namespace EnemyAIEnhancement
         {
             float width = mook.HalfWidth;
             if (Mathf.Min(x, mook.X) - width < 0f || Mathf.Max(x, mook.X) + width >= Map.Width * 16f) return false;
+            return SupportedGroundRoute(mook, x, new Vector3(mook.X, mook.Y + 7f, 0f), new Vector3(width, 5f, 1f), true);
+        }
+
+        private static bool SupportedGroundRoute(Mook mook, float x, Vector3 center, Vector3 extents, bool checkDestination)
+        {
             float feet = (float)faceFeet.GetValue(mook);
             int first = Map.GetCollumn(Mathf.Min(x, mook.X) - feet);
             int last = Map.GetCollumn(Mathf.Max(x, mook.X) + feet);
             for (int c = first; c <= last; c++) if (!Map.IsBlockSolid(c, mook.row - 1)) return false;
-            Vector3 center = new Vector3(mook.X, mook.Y + 7f, 0f);
-            Vector3 extents = new Vector3(width, 5f, 1f);
             Vector3 delta = new Vector3(x - mook.X, 0f, 0f);
             int layers = Map.groundLayer | Map.fragileLayer;
             RaycastHit floor;
             return Physics.Raycast(new Vector3(x, mook.Y + 4f, 0f), Vector3.down, out floor, 8f, layers) &&
                 Mathf.Abs(floor.point.y - mook.Y) < 2f && !Physics.CheckBox(center, extents, Quaternion.identity, layers) &&
-                !Physics.CheckBox(center + delta, extents, Quaternion.identity, layers) &&
+                (!checkDestination || !Physics.CheckBox(center + delta, extents, Quaternion.identity, layers)) &&
                 (delta.sqrMagnitude < 0.01f || !Physics.BoxCast(center, extents, delta.normalized, Quaternion.identity, delta.magnitude, layers));
         }
 

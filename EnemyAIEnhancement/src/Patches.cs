@@ -58,45 +58,15 @@ namespace EnemyAIEnhancement
         }
     }
 
-    [HarmonyPatch(typeof(MookTrooperAI), "DoAlertedThink")]
+    [HarmonyPatch]
     internal static class PlanCombat
     {
-        private static bool Prefix(MookTrooperAI __instance, Mook ___mook, ref int ___seenEnemyNum)
+        private static IEnumerable<MethodBase> TargetMethods()
         {
-            return !Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, true);
+            foreach (System.Type type in new[] { typeof(MookTrooperAI), typeof(MookBazookaAi), typeof(PolymorphicAI),
+                typeof(SuicideAI), typeof(BigGuyAI), typeof(SkinlessMookAI), typeof(AlienBruteAI), typeof(AlienMelterAI) })
+                yield return AccessTools.Method(type, "DoAlertedThink", null, null);
         }
-    }
-
-    [HarmonyPatch(typeof(MookBazookaAi), "DoAlertedThink")]
-    internal static class PlanExplosives
-    {
-        private static bool Prefix(PolymorphicAI __instance, Mook ___mook, ref int ___seenEnemyNum)
-        {
-            return !Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, true);
-        }
-    }
-
-    [HarmonyPatch(typeof(PolymorphicAI), "DoAlertedThink")]
-    internal static class PlanShield
-    {
-        private static bool Prefix(PolymorphicAI __instance, Mook ___mook, ref int ___seenEnemyNum)
-        {
-            return !Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, true);
-        }
-    }
-
-    [HarmonyPatch(typeof(SuicideAI), "DoAlertedThink")]
-    internal static class PlanCharge
-    {
-        private static bool Prefix(PolymorphicAI __instance, Mook ___mook, ref int ___seenEnemyNum)
-        {
-            return !Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, true);
-        }
-    }
-
-    [HarmonyPatch(typeof(BigGuyAI), "DoAlertedThink")]
-    internal static class PlanBurst
-    {
         private static bool Prefix(PolymorphicAI __instance, Mook ___mook, ref int ___seenEnemyNum)
         {
             return !Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, true);
@@ -176,7 +146,6 @@ namespace EnemyAIEnhancement
         {
             WormController.Forget(__instance);
             VehicleController.Forget(__instance);
-            TransportController.Forget(__instance);
             BossController.Forget(__instance);
             PolymorphicAI ai = __instance as PolymorphicAI;
             if (ai != null) Controller.Forget(ai);

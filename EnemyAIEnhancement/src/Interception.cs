@@ -1,4 +1,5 @@
 using HarmonyLib;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
@@ -69,6 +70,45 @@ namespace EnemyAIEnhancement
                 (dogCooldowns.TryGetValue(ai, out recovery) && ai.actionQueue.Contains(recovery));
         }
 
+        private static bool CooldownPending(PolymorphicAI ai, Dictionary<PolymorphicAI, ActionObject> cooldowns)
+        {
+            ActionObject cooldown;
+            if (!cooldowns.TryGetValue(ai, out cooldown)) return false;
+            if (ai.actionQueue.Contains(cooldown)) return true;
+            cooldowns.Remove(ai); return false;
+        }
+
+        private static bool MeleeCommitted(PolymorphicAI ai, Dictionary<PolymorphicAI, ActionObject> cooldowns)
+        {
+            if (CooldownPending(ai, cooldowns)) return true;
+            for (int i = 0; i < ai.actionQueue.Count; i++)
+                if (ai.actionQueue[i].type == EnemyActionType.Fire)
+                {
+                    for (int j = i + 1; j < ai.actionQueue.Count; j++)
+                        if (ai.actionQueue[j].type == EnemyActionType.Wait) cooldowns[ai] = ai.actionQueue[j];
+                    return true;
+                }
+            return (float)faceHoldFire.GetValue(ai) > 0f;
+        }
+
+        // Acquisition stops before retreat and observation commit. NPC sensing stays native;
+        // callers supply its vertical range because Xenomorph uses 16 rather than sightRangeY.
+        private static Memory SenseGroundTarget(PolymorphicAI ai, Mook mook, Memory memory, bool force,
+            float now, int npcRangeY, ref int target, out bool visible, out Vector2 point)
+        {
+            visible = false; point = Vector2.zero;
+            if (!force && memory != null && now < memory.NextSense) return null;
+            visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
+            point = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
+            int npc = int.MinValue; float npcX = 0f, npcY = 0f;
+            if (Map.CanSeeNPCEnemyUnit(mook.X, mook.Y, ai.FacingDirection, ai.sightRangeX, npcRangeY, mook.playerNum, ref npc, ref npcX, ref npcY) &&
+                (!visible || Vector2.Distance(new Vector2(mook.X, mook.Y), new Vector2(npcX, npcY)) < Vector2.Distance(new Vector2(mook.X, mook.Y), point)))
+            { memories.Remove(ai); return null; }
+            if (memory == null && !visible) return null;
+            memory = GetMemory(ai, mook); memory.NextSense = now + ResponseInterval(mook);
+            return memory;
+        }
+
         private static void SampleVisible(Memory memory, Mook mook, int player, Vector2 point, float now)
         {
             float elapsed = now - memory.SeenAt;
@@ -129,21 +169,14 @@ namespace EnemyAIEnhancement
             Memory memory; memories.TryGetValue(ai, out memory);
             if ((memory == null || memory.Plan == Plan.None) && ai.actionQueue.Count > 0) return false;
             float now = Time.time;
-            if (!force && memory != null && now < memory.NextSense) return false;
             int target = seenPlayer;
-            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
-            Vector2 point = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
-            int npc = int.MinValue; float npcX = 0f, npcY = 0f;
-            if (Map.CanSeeNPCEnemyUnit(mook.X, mook.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, mook.playerNum, ref npc, ref npcX, ref npcY) &&
-                (!visible || Vector2.Distance(new Vector2(mook.X, mook.Y), new Vector2(npcX, npcY)) < Vector2.Distance(new Vector2(mook.X, mook.Y), point)))
-            { memories.Remove(ai); return false; }
-            if (memory == null && !visible) return false;
-            memory = GetMemory(ai, mook); memory.NextSense = now + ResponseInterval(mook);
+            bool visible; Vector2 point;
+            memory = SenseGroundTarget(ai, mook, memory, force, now, ai.sightRangeY, ref target, out visible, out point);
+            if (memory == null) return false;
             if (visible) { seenPlayer = target; SampleVisible(memory, mook, target, point, now); }
-            else if (!Plugin.Settings.Has(mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds(mook))
+            else if (MemoryExpired(mook, memory, now))
             {
-                Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10;
-                ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;
+                EndMemoryPlan(ai, memory, ref seenPlayer); return true;
             }
             Vector2 attackPoint = visible ? MeleeAttackPoint(memory, mook, 0f, 160f) : point;
             if (visible && Plugin.Settings.Has(mook, Enhancement.Attack) && kind == EnemyKind.Brute && Mathf.Abs(attackPoint.y - mook.Y) <= 24f &&
@@ -194,7 +227,7 @@ namespace EnemyAIEnhancement
                 if (now >= memory.NextSense)
                 { SampleVisible(memory, mook, target, HeroController.GetPlayerPosition(target), now); memory.NextSense = now + ResponseInterval(mook); }
             }
-            else if (!Plugin.Settings.Has(mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds(mook))
+            else if (MemoryExpired(mook, memory, now))
             {
                 memory.Player = -1; memory.Plan = Plan.None; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.3f); return true;
@@ -236,27 +269,6 @@ namespace EnemyAIEnhancement
                 if (hit.collider != support) return false;
             return true;
         }
-    }
-
-    [HarmonyPatch(typeof(SkinlessMookAI), "DoAlertedThink")]
-    internal static class PlanSkinlessContact
-    {
-        private static bool Prefix(SkinlessMookAI __instance, Mook ___mook, ref int ___seenEnemyNum)
-        { return !Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, true); }
-    }
-
-    [HarmonyPatch(typeof(AlienBruteAI), "DoAlertedThink")]
-    internal static class PlanBruteRush
-    {
-        private static bool Prefix(AlienBruteAI __instance, Mook ___mook, ref int ___seenEnemyNum)
-        { return !Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, true); }
-    }
-
-    [HarmonyPatch(typeof(AlienMelterAI), "DoAlertedThink")]
-    internal static class PlanMelterApproach
-    {
-        private static bool Prefix(AlienMelterAI __instance, Mook ___mook, ref int ___seenEnemyNum)
-        { return !Controller.Tick(__instance, ___mook, ref ___seenEnemyNum, true); }
     }
 
     [HarmonyPatch(typeof(AlienMosquitoAI), "PrepareToDive")]

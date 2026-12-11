@@ -1,4 +1,6 @@
 using HarmonyLib;
+using System.Collections.Generic;
+using System.Reflection;
 
 namespace EnemyAIEnhancement
 {
@@ -13,23 +15,15 @@ namespace EnemyAIEnhancement
         }
     }
 
-    [HarmonyPatch(typeof(TestVanDammeAnim), "CalculateMovement")]
-    internal static class ScaleCharacterMovementInput
-    {
-        private static void Prefix(TestVanDammeAnim __instance, out float __state)
-        {
-            __state = __instance.speed;
-            float multiplier = MovementSpeedController.Multiplier(__instance);
-            if (multiplier != 1f) __instance.speed *= multiplier;
-        }
-
-        private static void Postfix(TestVanDammeAnim __instance, float __state)
-        { __instance.speed = __state; }
-    }
-
-    [HarmonyPatch(typeof(TestVanDammeAnim), "RunMovement")]
+    [HarmonyPatch]
     internal static class ScaleCharacterMovement
     {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(TestVanDammeAnim), "CalculateMovement", null, null);
+            yield return AccessTools.Method(typeof(TestVanDammeAnim), "RunMovement", null, null);
+        }
+
         private static void Prefix(TestVanDammeAnim __instance, out float __state)
         {
             __state = __instance.speed;
@@ -71,24 +65,16 @@ namespace EnemyAIEnhancement
         { __instance.tankSpeed = __state; }
     }
 
-    [HarmonyPatch(typeof(Mookopter), "RunMovement")]
-    internal static class ScaleKopterMovement
+    [HarmonyPatch]
+    internal static class ScaleAircraftMovement
     {
-        private static void Prefix(Mookopter __instance, ref float ___t, out float __state)
+        private static IEnumerable<MethodBase> TargetMethods()
         {
-            __state = ___t;
-            float multiplier = MovementSpeedController.Multiplier(__instance);
-            if (multiplier != 1f) ___t *= multiplier;
+            yield return AccessTools.Method(typeof(Mookopter), "RunMovement", null, null);
+            yield return AccessTools.Method(typeof(MookBlimp), "RunMovement", null, null);
         }
 
-        private static void Postfix(ref float ___t, float __state)
-        { ___t = __state; }
-    }
-
-    [HarmonyPatch(typeof(MookBlimp), "RunMovement")]
-    internal static class ScaleBlimpMovement
-    {
-        private static void Prefix(MookBlimp __instance, ref float ___t, out float __state)
+        private static void Prefix(Tank __instance, ref float ___t, out float __state)
         {
             __state = ___t;
             float multiplier = MovementSpeedController.Multiplier(__instance);

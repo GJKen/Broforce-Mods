@@ -166,8 +166,8 @@ namespace EnemyAIEnhancement
             bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
             if (PreferNativeNPC(ai, mook, visible, visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero)) { memories.Remove(ai); return false; }
             if (visible) { seenPlayer = target; memory.Player = target; memory.LastSeen = HeroController.GetPlayerPosition(target); memory.SeenAt = Time.time; memory.DirectObservation = true; }
-            else if (!Plugin.Settings.Has(mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || Time.time - memory.SeenAt > MemorySeconds(mook))
-            { Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10; ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true; }
+            else if (MemoryExpired(mook, memory, Time.time))
+            { EndMemoryPlan(ai, memory, ref seenPlayer); return true; }
             if (!visible) { if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && GroundPursue(ai, mook, memory)) return true; Search(ai, mook, memory, force); return true; }
             float distance = Mathf.Abs(memory.LastSeen.x - mook.X);
             if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && distance < 64f && TrySpace(ai, mook, memory, 88f)) return true;
@@ -212,8 +212,8 @@ namespace EnemyAIEnhancement
             bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
             if (PreferNativeNPC(ai, mook, visible, visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero)) { memories.Remove(ai); return false; }
             if (visible) { seenPlayer = target; memory.Player = target; memory.LastSeen = HeroController.GetPlayerPosition(target); memory.SeenAt = Time.time; }
-            else if (!Plugin.Settings.Has(mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || Time.time - memory.SeenAt > MemorySeconds(mook))
-            { Begin(ai, memory, Plan.None, 0, 0); memory.Player = -1; seenPlayer = -10; ai.SetMentalState(MentalState.Suspicious); ai.AddAction(EnemyActionType.Wait, 0.3f); return true; }
+            else if (MemoryExpired(mook, memory, Time.time))
+            { EndMemoryPlan(ai, memory, ref seenPlayer); return true; }
             float dx = Mathf.Abs(memory.LastSeen.x - mook.X), dy = memory.LastSeen.y - mook.Y;
             bool rockets = (int)eliteIndex.GetValue(ai) % 4 == 0;
             bool opportunity = rockets ? dx <= 192f && Mathf.Abs(dy) <= 32f &&

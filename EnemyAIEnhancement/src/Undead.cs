@@ -33,10 +33,7 @@ namespace EnemyAIEnhancement
         private static bool UndeadCommitted(PolymorphicAI ai)
         {
             if (ai.GetType() == typeof(UndeadSuicideAI)) return (bool)undeadFuse.GetValue(ai);
-            ActionObject cooldown;
-            if (!undeadCooldowns.TryGetValue(ai, out cooldown)) return false;
-            if (ai.actionQueue.Contains(cooldown)) return true;
-            undeadCooldowns.Remove(ai); return false;
+            return CooldownPending(ai, undeadCooldowns);
         }
 
         private static bool UndeadRoute(Mook mook, float x)
@@ -44,15 +41,9 @@ namespace EnemyAIEnhancement
             float height = Mathf.Max(mook.height, Mathf.Max(mook.headHeight, (float)dogStanding.GetValue(mook)));
             if (Mathf.Min(x, mook.X) - mook.HalfWidth < 0f || Mathf.Max(x, mook.X) + mook.HalfWidth >= Map.Width * 16f ||
                 mook.Y < 0f || mook.Y + height >= Map.Height * 16f) return false;
-            float feet = (float)feetWidth.GetValue(mook);
-            for (int c = Map.GetCollumn(Mathf.Min(x, mook.X) - feet); c <= Map.GetCollumn(Mathf.Max(x, mook.X) + feet); c++)
-                if (!Map.IsBlockSolid(c, mook.row - 1)) return false;
-            Vector3 center = new Vector3(mook.X, mook.Y + 1f + height * 0.5f, 0f), delta = new Vector3(x - mook.X, 0f, 0f);
+            Vector3 center = new Vector3(mook.X, mook.Y + 1f + height * 0.5f, 0f);
             Vector3 extents = new Vector3(mook.HalfWidth, height * 0.5f, 1f);
-            int layers = Map.groundLayer | Map.fragileLayer; RaycastHit floor;
-            return Physics.Raycast(new Vector3(x, mook.Y + 4f, 0f), Vector3.down, out floor, 8f, layers) &&
-                Mathf.Abs(floor.point.y - mook.Y) < 2f && !Physics.CheckBox(center, extents, Quaternion.identity, layers) &&
-                (delta.sqrMagnitude < 0.01f || !Physics.BoxCast(center, extents, delta.normalized, Quaternion.identity, delta.magnitude, layers));
+            return SupportedGroundRoute(mook, x, center, extents, false);
         }
 
         private static bool UndeadTick(PolymorphicAI ai, Mook mook, ref int seenPlayer, bool force)
@@ -70,16 +61,10 @@ namespace EnemyAIEnhancement
                 HasAction(ai, EnemyActionType.Jump) || HasAction(ai, EnemyActionType.Fire) ||
                 (ai.actionQueue.Count > 0 && (memory == null || ai.actionQueue[0].type == EnemyActionType.Wait))) return false;
             float now = Time.time;
-            if (!force && memory != null && now < memory.NextSense) return false;
             int target = seenPlayer;
-            bool visible = Targets.Sight(mook, mook.X, mook.Y, 0, ai.sightRangeX, ai.sightRangeY, ref target);
-            Vector2 hero = visible ? (Vector2)HeroController.GetPlayerPosition(target) : Vector2.zero;
-            int npc = int.MinValue; float npcX = 0f, npcY = 0f;
-            if (Map.CanSeeNPCEnemyUnit(mook.X, mook.Y, ai.FacingDirection, ai.sightRangeX, ai.sightRangeY, mook.playerNum, ref npc, ref npcX, ref npcY) &&
-                (!visible || Vector2.Distance(new Vector2(mook.X, mook.Y), new Vector2(npcX, npcY)) < Vector2.Distance(new Vector2(mook.X, mook.Y), hero)))
-            { memories.Remove(ai); return false; }
-            if (memory == null && !visible) return false;
-            memory = GetMemory(ai, mook); memory.NextSense = now + ResponseInterval(mook);
+            bool visible; Vector2 hero;
+            memory = SenseGroundTarget(ai, mook, memory, force, now, ai.sightRangeY, ref target, out visible, out hero);
+            if (memory == null) return false;
             if (!suicide && Plugin.Settings.Has(mook, Enhancement.GrenadeAvoidance) && TryRetreat(ai, mook, memory)) return true;
             if (visible)
             {

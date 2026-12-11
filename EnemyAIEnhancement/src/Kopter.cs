@@ -148,12 +148,17 @@ namespace EnemyAIEnhancement
             Mookopter body = gun.GetComponentInParent<Mookopter>();
             if (body == null || !BossController.Applicable(body) || !BossController.Owns(body) ||
                 !Plugin.Settings.Has(body, Enhancement.Attack)) return;
+            ApplyWarmup(gun);
+        }
+
+        private static void ApplyWarmup(TankChaingun gun)
+        {
             if (Plugin.Settings.KopterWarmupTime <= 0f)
             {
                 gun.frame = gun.chaingunFiringFrameCount * gun.chaingunFiringWindupSpins - 1;
                 frameRate.SetValue(gun, 0.0175f); fireCounter.SetValue(gun, 0.0175f);
             }
-            else frameRate.SetValue(gun, WarmupFrameRate(gun, 0));
+            else frameRate.SetValue(gun, WarmupFrameRate(gun, gun.frame));
         }
 
         internal static void UpdateWeaponFrame(TankChaingun weapon)
@@ -162,14 +167,7 @@ namespace EnemyAIEnhancement
             if (body == null || !BossController.Applicable(body) || !BossController.Owns(body) ||
                 !Plugin.Settings.Has(body, Enhancement.Attack)) return;
             if (weapon.IsFiring() && weapon.frame < weapon.chaingunFiringFrameCount * weapon.chaingunFiringWindupSpins)
-            {
-                if (Plugin.Settings.KopterWarmupTime <= 0f)
-                {
-                    weapon.frame = weapon.chaingunFiringFrameCount * weapon.chaingunFiringWindupSpins - 1;
-                    frameRate.SetValue(weapon, 0.0175f); fireCounter.SetValue(weapon, 0.0175f);
-                }
-                else frameRate.SetValue(weapon, WarmupFrameRate(weapon, weapon.frame));
-            }
+                ApplyWarmup(weapon);
             // Native completion already finished the entire burst and spin-down.
             if (weapon.frame == 0 && !weapon.IsFiring()) fireDelay.SetValue(weapon, Plugin.Settings.KopterAttackCooldown);
         }

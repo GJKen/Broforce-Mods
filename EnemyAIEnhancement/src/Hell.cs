@@ -45,7 +45,7 @@ namespace EnemyAIEnhancement
                 }
                 seenPlayer = target;
             }
-            else if (!Plugin.Settings.Has(mook, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds(mook))
+            else if (MemoryExpired(mook, memory, now))
             {
                 memory.Player = -1; memory.Plan = Plan.None; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.3f);
