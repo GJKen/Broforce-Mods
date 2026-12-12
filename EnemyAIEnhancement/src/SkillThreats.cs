@@ -28,6 +28,8 @@ namespace EnemyAIEnhancement
         private static readonly Dictionary<Type, FieldInfo[]> rushTimers = new Dictionary<Type, FieldInfo[]>();
         private static readonly List<Trace> traces = new List<Trace>();
         private static readonly HashSet<MonoBehaviour> effects = new HashSet<MonoBehaviour>();
+        private static readonly List<Vector3> blasts = new List<Vector3>();
+        private static readonly FieldInfo selfDestructed = AccessTools.Field(typeof(Predabro), "selfDestructed");
         private static readonly FieldInfo flamePoints = AccessTools.Field(typeof(FlameWallExplosion), "activeGridPoints");
         private static readonly FieldInfo flamePlayer = AccessTools.Field(typeof(FlameWallExplosion), "playerNum");
         private static readonly FieldInfo flashPlayer = AccessTools.Field(typeof(FlashBangExplosion), "playerNum");
@@ -41,7 +43,9 @@ namespace EnemyAIEnhancement
             queries[sphereCapture] = new Query { Source = 3, Damage = 4, Center = 0, XR = 1, YR = 1, Player = -1 };
             foreach (MethodInfo method in typeof(Map).GetMethods(BindingFlags.Static | BindingFlags.Public))
                 if (method.Name == "HitUnits" || method.Name == "HitLivingUnits" || method.Name == "HitClosestUnit" ||
-                    method.Name == "GetFirstUnit" || method.Name == "BurnUnitsAround_Local") Hook(method);
+                    method.Name == "GetFirstUnit" || method.Name == "BurnUnitsAround_Local" || method.Name == "WhipUnits") Hook(method);
+            harmony.Patch(AccessTools.Method(typeof(Predabro), "Death", null, null), null,
+                new HarmonyMethod(AccessTools.Method(typeof(SkillThreats), "Register", null, null)), null, null);
             foreach (Type type in new[] { typeof(FlameWallExplosion), typeof(FlashBangExplosion) })
                 harmony.Patch(AccessTools.Method(type, "Setup", null, null),
                     null, new HarmonyMethod(AccessTools.Method(typeof(SkillThreats), "Register", null, null)), null, null);
@@ -175,6 +179,7 @@ namespace EnemyAIEnhancement
         }
         internal static void Gather(Unit observer, List<Bounds> areas)
         {
+            blasts.Clear();
             for (int i = traces.Count - 1; i >= 0; i--)
             {
                 Trace trace = traces[i];
@@ -187,10 +192,17 @@ namespace EnemyAIEnhancement
                 if (!effect.enabled) continue;
                 FlameWallExplosion flame = effect as FlameWallExplosion; FlashBangExplosion flash = effect as FlashBangExplosion;
                 Block block = effect as Block;
+                Predabro predator = effect as Predabro;
                 if (flame != null) Grid(observer, areas, (IEnumerable)flamePoints.GetValue(flame), (int)flamePlayer.GetValue(flame));
                 else if (flash != null && (flash.blindUnits || flash.damageAmount > 0)) Grid(observer, areas, flash.activeGridPoints, (int)flashPlayer.GetValue(flash));
-                else if (block != null && block.burnTime > 0f && (block.flamable || block.isOily))
+                // Block.FixedUpdate stops RunBurnLogic on destruction; its stale timer is no damage source.
+                else if (block != null && !block.destroyed && block.burnTime > 0f && (block.flamable || block.isOily))
                     Add(observer, areas, new Bounds(new Vector3(block.X, block.Y + 8f, 0f), new Vector3(32f, 32f, 0f)), 5);
+                // Predabro's dead body continues its native countdown after its player slot is cleared.
+                // SelfDestructRPC damages a 133px circle (150px outer range only knocks); no terrain test.
+                else if (predator != null && predator.actionState == ActionState.Dead && !(bool)selfDestructed.GetValue(predator) &&
+                    (observer.playerNum < 0 || Hostile(observer, predator.playerNum)))
+                    blasts.Add(new Vector3(predator.X, predator.Y, 0f));
             }
             if (ProjectileController.instance != null) foreach (ProjectileReturnZone zone in ProjectileController.instance.returnZones)
                 if (zone != null && zone.enabled && zone.gameObject.activeInHierarchy &&
@@ -230,14 +242,14 @@ namespace EnemyAIEnhancement
                 TestVanDammeAnim hero = HeroController.players[i].character; Discover(hero);
                 bool active = (bool)AccessTools.Field(typeof(TestVanDammeAnim), "doingMelee").GetValue(hero) ||
                     (bool)AccessTools.Field(typeof(TestVanDammeAnim), "dashingMelee").GetValue(hero);
-                // Timer-based rushes need no character-name adapter.
+                // These native fields count down; TestVanDammeAnim.dashTime is a start timestamp.
                 FieldInfo[] timers;
                 if (!rushTimers.TryGetValue(hero.GetType(), out timers))
                 {
                     List<FieldInfo> fields = new List<FieldInfo>();
                     for (Type type = hero.GetType(); type != typeof(Unit); type = type.BaseType)
                         foreach (FieldInfo field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
-                            if (field.FieldType == typeof(float) && field.Name.EndsWith("DashTime", StringComparison.OrdinalIgnoreCase)) fields.Add(field);
+                            if (field.FieldType == typeof(float) && (field.Name == "specialAttackDashTime" || field.Name == "airdashTime")) fields.Add(field);
                     timers = fields.ToArray(); rushTimers.Add(hero.GetType(), timers);
                 }
                 foreach (FieldInfo timer in timers) if ((float)timer.GetValue(hero) > 0f) active = true;
@@ -249,6 +261,18 @@ namespace EnemyAIEnhancement
                 }
             }
         }
-        internal static void Reset() { traces.Clear(); }
+        internal static float BlastClearance(Bounds body)
+        {
+            float result = float.PositiveInfinity;
+            foreach (Vector3 center in blasts)
+            {
+                float dx = Mathf.Abs(body.center.x - center.x) - body.extents.x;
+                float dy = Mathf.Abs(body.center.y - center.y) - body.extents.y;
+                float distance = new Vector2(Mathf.Max(0f, dx), Mathf.Max(0f, dy)).magnitude + Mathf.Min(0f, Mathf.Max(dx, dy)) - 133f;
+                result = Mathf.Min(result, distance);
+            }
+            return result;
+        }
+        internal static void Reset() { traces.Clear(); blasts.Clear(); }
     }
 }

@@ -82,7 +82,16 @@ namespace EnemyAIEnhancement
         }
         internal static float Default(EnemyId id, Enhancement feature)
         {
-            if (feature == Enhancement.ResponseTime) return id == EnemyId.Terrorkopter ? 0.1f : 0f;
+            if (id == EnemyId.Terrorkopter)
+            {
+                switch (feature)
+                {
+                    case Enhancement.Memory: return 19f;
+                    case Enhancement.MovementSpeed: return 1.5f;
+                    case Enhancement.ResponseTime: return 0.15f;
+                    case Enhancement.AimPrediction: return 28f;
+                }
+            }
             return feature == Enhancement.AimPrediction && (id == EnemyId.AlienFacehuggerWorm || id == EnemyId.AlienFacehuggerWormBehind) ? 16f : Default(feature);
         }
         internal static float Maximum(EnemyId id, Enhancement feature)

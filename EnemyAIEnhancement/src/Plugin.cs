@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityModManagerNet;
 
 [assembly: AssemblyTitle("EnemyAIEnhancement")]
-[assembly: AssemblyVersion("0.23.1.0")]
+[assembly: AssemblyVersion("0.23.2.0")]
 
 namespace EnemyAIEnhancement
 {
@@ -88,11 +88,15 @@ namespace EnemyAIEnhancement
                 entry.OnGUI = SettingsUI.Draw;
                 entry.OnSaveGUI = delegate(UnityModManager.ModEntry mod) { Settings.Save(mod); };
                 Enabled = true;
-                entry.Logger.Log("Enemy AI Enhancement 0.23.1 loaded: shared skill threat geometry and stable helicopter approach routes.");
+                BossHealthDisplay.Initialize();
+                entry.Logger.Log("Enemy AI Enhancement " + typeof(Plugin).Assembly.GetName().Version + " loaded.");
                 return true;
             }
             catch (Exception error)
             {
+                Enabled = false;
+                BossHealthDisplay.RestoreNativeBar();
+                BossHealthDisplay.Release();
                 if (harmony != null) harmony.UnpatchAll(HarmonyId);
                 entry.Logger.LogException("Enemy AI initialization failed", error);
                 return false;
@@ -102,15 +106,19 @@ namespace EnemyAIEnhancement
         private static bool Toggle(UnityModManager.ModEntry entry, bool enabled)
         {
             Enabled = enabled;
+            if (!enabled) BossHealthDisplay.RestoreNativeBar();
             Controller.Reset(true);
+            if (enabled) BossHealthDisplay.Initialize();
             return true;
         }
 
         private static bool Unload(UnityModManager.ModEntry entry)
         {
             Enabled = false;
+            BossHealthDisplay.RestoreNativeBar();
             Controller.Reset(true);
             harmony.UnpatchAll(HarmonyId);
+            BossHealthDisplay.Release();
             SettingsUI.Release();
             return true;
         }

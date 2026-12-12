@@ -5,7 +5,7 @@ using UnityModManagerNet;
 
 namespace EnemyAIEnhancement
 {
-    internal static class SettingsUI
+    internal static partial class SettingsUI
     {
         private static readonly Enhancement[] enhancements = (Enhancement[])Enum.GetValues(typeof(Enhancement));
         private static readonly List<EnemyDefinition> groupEnemies = new List<EnemyDefinition>();
@@ -21,6 +21,7 @@ namespace EnemyAIEnhancement
         private static Vector2 scrollPosition;
         private static bool behaviorChanged;
         private static bool pendingValueChange;
+        private static bool styleChanged, pendingStyleChange;
 
         internal static void Draw(UnityModManager.ModEntry entry)
         {
@@ -29,14 +30,16 @@ namespace EnemyAIEnhancement
             SettingsUiText text = SettingsUiLocalization.Get(settings.SettingsLanguage);
             string language = settings.SettingsLanguage;
             behaviorChanged = false;
+            styleChanged = false;
 
             GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
             GUILayout.BeginHorizontal(navigationPanel, GUILayout.ExpandWidth(true), GUILayout.Height(52f));
             string[] groups = text.Groups;
             for (int i = 0; i < groups.Length; i++) DrawTopTab(i, groups[i]);
+            DrawTopTab(7, text.Pick("血条设置", "Boss HUD"));
             DrawTopTab(6, text.LanguageLabel);
             GUILayout.EndHorizontal();
-            if (selectedPanel != 6)
+            if (selectedPanel < 6)
             {
                 GUILayout.BeginHorizontal(GUILayout.ExpandWidth(true), GUILayout.MinHeight(500f));
                 GUILayout.BeginVertical(navigationPanel, GUILayout.Width(175f), GUILayout.Height(500f));
@@ -64,16 +67,19 @@ namespace EnemyAIEnhancement
             else
             {
                 GUILayout.BeginVertical(contentPanel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true), GUILayout.MinHeight(500f));
+                if (selectedPanel == 7) DrawBossPreview(text);
                 scrollPosition = GUILayout.BeginScrollView(scrollPosition, GUILayout.Height(470f));
-                DrawLanguage(settings, text);
+                if (selectedPanel == 7) DrawBossHealthSettings(settings, text);
+                else DrawLanguage(settings, text);
                 GUILayout.EndScrollView();
                 GUILayout.EndVertical();
             }
             GUILayout.EndVertical();
 
             if (pendingValueChange && GUIUtility.hotControl == 0) { behaviorChanged = true; pendingValueChange = false; }
+            if (pendingStyleChange && GUIUtility.hotControl == 0) { styleChanged = true; pendingStyleChange = false; }
             if (behaviorChanged) Controller.Reset(true);
-            if (behaviorChanged || language != settings.SettingsLanguage) settings.Save(entry);
+            if (behaviorChanged || styleChanged || language != settings.SettingsLanguage) settings.Save(entry);
         }
 
         private static void DrawTopTab(int panel, string caption)
@@ -227,14 +233,16 @@ namespace EnemyAIEnhancement
             GUI.SetNextControlName(control);
             string typed = GUILayout.TextField(input, 12, numberInput, GUILayout.Width(76f));
             bool point = false;
-            foreach (char character in typed)
+            for (int index = 0; index < typed.Length; index++)
             {
+                char character = typed[index];
                 if (character >= '0' && character <= '9') continue;
+                if (character == '-' && index == 0 && minimum < 0f) continue;
                 if (character == '.' && !point) { point = true; continue; }
                 typed = input; break;
             }
             float parsed;
-            if (typed != input && float.TryParse(typed, System.Globalization.NumberStyles.AllowDecimalPoint,
+            if (typed != input && float.TryParse(typed, System.Globalization.NumberStyles.AllowDecimalPoint | System.Globalization.NumberStyles.AllowLeadingSign,
                 System.Globalization.CultureInfo.InvariantCulture, out parsed))
                 adjusted = Mathf.Clamp(parsed / displayScale, minimum, maximum);
             valueInputs[control] = typed;

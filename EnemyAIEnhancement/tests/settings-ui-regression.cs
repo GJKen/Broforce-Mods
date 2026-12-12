@@ -16,6 +16,7 @@ public static class EnemySettingsUiRegression
         if (Probe != null) UnityEngine.Object.DestroyImmediate(Probe.gameObject);
         Probe = new GameObject("EnemySettingsUiProbe").AddComponent<EnemySettingsUiProbe>();
         Probe.KopterOnly = ScriptContext.GetArg("mode", "all") == "kopter";
+        Probe.HudOnly = ScriptContext.GetArg("mode", "all") == "hud";
         try { Probe.Initialize(); }
         catch { UnityEngine.Object.DestroyImmediate(Probe.gameObject); Probe = null; throw; }
         ScriptContext.Logger(Probe.KopterOnly ? "Observing Chinese/English helicopter settings controls; use mode=status for the result." : "Observing 28 real UMM settings views; use mode=status for the result.");
@@ -29,6 +30,7 @@ public static class EnemySettingsUiRegression
 public sealed class EnemySettingsUiProbe : MonoBehaviour
 {
     public bool KopterOnly;
+    public bool HudOnly;
     private const BindingFlags Hidden = BindingFlags.Static | BindingFlags.NonPublic;
     private Type ui;
     private FieldInfo settingsField, panelField, enemyField;
@@ -54,6 +56,10 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
     private readonly List<Rect> toggleRects = new List<Rect>();
     private readonly List<bool> sliderEnabled = new List<bool>(), inputEnabled = new List<bool>();
     private bool inputChecked;
+    private readonly List<Rect> previewFrames = new List<Rect>();
+    private Rect previewArea;
+    private int previewCount;
+    private bool drawingPreview, previewPosition;
     private string inputOverride;
     private string lastLabel;
     private int sliderCount;
@@ -139,6 +145,15 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
             null, new HarmonyMethod(typeof(EnemySettingsUiProbe).GetMethod("RecordSlider", Hidden)));
         harmony.Patch(typeof(GUILayout).GetMethod("TextField", new[] { typeof(string), typeof(int), typeof(GUIStyle), typeof(GUILayoutOption[]) }),
             null, new HarmonyMethod(typeof(EnemySettingsUiProbe).GetMethod("RecordInput", Hidden)));
+        if (HudOnly)
+        {
+            Type display = assembly.GetType("EnemyAIEnhancement.BossHealthDisplay");
+            harmony.Patch(display.GetMethod("DrawPreview", Hidden),
+                new HarmonyMethod(typeof(EnemySettingsUiProbe).GetMethod("BeginPreview", Hidden)),
+                new HarmonyMethod(typeof(EnemySettingsUiProbe).GetMethod("EndPreview", Hidden)));
+            harmony.Patch(display.GetMethod("DrawContent", Hidden),
+                new HarmonyMethod(typeof(EnemySettingsUiProbe).GetMethod("RecordPreviewFrame", Hidden)));
+        }
         active = this;
         Application.logMessageReceived += OnLog;
         deadline = Time.realtimeSinceStartup + 20f;
@@ -149,9 +164,10 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
     private void SelectView()
     {
         var settings = (EnemyAIEnhancement.Settings)settingsField.GetValue(null);
-        int stage = view < 24 ? view / 6 : view - 24;
+        int stage = HudOnly ? view / 4 : view < 24 ? view / 6 : view - 24;
         settings.SettingsLanguage = stage < 2 ? "zh" : "en";
-        panelField.SetValue(null, view < 24 ? view % 6 : 6);
+        panelField.SetValue(null, HudOnly ? 7 : view < 24 ? view % 6 : 6);
+        if (HudOnly) ui.GetField("bossStyleSection", Hidden).SetValue(null, view % 4);
         EnemyAIEnhancement.EnemyId[] first = { EnemyAIEnhancement.EnemyId.Mook, EnemyAIEnhancement.EnemyId.Facehugger,
             EnemyAIEnhancement.EnemyId.Hellhound, EnemyAIEnhancement.EnemyId.Boneworm, EnemyAIEnhancement.EnemyId.Terrorkopter,
             EnemyAIEnhancement.EnemyId.MookLauncherTank };
@@ -172,6 +188,32 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
         if (active == null || !active.capturing || Event.current.type != EventType.Repaint) return;
         active.captions.Add(__0); active.rectangles.Add(ScreenRect());
         active.controlColors.Add(__1.normal.textColor * GUI.color);
+    }
+
+    private static Rect ToScreen(Rect rect)
+    {
+        Vector2 a = GUIUtility.GUIToScreenPoint(rect.min), b = GUIUtility.GUIToScreenPoint(rect.max);
+        return Rect.MinMaxRect(a.x, a.y, b.x, b.y);
+    }
+
+    private static void BeginPreview(Rect __0)
+    {
+        if (active == null || !active.capturing) return;
+        active.drawingPreview = true; active.previewFrames.Clear();
+        active.previewArea = ToScreen(__0);
+        Type display = active.ui.Assembly.GetType("EnemyAIEnhancement.BossHealthDisplay");
+        active.previewPosition = (int)active.ui.GetField("bossStyleSection", Hidden).GetValue(null) == 3;
+        object preview = AccessTools.Method(display, "PreparePreview").Invoke(null,
+            new object[] { Screen.width, Screen.height, active.previewPosition });
+        active.previewCount = (int)AccessTools.Field(preview.GetType(), "Count").GetValue(preview);
+    }
+
+    private static void EndPreview() { if (active != null) active.drawingPreview = false; }
+
+    private static void RecordPreviewFrame(object __0)
+    {
+        if (active == null || !active.capturing || !active.drawingPreview) return;
+        active.previewFrames.Add(ToScreen((Rect)AccessTools.Field(__0.GetType(), "Frame").GetValue(__0)));
     }
 
     private static Rect ScreenRect()
@@ -215,6 +257,22 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
             bool unchanged=true;
             for(int index=0;index<rejected.Length;index++)
                 unchanged&=InputValue("rejected"+index,0.8f,10f,0.05f,1f,rejected[index])==0.8f;
+            if (HudOnly)
+            {
+                inputOverride = "-125.5";
+                float offset = (float)ui.GetMethod("DrawValueSlider", Hidden).Invoke(null,
+                    new object[] { "probe:offset", 0f, -2000f, 2000f, 1f, 1f });
+                if (offset != -125.5f) throw new Exception("position inputs must allow a leading minus sign");
+                Color css = InputColor("rgba(12, 34, 56, 0.5)");
+                Color pasted = InputColor("rgba(中12, 文34, 56, 0.5)");
+                string filtered = (string)ui.GetField("colorInput", Hidden).GetValue(null);
+                Color partialColor = InputColor("abcd");
+                string partialCode = (string)ui.GetField("colorInput", Hidden).GetValue(null);
+                Color expected = new Color(12f / 255f, 34f / 255f, 56f / 255f, 0.5f);
+                if (Vector4.Distance((Vector4)css, (Vector4)expected) > 0.001f || pasted != css ||
+                    filtered != "rgba(12, 34, 56, 0.5)" || partialCode != "abcd" || partialColor != Color.white)
+                    throw new Exception("CSS letters, Chinese paste filtering or incomplete color editing mismatch");
+            }
             if(Event.current.type==EventType.Repaint)
             {
                 if(!Mathf.Approximately(precise,7.125f) || !Mathf.Approximately(retained,7.125f) ||
@@ -235,6 +293,13 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
     {
         inputOverride=typed;
         return (float)ui.GetMethod("DrawValueSlider",Hidden).Invoke(null,new object[]{"probe:"+name,current,0f,maximum,step,scale});
+    }
+    private Color InputColor(string typed)
+    {
+        inputOverride = typed;
+        object text = ui.Assembly.GetType("EnemyAIEnhancement.SettingsUiLocalization").GetMethod("Get", Hidden)
+            .Invoke(null, new object[] { "zh" });
+        return (Color)ui.GetMethod("DrawBossColor", Hidden).Invoke(null, new object[] { Color.white, text });
     }
 
     private static void BeginDraw()
@@ -264,24 +329,58 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
         if (!ready) return;
         try
         {
-            int stage = view < 24 ? view / 6 : view - 24;
+            int stage = HudOnly ? view / 4 : view < 24 ? view / 6 : view - 24;
             bool zh = stage < 2;
-            string[] expected = zh ? new[] { "普通敌人", "异形", "地狱敌人", "蠕虫", "首领", "载具", "语言与说明" }
-                : new[] { "Normal", "Aliens", "Hell", "Worms", "Bosses", "Vehicles", "Language & help" };
-            if (captions.Count < 7) throw new Exception("missing top buttons");
-            for (int i = 0; i < 7; i++)
+            string[] expected = zh ? new[] { "普通敌人", "异形", "地狱敌人", "蠕虫", "首领", "载具", "血条设置", "语言与说明" }
+                : new[] { "Normal", "Aliens", "Hell", "Worms", "Bosses", "Vehicles", "Boss HUD", "Language & help" };
+            if (captions.Count < 8) throw new Exception("missing top buttons");
+            for (int i = 0; i < 8; i++)
             {
                 if (captions[i] != expected[i] || Mathf.Abs(rectangles[i].y - rectangles[0].y) > 1f ||
                     i > 0 && rectangles[i].x <= rectangles[i - 1].xMax) throw new Exception("top navigation is not one horizontal row");
+            }
+            if (HudOnly)
+            {
+                if (previewFrames.Count != previewCount * (previewPosition ? 2 : 1)) throw new Exception("preview bars were not drawn");
+                for (int i = 0; i < previewFrames.Count; i++)
+                {
+                    Rect frame = previewFrames[i];
+                    float minX = previewPosition && i >= previewCount ? previewArea.xMax - 180f : previewArea.xMin;
+                    float maxX = previewPosition && i < previewCount ? previewArea.xMax - 190f : previewArea.xMax;
+                    if (frame.xMin < minX - 0.1f || frame.xMax > maxX + 0.1f ||
+                        frame.yMin < previewArea.yMin - 0.1f || frame.yMax > previewArea.yMax + 0.1f)
+                        throw new Exception("scaled style or screen-position preview escaped its viewport: index=" + i +
+                            " frame=" + frame + " area=" + previewArea + " expectedX=" + minX + ".." + maxX);
+                }
+                if (!labels.Contains(zh ? "Boss 血条设置" : "Boss health bar settings")) throw new Exception("Boss HUD settings page missing");
+                bool colors = view % 4 == 1, visibility = view % 4 == 2, placement = view % 4 == 3;
+                if (sliderCount != (colors ? 4 : visibility ? 1 : placement ? 5 : 6) || inputRects.Count != sliderCount + (colors ? 1 : 0))
+                    throw new Exception("Boss style numeric or CSS controls missing");
+                if (labels.Contains(zh ? "预览内容" : "Preview source") || labels.Contains(zh ? "示例数量" : "Example count"))
+                    throw new Exception("manual preview source and count controls must be removed");
+                if (colors && (languageChoices == null || languageChoices.Length != 6 || !labels.Exists(s => s.Contains("rgba()"))))
+                    throw new Exception("six independently editable colors or free color input missing");
+                if (visibility && (languageChoices == null || string.Join("|", languageChoices) !=
+                    (zh ? "自动显示|始终显示|隐藏血条" : "Automatic|Always visible|Hidden") || toggles.Count != 3 ||
+                    !labels.Contains(zh ? "自动隐藏延迟（秒）" : "Auto-hide delay (seconds)")))
+                    throw new Exception("display modes, spawn/damage/healing switches or hide timer missing");
+                if (placement && (toggles.Count != 1 || !labels.Contains(zh ? "整组血条长度（%）" : "Bar group length (%)") ||
+                    !labels.Contains(zh ? "每行条数（1～4）" : "Bars per row (1–4)") ||
+                    !labels.Contains(zh ? "水平位置偏移（像素）" : "Horizontal offset (px)")))
+                    throw new Exception("bar count, length, columns, last-row stretch or position controls missing");
+                view++;
+                if (view == 16) { Result = "PASS 16 real Boss HUD views: appearance, colors, visibility and grid placement, Chinese/English, 970/810 widths, signed position and CSS inputs; no GUI errors"; Restore(); }
+                else SelectView();
+                return;
             }
             if (view < 24)
             {
                 int group = view % 6;
                 Assembly assembly = typeof(EnemyAIEnhancement.Plugin).Assembly;
                 System.Collections.IEnumerable all = (System.Collections.IEnumerable)assembly.GetType("EnemyAIEnhancement.EnemyCatalogue").GetField("All", Hidden).GetValue(null);
-                if (captions[7] != (zh ? "批量调整" : "Batch adjustments") || rectangles[7].y < rectangles[0].yMax)
+                if (captions[8] != (zh ? "批量调整" : "Batch adjustments") || rectangles[8].y < rectangles[0].yMax)
                     throw new Exception("pinned batch entry missing or not below navigation");
-                int button = 8;
+                int button = 9;
                 foreach (object enemy in all)
                 {
                     Type type = enemy.GetType();
@@ -345,7 +444,7 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
                     if (feature == EnemyAIEnhancement.Enhancement.None || (features & feature) == 0) continue;
                     string name = (string)text.GetType().GetMethod("FeatureName", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(text, new[] { enemyField.GetValue(null), (object)feature });
                     bool enabled = (EnemyAIEnhancement.EnemyId)enemyField.GetValue(null) != EnemyAIEnhancement.EnemyId.Terrorkopter || feature != EnemyAIEnhancement.Enhancement.Pursuit;
-                    if (toggles[featureIndex] != name + (enabled ? (zh ? " · 已开启" : " · On") : (zh ? " · 已关闭" : " · Off")) || toggleRects[featureIndex].x < rectangles[7].xMax)
+                    if (toggles[featureIndex] != name + (enabled ? (zh ? " · 已开启" : " · On") : (zh ? " · 已关闭" : " · Off")) || toggleRects[featureIndex].x < rectangles[8].xMax)
                         throw new Exception("feature language or right column mismatch: " + feature);
                     string description = (string)text.GetType().GetMethod("FeatureHelp", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(text, new[] { selected, (object)feature });
                     if (!labels.Contains(description)) throw new Exception("missing localized feature help: " + feature);
@@ -425,7 +524,7 @@ public sealed class EnemySettingsUiProbe : MonoBehaviour
     private void OnLog(string message, string stack, LogType type)
     {
         if (capturing && (type == LogType.Error || type == LogType.Exception || type == LogType.Assert))
-            Result = "FAIL GUI log: " + message;
+            Result = "FAIL GUI log at view=" + view + ": " + message;
     }
     private void Restore()
     {

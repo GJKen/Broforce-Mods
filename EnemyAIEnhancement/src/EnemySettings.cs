@@ -5,8 +5,8 @@ namespace EnemyAIEnhancement
     public sealed partial class Settings
     {
         internal const float DefaultKopterAttackCooldown = 0.35f, MaximumKopterAttackCooldown = 30f;
-        internal const float DefaultKopterWarmupTime = 0.8f, MaximumKopterWarmupTime = 10f;
-        internal const float DefaultKopterAttackDistance = 152f, MinimumKopterAttackDistance = 32f, MaximumKopterAttackDistance = 280f;
+        internal const float DefaultKopterWarmupTime = 0.5f, MaximumKopterWarmupTime = 10f;
+        internal const float DefaultKopterAttackDistance = 56f, MinimumKopterAttackDistance = 32f, MaximumKopterAttackDistance = 280f;
         internal const float DefaultKopterCloseRetreatDistance = 0f, MaximumKopterCloseRetreatDistance = 512f;
         internal const float MinimumHealthMultiplier = 0.25f, MaximumHealthMultiplier = 100f;
         public float KopterAttackCooldown = DefaultKopterAttackCooldown;
@@ -19,6 +19,8 @@ namespace EnemyAIEnhancement
 
         internal void InitializeEnemies()
         {
+            if (BossBar == null) BossBar = new BossHealthStyle();
+            BossBar.Normalize();
             KopterWarmupTime = float.IsNaN(KopterWarmupTime) || float.IsInfinity(KopterWarmupTime) ? DefaultKopterWarmupTime :
                 UnityEngine.Mathf.Clamp(KopterWarmupTime, 0f, MaximumKopterWarmupTime);
             KopterAttackCooldown = float.IsNaN(KopterAttackCooldown) || float.IsInfinity(KopterAttackCooldown) ? DefaultKopterAttackCooldown :

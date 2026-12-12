@@ -22,6 +22,7 @@ public static class EnemySettingsTuningRegression
     private static int passed;
     public static void Main()
     {
+        if (ScriptContext.GetArg("mode", "") == "defaults") { CheckDefaults(); return; }
         if (!Connect.IsOffline || Map.Instance == null || !Map.Instance.HasBeenSetup) throw new Exception("Loaded offline map required.");
         if (ScriptContext.GetArg("mode", "") == "movement") { CheckMovement(); return; }
         passed = 0; int sliders = 0;
@@ -85,7 +86,7 @@ public static class EnemySettingsTuningRegression
         Check(!Has(legacy, EnemyId.AttackDog, Enhancement.AttackPrediction) && Value(legacy, EnemyId.AttackDog, Enhancement.AttackPrediction) == 24f, "legacy Off stays Off with default value");
         Settings prior = (Settings)xml.Deserialize(new StringReader("<Settings><EnemySettingsVersion>1</EnemySettingsVersion><Enemies><EnemyOptions><Enemy>Mook</Enemy><Disabled>Reaction</Disabled></EnemyOptions></Enemies></Settings>")); Init(prior);
         Check(!Has(prior, EnemyId.Mook, Enhancement.Reaction) && Value(prior, EnemyId.Mook, Enhancement.Memory) == 12f, "0.20 settings without Values preserve switches");
-        Check(Value(prior, EnemyId.Mook, Enhancement.MovementSpeed) == 1f && Value(prior, EnemyId.Terrorkopter, Enhancement.ResponseTime) == 0.1f && prior.KopterAttackDistance == 152f, "older settings keep native speed and default kopter response/distance");
+        Check(Value(prior, EnemyId.Mook, Enhancement.MovementSpeed) == 1f && Value(prior, EnemyId.Terrorkopter, Enhancement.ResponseTime) == 0.15f && prior.KopterAttackDistance == 56f, "older settings keep native infantry speed and use new defaults for missing kopter settings");
         Settings batch = new Settings(); Init(batch);
         typeof(Settings).GetMethod("Set", Flags).Invoke(batch, new object[] { EnemyId.StrongMook, Enhancement.Memory, false });
         typeof(Settings).GetMethod("SetGroupValue", Flags).Invoke(batch, new object[] { 0, Enhancement.Memory, 8f });
@@ -114,15 +115,15 @@ public static class EnemySettingsTuningRegression
             !(bool)CallTuning("Supports", EnemyId.DrillCarrier, Enhancement.MovementSpeed) &&
             !(bool)CallTuning("Supports", EnemyId.Boneworm, Enhancement.MovementSpeed), "speed applies only to independently moving enemies");
         Settings distance = new Settings(); Init(distance);
-        Check(distance.KopterWarmupTime == 0.8f, "missing warmup setting defaults to 0.8 seconds");
+        Check(distance.KopterWarmupTime == 0.5f, "missing warmup setting defaults to 0.5 seconds");
         distance.KopterWarmupTime = float.NaN; Init(distance);
-        Check(distance.KopterWarmupTime == 0.8f, "invalid warmup restores default");
+        Check(distance.KopterWarmupTime == 0.5f, "invalid warmup restores default");
         distance.KopterWarmupTime = -1f; Init(distance);
         Check(distance.KopterWarmupTime == 0f, "warmup lower bound skips spin-up");
         distance.KopterWarmupTime = 99f; Init(distance);
         Check(distance.KopterWarmupTime == 10f, "warmup upper bound is ten seconds");
         distance.KopterAttackDistance = float.NaN; Init(distance);
-        Check(distance.KopterAttackDistance == 152f, "invalid kopter distance defaults safely");
+        Check(distance.KopterAttackDistance == 56f, "invalid kopter distance defaults safely");
         distance.KopterAttackDistance = 1f; Init(distance);
         Check(distance.KopterAttackDistance == 32f, "kopter distance lower bound");
         distance.KopterAttackDistance = 999f; Init(distance);
@@ -199,6 +200,53 @@ public static class EnemySettingsTuningRegression
         }
         ScriptContext.Logger("PASS " + passed + " tuning assertions; " + sliders + " independent enemy/feature sliders, actual native prefab waits and prediction caps; no settings file changed.");
     }
+    private static void CheckDefaults()
+    {
+        passed = 0;
+        Settings fresh = new Settings(); Init(fresh);
+        Check(Value(fresh, EnemyId.Terrorkopter, Enhancement.Memory) == 19f &&
+            Value(fresh, EnemyId.Terrorkopter, Enhancement.MovementSpeed) == 1.5f &&
+            Value(fresh, EnemyId.Terrorkopter, Enhancement.ResponseTime) == 0.15f &&
+            Value(fresh, EnemyId.Terrorkopter, Enhancement.AimPrediction) == 28f, "fresh install uses the selected helicopter tuning");
+        EnemyOptions kopter = fresh.Enemies.First(e => e.Enemy == EnemyId.Terrorkopter);
+        Check(kopter.Disabled == Enhancement.None && kopter.HealthMultiplier == 1f &&
+            Value(fresh, EnemyId.Terrorkopter, Enhancement.Targeting) == 0.15f, "fresh install keeps all helicopter switches on and default health/targeting");
+        Check(fresh.KopterAttackCooldown == 0.35f && fresh.KopterWarmupTime == 0.5f &&
+            fresh.KopterAttackDistance == 56f && fresh.KopterCloseRetreatDistance == 0f, "fresh install uses the selected helicopter weapon and distance settings");
+        Check(Value(fresh, EnemyId.Mook, Enhancement.Memory) == 12f &&
+            Value(fresh, EnemyId.Mook, Enhancement.MovementSpeed) == 1f &&
+            Value(fresh, EnemyId.Megacockter, Enhancement.ResponseTime) == 0f &&
+            Value(fresh, EnemyId.Megacockter, Enhancement.AimPrediction) == 24f, "other enemies keep their defaults");
+        XmlSerializer xml = new XmlSerializer(typeof(Settings));
+        Settings saved = (Settings)xml.Deserialize(new StringReader(
+            "<Settings><EnemySettingsVersion>2</EnemySettingsVersion><KopterWarmupTime>0.8</KopterWarmupTime>" +
+            "<KopterAttackDistance>152</KopterAttackDistance><Enemies><EnemyOptions><Enemy>Terrorkopter</Enemy>" +
+            "<Disabled>Attack</Disabled><HealthMultiplier>2</HealthMultiplier><Values>" +
+            "<EnhancementValue><Feature>Memory</Feature><Value>12</Value></EnhancementValue>" +
+            "<EnhancementValue><Feature>MovementSpeed</Feature><Value>1</Value></EnhancementValue>" +
+            "<EnhancementValue><Feature>ResponseTime</Feature><Value>0.1</Value></EnhancementValue>" +
+            "<EnhancementValue><Feature>AimPrediction</Feature><Value>24</Value></EnhancementValue>" +
+            "</Values></EnemyOptions></Enemies></Settings>"));
+        Init(saved); Init(saved);
+        Check(saved.KopterWarmupTime == 0.8f && saved.KopterAttackDistance == 152f &&
+            Value(saved, EnemyId.Terrorkopter, Enhancement.Memory) == 12f &&
+            Value(saved, EnemyId.Terrorkopter, Enhancement.MovementSpeed) == 1f &&
+            Value(saved, EnemyId.Terrorkopter, Enhancement.ResponseTime) == 0.1f &&
+            Value(saved, EnemyId.Terrorkopter, Enhancement.AimPrediction) == 24f, "explicit saved values survive repeated initialization");
+        kopter = saved.Enemies.First(e => e.Enemy == EnemyId.Terrorkopter);
+        Check(kopter.Disabled == Enhancement.Attack && kopter.HealthMultiplier == 2f, "saved switches and health are preserved");
+        fresh.KopterWarmupTime = 99f; fresh.KopterAttackDistance = 999f; Init(fresh);
+        Check(fresh.KopterWarmupTime == 10f && fresh.KopterAttackDistance == 280f &&
+            (float)CallTuning("Maximum", EnemyId.Terrorkopter, Enhancement.Memory) == 60f &&
+            (float)CallTuning("Maximum", EnemyId.Terrorkopter, Enhancement.MovementSpeed) == 5f &&
+            (float)CallTuning("Maximum", EnemyId.Terrorkopter, Enhancement.ResponseTime) == 3f &&
+            (float)CallTuning("Maximum", EnemyId.Terrorkopter, Enhancement.AimPrediction) == 128f, "upper limits are unchanged");
+        fresh.KopterWarmupTime = -1f; fresh.KopterAttackDistance = -1f; Init(fresh);
+        Check(fresh.KopterWarmupTime == 0f && fresh.KopterAttackDistance == 32f &&
+            (float)CallTuning("Minimum", EnemyId.Terrorkopter, Enhancement.MovementSpeed) == 0.5f, "lower limits are unchanged");
+        ScriptContext.Logger("PASS " + passed + " default profile checks; no user settings written");
+    }
+
     private static readonly List<string> movementTrace = new List<string>();
     private static readonly List<float> movementValues = new List<float>();
     private static Unit movementActor;

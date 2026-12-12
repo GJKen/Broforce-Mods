@@ -106,7 +106,7 @@ namespace EnemyAIEnhancement
 
         internal static float Clearance(Bounds body)
         {
-            float result = float.PositiveInfinity;
+            float result = SkillThreats.BlastClearance(body);
             foreach (Bounds area in Areas)
             {
                 float dx = Mathf.Abs(body.center.x - area.center.x) - body.extents.x - area.extents.x;

@@ -12,6 +12,7 @@ namespace EnemyAIEnhancement
     {
         internal PID Owner;
         internal int Player = -1;
+        internal Unit Vehicle;
         internal Vector3 Position, Velocity, Aim, Committed;
         internal float SeenAt = float.NegativeInfinity, TrackedAt = float.NegativeInfinity, NextSense, NextSend, ReceivedAt;
         internal bool Visible, Npc, HasCommit;
@@ -29,6 +30,7 @@ namespace EnemyAIEnhancement
         internal static bool OwnedBy(Unit body, PID sender) { return sender != null && sender == Owner(body); }
         internal static bool Exact(Unit body)
         {
+            if (body == null) return false;
             PolymorphicAI ai = body.GetComponent<PolymorphicAI>();
             if (ai == null) return false;
             Type b = body.GetType(), a = ai.GetType();
@@ -85,7 +87,7 @@ namespace EnemyAIEnhancement
         }
         internal static BossObservation Observe(Unit body)
         {
-            if (currentMap != Map.Instance) { Reset(); currentMap = Map.Instance; }
+            if (currentMap != Map.Instance) { Observations.Clear(); KopterController.Reset(); currentMap = Map.Instance; }
             if (!Applicable(body) || !Matching(body, false)) { Observations.Remove(body); return null; }
             BossObservation memory;
             Observations.TryGetValue(body, out memory);
@@ -103,18 +105,24 @@ namespace EnemyAIEnhancement
             PolymorphicAI ai = body.GetComponent<PolymorphicAI>();
             Vector3 origin = new Vector3(body.X, body.Y + (body is Mookopter ? 0f : body is Mech ? 32f : 20f), 0f);
             bool following = body is Mookopter && Plugin.Settings.Has(body, Enhancement.Pursuit) && Targets.Available(body.playerNum, memory.Player);
-            memory.Npc = !following && Controller.PreferNativeNPC(ai, body, false, Vector2.zero);
+            Mookopter kopter = body as Mookopter;
+            bool kopterPlayerPriority = kopter != null && (KopterController.HasPilotedTarget(kopter) ||
+                KopterController.SerenadeAffects(kopter) || KopterController.HasBandmateRecovery(kopter));
+            memory.Npc = !following && !kopterPlayerPriority && Controller.PreferNativeNPC(ai, body, false, Vector2.zero);
             int selected = -1; float best = float.MaxValue; Vector3 point = Vector3.zero;
+            Unit selectedVehicle = null;
             if (!memory.Npc) for (int i = 0; i < 4; i++)
             {
                 if (!Targets.Available(body.playerNum, i)) continue;
                 if (following && i != memory.Player) continue;
-                Vector3 candidate = HeroController.GetPlayerPosition(i); candidate.z = 0f;
+                Unit candidateVehicle = kopter == null ? null : KopterController.PilotedVehicle(HeroController.players[i].character);
+                Vector3 candidate = candidateVehicle == null ? HeroController.GetPlayerPosition(i) : KopterController.VehiclePoint(candidateVehicle);
+                candidate.z = 0f;
                 Vector3 delta = candidate + Vector3.up * 8f - origin;
                 bool visible = Sight(body, origin, candidate) || body is Mookopter && KopterController.Sees((Mookopter)body, candidate);
                 if (!following && (Mathf.Abs(delta.x) > ai.sightRangeX || Mathf.Abs(delta.y) > ai.sightRangeY || !visible)) continue;
                 float score = delta.magnitude * (Plugin.Settings.Has(body, Enhancement.Targeting) && i == memory.Player ? 1f - Plugin.Settings.Value(body, Enhancement.Targeting) : 1f);
-                if (score < best) { selected = i; best = score; point = candidate; }
+                if (score < best) { selected = i; best = score; point = candidate; selectedVehicle = candidateVehicle; }
             }
             // The chassis can sit behind a ledge while its lower gun has a
             // clear horizontal lane. Do not reject that real firing window.
@@ -123,9 +131,9 @@ namespace EnemyAIEnhancement
             {
                 float elapsed = now - memory.TrackedAt;
                 float sampleWindow = (body is Mookopter ? 0.1f : 0.2f) + Plugin.Settings.Value(body, Enhancement.ResponseTime) + 0.1f;
-                memory.Velocity = selected == memory.Player && elapsed >= 0.05f && elapsed <= sampleWindow
+                memory.Velocity = selected == memory.Player && selectedVehicle == memory.Vehicle && elapsed >= 0.05f && elapsed <= sampleWindow
                     ? Vector3.ClampMagnitude((point - memory.Position) / elapsed, 120f) : Vector3.zero;
-                memory.Player = selected; memory.Position = point; memory.TrackedAt = now;
+                memory.Player = selected; memory.Vehicle = selectedVehicle; memory.Position = point; memory.TrackedAt = now;
                 if (memory.Visible) memory.SeenAt = now;
                 // Native CR666 bullets 160, massive gun 600, rockets 90; no projectile parameter changes.
                 float speed = body is Mookopter ? 450f : body is DolphLundrenSoldier ? 160f : body is TankBig ? 600f : 90f;
@@ -135,7 +143,7 @@ namespace EnemyAIEnhancement
             }
             else
             {
-                memory.Velocity = Vector3.zero;
+                memory.Vehicle = null; memory.Velocity = Vector3.zero;
                 if (memory.Npc || !Plugin.Settings.Has(body, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > Plugin.Settings.Value(body, Enhancement.Memory))
                     memory.Player = -1;
                 memory.Aim = memory.Player < 0 ? new Vector3(body.X, body.Y, 0f) : memory.Position;
@@ -163,7 +171,7 @@ namespace EnemyAIEnhancement
             if (body.IsMine || sender == null || sender != Owner(body) || player < -2 || player > 3 ||
                 float.IsNaN(aim.x) || float.IsNaN(aim.y) || float.IsInfinity(aim.x) || float.IsInfinity(aim.y) || aim.z != 0f ||
                 aim.x < 0f || aim.y < 0f || aim.x > Map.Width * 16f || aim.y > Map.Height * 16f) return false;
-            if (currentMap != Map.Instance) { Reset(); currentMap = Map.Instance; }
+            if (currentMap != Map.Instance) { Observations.Clear(); KopterController.Reset(); currentMap = Map.Instance; }
             BossObservation memory;
             if (!Observations.TryGetValue(body, out memory)) { memory = new BossObservation(); Observations.Add(body, memory); }
             memory.Owner = body.Owner; memory.Player = player < 0 ? -1 : player; memory.Npc = player == -2;
@@ -176,6 +184,7 @@ namespace EnemyAIEnhancement
             Unit body = ai.GetComponent<Unit>();
             if (body == null || !Exact(body)) return;
             BossObservation memory = Observe(body);
+            BossHealthDisplay.Track(body);
             Mookopter kopter = body as Mookopter;
             if (kopter != null) KopterController.Update(kopter, memory);
             if (memory != null && Owns(body)) Publish(body, memory, false);
@@ -439,8 +448,8 @@ namespace EnemyAIEnhancement
             { Vector3 p = memory.Target; x = p.x; y = p.y + 8f; player = -1; }
             global::Networking.Networking.RPC<float, float, int>(destination, immediate, ignoreSession, delay, method, x, y, player);
         }
-        internal static void Forget(NetworkObject value) { Unit body = value as Unit; if (body != null) { Observations.Remove(body); KopterController.Forget(body as Mookopter); } }
-        internal static void Reset() { Observations.Clear(); KopterController.Reset(); currentMap = null; }
+        internal static void Forget(NetworkObject value) { Unit body = value as Unit; if (body != null) { Observations.Remove(body); BossHealthDisplay.Forget(body); KopterController.Forget(body as Mookopter); } }
+        internal static void Reset() { Observations.Clear(); BossHealthDisplay.Reset(); KopterController.Reset(); currentMap = null; }
     }
 
     [HarmonyPatch(typeof(PolymorphicAI), "Update")]

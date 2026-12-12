@@ -22,7 +22,7 @@ namespace EnemyAIEnhancement
             return null;
         }
 
-        private static Vector3 KeepDistance(Mookopter body, Vector3 desired, Bounds bounds)
+        private static Vector3 KeepDistanceForPlan(Mookopter body, Vector3 desired, Bounds bounds, KopterPlan plan)
         {
             float trigger = Plugin.Settings.KopterCloseRetreatDistance;
             if (trigger <= 0f || !Plugin.Settings.Has(body, Enhancement.Pursuit)) return desired;
@@ -30,6 +30,8 @@ namespace EnemyAIEnhancement
             {
                 if (!Targets.Available(body.playerNum, i)) continue;
                 TestVanDammeAnim hero = HeroController.players[i].character;
+                if (KopterController.PilotedVehicle(hero) != null || plan != null && plan.VehiclePlayer == i &&
+                    KopterController.ShouldKeepVehicleTarget(plan.VehicleTarget, hero)) continue;
                 float x = hero.X - body.X, y = hero.Y - body.Y;
                 if (new Vector2(x, y).magnitude > trigger || !Sees(body, Position(hero))) continue;
                 float away = Mathf.Abs(x) > 8f ? -Mathf.Sign(x) : -body.facingDirection;

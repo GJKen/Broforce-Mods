@@ -5,6 +5,3 @@ Release/**/*.dll
 !Release/UMM/Mods/EnemyAIEnhancement/EnemyAIEnhancement.dll
 Release/**/*.pdb
 tests/.build/
-
-# 仅本地保留的历史交接、验收原证及路径映射。
-docs/archive/

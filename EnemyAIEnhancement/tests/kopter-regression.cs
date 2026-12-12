@@ -41,6 +41,9 @@ public static class KopterTacticsRegression
     private static HashSet<Grenade> naturalGrenades;
     private static Harmony shotProbe;
     private static int nativeShots, nativeEvasiveShots;
+    private static bool naturalBurst;
+    private static Settings naturalSavedSettings;
+    private static readonly List<float> nativeShotTimes=new List<float>();
     private static TestVanDammeAnim priorHero;
     private static bool riderCrushed;
     private static string riderDamage;
@@ -62,6 +65,7 @@ public static class KopterTacticsRegression
             return;
         }
         if(mode=="cleanup"){CleanupNatural();ScriptContext.Logger("Cleaned Kopter test fixtures and restored player state");return;}
+        if(mode=="burst-natural"){naturalBurst=true;Natural();return;}
         if(mode=="natural" || mode=="platform-natural" || mode=="chase-natural" || mode=="attack-natural" || mode=="loop-natural" || mode=="evasion-natural" || mode=="rider-natural" || mode=="rider-hero" || mode=="stuck-natural" || mode=="burt-natural") { naturalStuck=mode=="stuck-natural"; naturalHeroRider=mode=="rider-hero"; naturalRider=mode=="rider-natural" || naturalHeroRider; naturalEvasion=mode=="evasion-natural"; naturalBurt=mode=="burt-natural"; naturalLoop=mode=="loop-natural"; naturalPlatform=mode=="platform-natural"; naturalChase=mode=="chase-natural"; naturalAttack=mode=="attack-natural" || naturalEvasion; Natural(); return; }
         if(mode=="fixture")
         {
@@ -111,12 +115,14 @@ public static class KopterTacticsRegression
             if(mode=="chase") { ChaseChecks(); return; }
             if(mode=="attack") { AttackChecks(memory); return; }
             if(mode=="tactics") { TacticsChecks(); return; }
+            if(mode=="followups") { FollowupChecks(); return; }
             if(mode=="focus") { FocusChecks(); return; }
             if(mode=="rotor") { RotorChecks(); return; }
             if(mode=="remote-rocket") { RemoteRocketChecks(); return; }
             if(mode=="robocop") { RobocopChecks(); return; }
             if(mode=="warmup") { WarmupChecks(); return; }
             if(mode=="stuck") { StuckChecks(); return; }
+            if(mode=="narrow") { NarrowChecks(); return; }
             Check(memory != null && (bool)Get(memory, "Visible"), "actual prefab sees player");
             Call(control, "Update", body, memory);
             Check(Plan() != null, "owner creates adaptive plan");
@@ -275,6 +281,15 @@ public static class KopterTacticsRegression
         PolymorphicAI brain=unit.GetComponent<PolymorphicAI>(); brain.enabled=true; Set(brain,"firstFrame",false);
         unit.SetPosition(point); return unit;
     }
+    private static Desperabro MakeDesperabro(Vector3 point)
+    {
+        TestVanDammeAnim prefab=HeroController.GetHeroPrefab(HeroType.Desperabro);
+        Desperabro bro=(Desperabro)UnityEngine.Object.Instantiate(prefab,point,Quaternion.identity); fixtures.Add(bro.gameObject);
+        foreach(MonoBehaviour component in bro.GetComponentsInChildren<MonoBehaviour>(true))component.enabled=false;
+        foreach(NetworkObject component in bro.GetComponentsInChildren<NetworkObject>(true))component.SetOwner(PID.MyID);
+        bro.playerNum=0; bro.player=HeroController.players[0];
+        Entry(bro,"Start"); bro.enabled=true; bro.health=100; bro.SetPosition(point); return bro;
+    }
     private static void Board()
     {
         hero.xI=body.xI; hero.yI=body.yI; hero.actionState=ActionState.Idle;
@@ -396,10 +411,10 @@ public static class KopterTacticsRegression
         Entry(settings,"Set",EnemyId.Terrorkopter,Enhancement.Evasion,true);
         settings.KopterCloseRetreatDistance=0f; hero.SetPosition(site+new Vector3(24,70,0));
         Vector3 target=site+Vector3.up*16f; Bounds bounds=(Bounds)Call(boss,"BodyBounds",body);
-        Vector3 noRetreat=(Vector3)Call(control,"KeepDistance",body,target,bounds);
+        Vector3 noRetreat=(Vector3)Call(control,"KeepDistanceForPlan",body,target,bounds,null);
         Check(noRetreat==target,"zero retreat distance disables the former fixed overhead evasion retreat");
         settings.KopterCloseRetreatDistance=128f;
-        Vector3 retreat=(Vector3)Call(control,"KeepDistance",body,target,bounds);
+        Vector3 retreat=(Vector3)Call(control,"KeepDistanceForPlan",body,target,bounds,null);
         Check(retreat!=target,"close-range retreat can be enabled by distance");
         settings.KopterCloseRetreatDistance=0f;
         Entry(settings,"SetValue",EnemyId.Terrorkopter,Enhancement.ResponseTime,0.5f);
@@ -409,6 +424,134 @@ public static class KopterTacticsRegression
         Entry(settings,"SetValue",EnemyId.Terrorkopter,Enhancement.ResponseTime,0f);
         Entry(settings,"Set",EnemyId.Terrorkopter,Enhancement.Evasion,true);
         ScriptContext.Logger("PASS "+passed+" tactical checks; loaded="+typeof(Plugin).Assembly.GetName().Version);
+    }
+    private static void FollowupChecks()
+    {
+        TestVanDammeAnim originalHero=hero; TestVanDammeAnim originalCharacter=HeroController.players[0].character;
+        Vector3 heroPosition=hero.transform.position; Unit priorPilot=hero.GetPilottedUnit();
+        int bodyPlayer=body.playerNum; Unit vehicle=null; GameObject roof=null; GameObject wall=null;
+        Desperabro performer=null; Desperabro bandmate=null; Unit nativeNpc=null; Projectile returned=null;
+        try
+        {
+            Entry(settings,"Set",EnemyId.Terrorkopter,Enhancement.Pursuit,true);
+            Entry(settings,"Set",EnemyId.Terrorkopter,Enhancement.Attack,true);
+            Entry(settings,"Set",EnemyId.Terrorkopter,Enhancement.Evasion,true);
+            hero.SetPosition(heroPosition);
+            vehicle=MakeEnemy("Motorbike",site+new Vector3(160f,-48f,0f)); Set(vehicle,"playerNum",0);
+            Set(hero,"pilottedUnit",vehicle);
+            Check((Unit)Call(control,"PilotedVehicle",hero)==vehicle,"pilot targeting reads the game's pilottedUnit relationship");
+            object memory=Sense(); object plan=Plan();
+            Check(memory!=null && Get(memory,"Vehicle")==vehicle && Vector3.Distance((Vector3)Get(memory,"Position"),(Vector3)Call(control,"VehiclePoint",vehicle))<0.1f,
+                "a driving player resolves to the vehicle attack point");
+            Replan(memory); plan=Plan();
+            Check(Get(plan,"VehicleTarget")==vehicle,"the aircraft retains the actual driven vehicle");
+
+            object[] bombArgs=new object[]{body,memory,plan,Call(boss,"BodyBounds",body),Vector3.zero};
+            bool bombReachable=(bool)AccessTools.Method(control,"TryVehicleBombStation",null,null).Invoke(null,bombArgs);
+            Vector3 bombStation=(Vector3)bombArgs[4]; Vector3 vehiclePoint=(Vector3)Call(control,"VehiclePoint",vehicle);
+            Check(bombReachable && bombStation.y>vehiclePoint.y,"clear terrain selects a position above the vehicle for native bombing");
+            float drop=bombStation.y+3f-vehiclePoint.y;
+            float flight=Mathf.Sqrt(2f*drop/600f);
+            body.facingDirection=1; body.transform.localScale=new Vector3(-1f,1f,1f);
+            Place(new Vector3(vehiclePoint.x-60f*flight,bombStation.y,0f));
+            memory=Sense(); Replan(memory); plan=Plan();
+            Check((bool)Call(control,"Bomb",body,memory) && (((int)Get(plan,"Flags")&2)!=0) && !(bool)Get(plan,"Burst"),
+                "a reachable vehicle bombing position requests the native bomb without substituting a gun burst");
+
+            roof=new GameObject("KopterRegression.VehicleCeiling"); fixtures.Add(roof); roof.layer=LayerMask.NameToLayer("Ground");
+            roof.transform.position=bombStation; roof.AddComponent<BoxCollider>().size=new Vector3(800f,24f,8f); Physics.SyncTransforms();
+            Place(site); ((IList)Get(plan,"Route")).Clear(); Set(plan,"NextRoute",0f);
+            bombArgs=new object[]{body,memory,plan,Call(boss,"BodyBounds",body),Vector3.zero};
+            bombReachable=(bool)AccessTools.Method(control,"TryVehicleBombStation",null,null).Invoke(null,bombArgs);
+            Check(!bombReachable,"a solid low ceiling makes the vehicle bomb station unreachable");
+            object[] gunArgs=new object[]{body,memory,plan,Call(boss,"BodyBounds",body),Vector3.zero};
+            bool gunReachable=(bool)AccessTools.Method(control,"TryVehicleGunStation",null,null).Invoke(null,gunArgs);
+            Vector3 gunStation=(Vector3)gunArgs[4];
+            float standOff=Mathf.Abs(gunStation.x-((Vector3)Get(memory,"Position")).x);
+            Check(gunReachable && standOff>=192f && standOff<((TankChaingun)body.weapon).projectile.life*450f,
+                "the ceiling fallback selects a clear machinegun lane within native projectile range");
+            Place(gunStation); body.facingDirection=gunStation.x<vehiclePoint.x?1:-1;
+            body.transform.localScale=new Vector3(-body.facingDirection,1f,1f); body.actionState=ActionState.Idle; Set(body,"turnFrame",0);
+            TankChaingun gun=(TankChaingun)body.weapon; Set(gun,"fireDelay",0f); Set(gun,"fireIndex",0); Set(gun,"fire",false); gun.frame=0;
+            Set(plan,"Burst",false); Set(plan,"PendingFire",false); Set(plan,"NextBurst",0f);
+            memory=Sense(); Replan(memory); plan=Plan();
+            Check((bool)Get(plan,"Burst") && (bool)Get(plan,"PendingFire"),"safe fallback starts the native full burst only after reaching its station");
+            Entry(body,"RunAI"); Check(gun.IsFiring(),"native RunAI accepts the fallback burst request");
+
+            Set(hero,"pilottedUnit",null); Bounds vehicleBounds=(Bounds)Call(boss,"BodyBounds",vehicle);
+            Vector3 heroCenter=new Vector3(vehicleBounds.max.x+47f,vehicleBounds.center.y,0f);
+            hero.SetPosition(heroCenter-Vector3.up*(hero.height*0.5f));
+            Check((bool)Call(control,"ShouldKeepVehicleTarget",vehicle,hero),"exiting the vehicle within 47 pixels keeps its target lock");
+            heroCenter.x=vehicleBounds.max.x+48f; hero.SetPosition(heroCenter-Vector3.up*(hero.height*0.5f));
+            Check((bool)Call(control,"ShouldKeepVehicleTarget",vehicle,hero),"exiting the vehicle at 48 pixels keeps its target lock");
+            memory=Sense(); Replan(memory); plan=Plan();
+            Check((Unit)Get(plan,"VehicleTarget")==vehicle,"the attack plan retains its vehicle target at 48 pixels");
+            heroCenter.x=vehicleBounds.max.x+48.1f; hero.SetPosition(heroCenter-Vector3.up*(hero.height*0.5f));
+            Check(!(bool)Call(control,"ShouldKeepVehicleTarget",vehicle,hero),"the vehicle target lock releases just beyond 48 pixels");
+            memory=Sense(); Replan(memory); plan=Plan();
+            Check((Unit)Get(plan,"VehicleTarget")==null,"leaving the vehicle beyond 48 pixels clears its retained attack target");
+
+            if(roof!=null)roof.SetActive(false); Physics.SyncTransforms(); Place(site);
+            TankChaingun sourceGun=(TankChaingun)body.weapon; Set(body,"playerNum",-1);
+            returned=(Projectile)UnityEngine.Object.Instantiate(sourceGun.projectile,site+new Vector3(-80f,body.height*0.5f,0f),Quaternion.identity); fixtures.Add(returned.gameObject);
+            returned.enabled=true; returned.playerNum=-1; returned.xI=300f; returned.yI=0f; returned.life=1f;
+            Set(returned,"firedBy",sourceGun); returned.SetXY(returned.transform);
+            Call(control,"TrackMachinegunProjectile",returned);
+            returned.playerNum=5; Set(returned,"firedBy",null); Call(control,"CompleteMachinegunProjectile",returned);
+            Map.RegisterProjectile(returned);
+            Check((bool)Call(control,"ReturnedMachinegunThreat",body,returned),"an enemy TankChaingun rebound remains identifiable after native reflection clears firedBy");
+            returned.xI=-300f;
+            Check(!(bool)Call(control,"ReturnedMachinegunThreat",body,returned),"a reflected machinegun bullet moving away is not treated as incoming");
+            returned.xI=300f; memory=Sense(); Replan(memory); plan=Plan();
+            Check((bool)Call(control,"IncomingProjectile",body) && (bool)Get(plan,"Evading"),"the returning machinegun bullet enters the aircraft evasion plan");
+
+            performer=MakeDesperabro(site+new Vector3(152f,-12f,0f));
+            bandmate=MakeDesperabro(site+new Vector3(360f,20f,0f));
+            HeroController.players[0].character=performer; hero=performer;
+            Set(performer,"campaBro",bandmate); Set(performer,"isSerenading",false);
+            Vector3 musician=new Vector3(body.X+200f+body.width-1f,body.Y+body.height*0.5f+3f,0f);
+            Check((bool)Call(control,"ActiveSerenadeWithinRange",body,true,musician) && !(bool)Call(control,"ActiveSerenadeWithinRange",body,false,musician),
+                "the active serenade hold follows the native 200-by-64-pixel control area");
+            Check((bool)Call(control,"HasRecoveryBand",0,false,bandmate,null) && !(bool)Call(control,"HasRecoveryBand",0,true,bandmate,null) &&
+                !(bool)Call(control,"HasRecoveryBand",1,false,bandmate,null),
+                "only living same-player band members after serenading enable player reacquisition");
+
+            memory=Sense(); Replan(memory); Set(performer,"isSerenading",true);
+            Call(control,"Update",body,memory);
+            Check(!((IDictionary)GetStatic(control,"Plans")).Contains(body) && (bool)Call(control,"SerenadeAffects",body),
+                "an active native serenade yields the aircraft to the dance control state");
+            Map.MakeMooksDance(performer.X,performer.Y,200f,64f,0.2f);
+            Set(performer,"isSerenading",false);
+            Map.BlindUnits(performer.playerNum,performer.X,performer.Y,200f,9f);
+            float blind=(float)Get(body,"stunTime");
+            object blindedMemory=Call(boss,"Observe",body); Call(control,"Update",body,blindedMemory);
+            Check(blind>=9f && !gun.enabled && blindedMemory==null && !((IDictionary)GetStatic(control,"Plans")).Contains(body) &&
+                Mathf.Approximately((float)Get(body,"stunTime"),blind),
+                "native serenade completion blinds and disarms the aircraft for the full nine seconds");
+            Set(body,"stunTime",0f); body.weapon.enabled=true; ai.enabled=true; body.actionState=ActionState.Idle;
+            nativeNpc=MakeEnemy("Mook",site+new Vector3(64f,0f,0f)); Set(nativeNpc,"playerNum",-1);
+            Call(boss,"Reset"); memory=Sense();
+            Check((bool)Call(control,"HasBandmateRecovery",body) && !(bool)Get(memory,"Npc") && (int)Get(memory,"Player")==0,
+                "after serenading, a living CAMPA/QUINO keeps the real player ahead of a nearby native NPC target");
+            hero.SetPosition(site+new Vector3(360f,-12f,0f));
+            wall=new GameObject("KopterRegression.BandmateRecoveryWall"); fixtures.Add(wall); wall.layer=LayerMask.NameToLayer("Ground");
+            wall.transform.position=site+new Vector3(180f,64f,0f); wall.AddComponent<BoxCollider>().size=new Vector3(24f,160f,8f); Physics.SyncTransforms();
+            memory=Sense(); Replan(memory); plan=Plan();
+            Check((int)Get(memory,"Player")==0 && !(bool)Get(memory,"Visible") && (bool)Get(plan,"Detouring") && ((IList)Get(plan,"Route")).Count>0,
+                "the aircraft resumes an enhanced detour to the player while the bandmate remains alive");
+            ScriptContext.Logger("PASS "+passed+" vehicle and Desperabro follow-up checks; loaded="+typeof(Plugin).Assembly.GetName().Version);
+        }
+        finally
+        {
+            HeroController.players[0].character=originalCharacter; hero=originalHero;
+            Set(hero,"pilottedUnit",priorPilot); hero.SetPosition(heroPosition); Set(body,"playerNum",bodyPlayer);
+            if(returned!=null && Map.projectiles!=null)Map.projectiles.Remove(returned);
+            if(roof!=null)roof.SetActive(false);
+            if(wall!=null)wall.SetActive(false);
+            if(body!=null && body.weapon!=null)body.weapon.enabled=true;
+            if(ai!=null)ai.enabled=true;
+            Call(boss,"Reset"); Physics.SyncTransforms();
+        }
     }
     private static void FocusChecks()
     {
@@ -421,10 +564,10 @@ public static class KopterTacticsRegression
         Vector3 target=site+Vector3.up*16f;
         Bounds bounds=(Bounds)Call(boss,"BodyBounds",body);
         settings.KopterCloseRetreatDistance=0f;
-        Check((Vector3)Call(control,"KeepDistance",body,target,bounds)==target,
+        Check((Vector3)Call(control,"KeepDistanceForPlan",body,target,bounds,null)==target,
             "zero close-range distance allows the player to approach without retreat");
         settings.KopterCloseRetreatDistance=128f;
-        Vector3 retreat=(Vector3)Call(control,"KeepDistance",body,target,bounds);
+        Vector3 retreat=(Vector3)Call(control,"KeepDistanceForPlan",body,target,bounds,null);
         Check(retreat!=target && retreat.x<body.X,
             "configured close-range distance triggers a clear side retreat");
 
@@ -581,11 +724,11 @@ public static class KopterTacticsRegression
         Set(plan,"Sweep",0); Replan(memory); float old=(float)Get(plan,"SweepY");
         hero.SetPosition(hero.transform.position+Vector3.up*28f); memory=Sense(); Replan(memory);
         Check((float)Get(plan,"SweepY")>old+20f,"preheat changes its interception height after a new jump");
-        object[] shot=new object[]{gun,0}; bool valid=(bool)Call(control,"Shot",shot);
-        Check(!valid && (int)shot[1]==1,"invalid vertical shot consumes a slot without spawning a useless bullet");
+        int beforeShots=Map.projectiles.Count(p=>p!=null && p.firedBy==gun);object[] shot=new object[]{0};Entry(gun,"FireWeapon",shot);
+        Check((int)shot[0]==1 && Map.projectiles.Count(p=>p!=null && p.firedBy==gun)==beforeShots+1,"vertical misalignment still creates the native projectile");
         hero.SetPosition(new Vector3(body.X-120f,hero.Y,0)); memory=Sense(); Replan(memory); Input();
-        Check((int)Get(gun,"fireIndex")==limit && gun.frame>=spins*gun.chaingunFiringFrameCount,"overtaken pass enters native spin-down before finishing obsolete fire");
-        FinishBurst(gun); Check(Mathf.Approximately((float)Get(gun,"fireDelay"),settings.KopterAttackCooldown),"aborted pass preserves the configured post-burst cooldown");
+        Check((int)Get(gun,"fireIndex")<limit && gun.IsFiring(),"overtaken pass keeps the native burst running");
+        FinishBurst(gun); Check(Mathf.Approximately((float)Get(gun,"fireDelay"),settings.KopterAttackCooldown),"completed pass preserves the configured post-burst cooldown");
         Check(gun.chaingunFiringWindupSpins==spins && gun.chainGunFireLimit==limit && gun.bulletSpreadYI==spread,"native windup, shot count and projectile spread parameters remain intact");
         ScriptContext.Logger("PASS "+passed+" attack checks; loaded="+typeof(Plugin).Assembly.GetName().Version);
     }
@@ -714,10 +857,40 @@ public static class KopterTacticsRegression
         Check(!(bool)Call(control,"Clear",body,site,site+Vector3.right*32f,Call(boss,"BodyBounds",body)),"escape permission never allows entering a new wall");
         ScriptContext.Logger("PASS "+passed+" stuck checks; loaded="+typeof(Plugin).Assembly.GetName().Version);
     }
+    private static void NarrowChecks()
+    {
+        Entry(settings,"Set",EnemyId.Terrorkopter,Enhancement.Attack,false);
+        Entry(settings,"Set",EnemyId.Terrorkopter,Enhancement.Evasion,false);
+        Bounds bounds=(Bounds)Call(boss,"BodyBounds",body);
+        GameObject floor=new GameObject("KopterRegression.NarrowFloor");fixtures.Add(floor);floor.layer=LayerMask.NameToLayer("Ground");
+        floor.transform.position=site+Vector3.down*26f;floor.AddComponent<BoxCollider>().size=new Vector3(256,16,64);Physics.SyncTransforms();
+        Check((bool)Call(control,"Clear",body,site,site+Vector3.down*8f,bounds),"narrow floor leaves an 8px descent clear");
+        Check(!(bool)Call(control,"Clear",body,site,site+Vector3.down*16f,bounds),"same floor blocks the former 16px descent candidate");
+        object memory=Sense();Replan(memory);object plan=Plan();
+        Vector3 goal=(Vector3)Call(control,"Steer",body,site,site+Vector3.down*16f,bounds,plan,32f);
+        Check(goal.y<site.y-3f && goal.y>=site.y-8.1f,"steering chooses the feasible small descent instead of staying still");
+        Set(plan,"Goal",goal);Set(plan,"NextPlan",Time.time+100f);
+        for(int tick=0;tick<80;tick++)
+        {
+            Set(body,"t",0.02f);Set(ai,"t",0.02f);Entry(body,"RunAI");Entry(body,"RunInput");Entry(body,"RunAnimations");Entry(body,"RunMovement");Physics.SyncTransforms();Entry(body,"RunStanding");
+        }
+        ScriptContext.Logger("narrow descent="+(body.transform.position-site));
+        Check(body.Y<site.y-3f && body.Y>site.y-12f,"native movement uses the small clearance without crossing the floor");
+        UnityEngine.Object.DestroyImmediate(floor);Physics.SyncTransforms();Place(site);body.xI=body.yI=0f;
+        Entry(settings,"Set",EnemyId.Terrorkopter,Enhancement.Evasion,true);
+        GameObject crateObj=new GameObject("KopterRegression.DestroyedCrate");fixtures.Add(crateObj);
+        Block crate=crateObj.AddComponent<Block>();crate.enabled=true;crate.flamable=true;crate.destroyed=true;crate.burnTime=8f;
+        crate.SetXY(site.x-64f,site.y);crateObj.transform.position=site+Vector3.left*64f;
+        Call(typeof(Plugin).Assembly.GetType("EnemyAIEnhancement.SkillThreats"),"Register",crate);
+        hero.SetPosition(site+new Vector3(-400,-12,0));Call(control,"Forget",body);Replan(Sense());Set(Plan(),"NextFlank",Time.time+100f);
+        for(int tick=0;tick<220;tick++)Tick();
+        Check(body.X<site.x-160f,"destroyed burning crate no longer freezes a clear pursuit lane");
+        ScriptContext.Logger("PASS "+passed+" narrow clearance checks; loaded="+typeof(Plugin).Assembly.GetName().Version);
+    }
     private static void CooldownChecks(object memory)
     {
         Check(new Settings().KopterAttackCooldown==0.35f, "missing cooldown setting defaults to 0.35 seconds");
-        Check(new Settings().KopterAttackDistance==152f, "missing attack distance keeps the current 152-pixel default");
+        Check(new Settings().KopterAttackDistance==56f, "missing attack distance uses the 56-pixel default");
         Check(new Settings().KopterCloseRetreatDistance==0f, "close-range retreat is disabled by default");
         settings.KopterAttackDistance=216f;
         Check(Mathf.Approximately((float)Call(control,"AttackDistance"),216f), "custom attack distance reaches the flight planner");
@@ -783,12 +956,19 @@ public static class KopterTacticsRegression
         naturalProjectiles=new HashSet<Projectile>(UnityEngine.Object.FindObjectsOfType<Projectile>());
         naturalGrenades=new HashSet<Grenade>(UnityEngine.Object.FindObjectsOfType<Grenade>());
         nativeShots=nativeEvasiveShots=0;
+        nativeShotTimes.Clear();
+        if(naturalBurst)
+        {
+            naturalSavedSettings=(Settings)GetStatic(typeof(Plugin),"Settings");settings=new Settings();Entry(settings,"InitializeEnemies");
+            settings.KopterWarmupTime=0.15f;settings.KopterAttackCooldown=0.35f;settings.KopterAttackDistance=72f;
+            Entry(settings,"SetValue",EnemyId.Terrorkopter,Enhancement.ResponseTime,0f);SetStatic(typeof(Plugin),"Settings",settings);
+        }
         shotProbe=new Harmony("EnemyAIEnhancement.KopterRegression.Shots");
-        shotProbe.Patch(AccessTools.Method(typeof(Projectile),"Fire"),postfix:new HarmonyMethod(typeof(KopterTacticsRegression),"CountShot"));
+        shotProbe.Patch(AccessTools.Method(typeof(Projectile),"Fire",null,null),null,new HarmonyMethod(AccessTools.Method(typeof(KopterTacticsRegression),"CountShot",null,null)),null,null);
         if(naturalRider)
         {
             riderCrushed=false; riderDamage="none";
-            shotProbe.Patch(AccessTools.Method(typeof(Mook),"Damage"),postfix:new HarmonyMethod(typeof(KopterTacticsRegression),"RiderDamage"));
+            shotProbe.Patch(AccessTools.Method(typeof(Mook),"Damage",null,null),null,new HarmonyMethod(AccessTools.Method(typeof(KopterTacticsRegression),"RiderDamage",null,null)),null,null);
         }
         if(!naturalBurt) hero.enabled=false;
         hero.health=500; hero.fire=hero.special=false; hero.xI=hero.yI=0f;
@@ -823,10 +1003,16 @@ public static class KopterTacticsRegression
         private Vector3 burtFirstEvadePosition;
         private float riderStartY, riderPeak, riderSpeed;
         private bool riderPulled;
+        private int burstRound, burstShots, burstLimit;
+        private bool burstWatching;
+        private float burstBegan, burstEnded=-100f;
+        private Vector3 burstPosition;
+        private GameObject burstCover;
         private void Start(){began=Time.time;}
         private void Update()
         {
             float elapsed=Time.time-began;
+            if(naturalBurst){Burst(elapsed);return;}
             if(naturalBurt){BurtSkill(elapsed);return;}
             if(naturalStuck){Stuck(elapsed);return;}
             if(naturalRider){Rider(elapsed);return;}
@@ -862,7 +1048,7 @@ public static class KopterTacticsRegression
             {
                 outside |= !SortOfFollow.IsItSortOfVisible(body.X,body.Y,160f,128f);
                 reached |= Mathf.Abs(body.Y-hero.Y)<64f && Mathf.Abs(body.X-hero.X)<260f;
-                attacked |= body.fire || body.special || body.weapon.IsFiring(); samples++;
+                attacked |= (bool)Get(body,"fire") || (bool)Get(body,"special") || body.weapon.IsFiring(); samples++;
                 naturalResult="natural elapsed="+elapsed.ToString("F1")+" aircraft="+body.transform.position+" hero="+hero.transform.position+" active="+body.enabled+"/"+ai.enabled+" senseAge="+(memory==null?-1:Time.time-(float)Get(memory,"TrackedAt"))+" outside="+outside+" reached="+reached+" attack="+attacked+" platform="+sampledPlatform;
             }
             if(elapsed>=120f)
@@ -870,6 +1056,48 @@ public static class KopterTacticsRegression
                 bool pass=moved && (naturalPlatform?sampledPlatform:outside) && reached && attacked && body.enabled && ai.enabled;
                 naturalResult=(pass?"PASS ":"FAIL ")+naturalResult+" samples="+samples; ScriptContext.Logger(naturalResult); CleanupNatural();
             }
+        }
+        private void Burst(float elapsed)
+        {
+            TankChaingun gun=(TankChaingun)body.weapon;
+            if(!burstWatching && gun.IsFiring())
+            {
+                burstWatching=true;burstShots=nativeShots;burstLimit=gun.chainGunFireLimit;burstBegan=Time.time;burstPosition=body.transform.position;
+                if(burstRound>0 && Time.time-burstEnded<settings.KopterAttackCooldown-0.06f){EndBurst(false,"post-burst cooldown was skipped");return;}
+                if(burstRound==2)
+                {
+                    burstCover=new GameObject("KopterRegression.BurstCover");fixtures.Add(burstCover);burstCover.layer=LayerMask.NameToLayer("Ground");
+                    burstCover.transform.position=body.transform.position+new Vector3(body.facingDirection*112f,0,0);burstCover.AddComponent<BoxCollider>().size=new Vector3(8,160,64);Physics.SyncTransforms();
+                }
+            }
+            if(burstWatching)
+            {
+                float age=Time.time-burstBegan;
+                // Only the disabled player's controlled trajectory changes; the gun and aircraft use normal Update.
+                float y=burstPosition.y-12f+(burstRound==0?80f:burstRound==1?-80f:0f);
+                hero.SetPosition(new Vector3(burstPosition.x+(burstRound==1?-120f:152f),y,0));
+                hero.xI=0f;hero.yI=burstRound==0?180f:burstRound==1?-270f:0f;
+                if(!gun.IsFiring() && gun.frame==0)
+                {
+                    int actual=nativeShots-burstShots;float movement=Vector3.Distance(body.transform.position,burstPosition);
+                    float interval=actual>1?(nativeShotTimes[nativeShots-1]-nativeShotTimes[burstShots])/(actual-1):0f;
+                    float first=actual>0?nativeShotTimes[burstShots]-burstBegan:-1f;
+                    ScriptContext.Logger("BURST round="+burstRound+" native="+actual+" configured="+burstLimit+" movement="+movement.ToString("F2")+" first="+first.ToString("F3")+" interval="+interval.ToString("F3")+" total="+age.ToString("F3")+" cooldown="+Get(gun,"fireDelay"));
+                    if(actual!=burstLimit || movement<=1f || Mathf.Abs(interval-0.07f)>0.04f || age>3f || Mathf.Abs((float)Get(gun,"fireDelay")-settings.KopterAttackCooldown)>0.1f)
+                    {EndBurst(false,"incomplete burst, absent flight or changed native timing");return;}
+                    burstEnded=Time.time;burstRound++;burstWatching=false;
+                    if(burstCover!=null){UnityEngine.Object.DestroyImmediate(burstCover);burstCover=null;Physics.SyncTransforms();}
+                    if(burstRound==3){EndBurst(true,"three complete moving bursts: high target, falling/crossed target, temporary cover");return;}
+                    hero.xI=hero.yI=0f;hero.SetPosition(new Vector3(body.X+body.facingDirection*152f,((Vector3)Call(control,"Muzzle",body)).y-8f,0));
+                }
+            }
+            naturalResult="moving full bursts elapsed="+elapsed.ToString("F1")+" completed="+burstRound+" native="+nativeShots;
+            if(elapsed>=20f)EndBurst(false,"bounded 20-second sample did not complete three bursts");
+        }
+        private void EndBurst(bool pass,string reason)
+        {
+            naturalResult=(pass?"PASS ":"FAIL ")+reason+" completed="+burstRound+" actualProjectiles="+nativeShots;
+            ScriptContext.Logger(naturalResult);CleanupNatural();
         }
         private void Stuck(float elapsed)
         {
@@ -1005,7 +1233,9 @@ public static class KopterTacticsRegression
     private static void CleanupNatural()
     {
         if(!naturalActive)return; naturalActive=false;
+        naturalBurst=false;
         if(shotProbe!=null){shotProbe.UnpatchAll(shotProbe.Id);shotProbe=null;}
+        if(naturalSavedSettings!=null){SetStatic(typeof(Plugin),"Settings",naturalSavedSettings);naturalSavedSettings=null;}
         if(priorHero!=null){HeroController.players[0].character=priorHero;if(hero!=null)UnityEngine.Object.DestroyImmediate(hero.gameObject);hero=priorHero;priorHero=null;}
         if(hero!=null){hero.invulnerable=savedInvulnerable;Set(hero,"_invulnerableTime",savedInvulnerableTime);}
         if(hero!=null){Set(hero,"groundTransform",null);hero.health=savedHealth;hero.enabled=savedEnabled;hero.transform.localScale=savedScale;hero.SetPosition(savedPosition);hero.fire=hero.special=false;hero.xI=hero.yI=0f;if(naturalBurt){hero.SpecialAmmo=savedSpecialAmmo;HeroController.SetSpecialAmmo(0,savedSpecialAmmo);}}
@@ -1026,13 +1256,14 @@ public static class KopterTacticsRegression
     private static void CountShot(Projectile __instance)
     {
         if(body==null || __instance.firedBy!=body.weapon)return;
-        nativeShots++;object plan=Plan();if(plan!=null && (bool)Get(plan,"Evading"))nativeEvasiveShots++;
+        nativeShotTimes.Add(Time.time);nativeShots++;object plan=Plan();if(plan!=null && (bool)Get(plan,"Evading"))nativeEvasiveShots++;
     }
     private static object Sense(){ object memory=((IDictionary)GetStatic(boss,"Observations"))[body]; if(memory!=null)Set(memory,"NextSense",0f); Physics.SyncTransforms(); return Call(boss,"Observe",body); }
     private static void Replan(object memory){ object plan=Plan(); if(plan==null){ Call(control,"Update",body,memory); plan=Plan(); } Set(plan,"NextPlan",0f); Call(control,"Update",body,memory); }
     private static object Plan(){return ((IDictionary)GetStatic(control,"Plans"))[body];}
     private static bool[] Input(){object[] args=Enumerable.Repeat((object)false,11).ToArray(); Entry(ai,"GetInput",args);return args.Cast<bool>().ToArray();}
-    private static void Tick(float velocity=float.NaN)
+    private static void Tick(){Tick(float.NaN);}
+    private static void Tick(float velocity)
     {
         Set(body,"t",0.02f); Set(ai,"t",0.02f); Set(Plan(),"NextPlan",0f); Set(Plan(),"NextRoute",0f);
         object memory=((IDictionary)GetStatic(boss,"Observations"))[body]; Set(memory,"NextSense",0f);
@@ -1047,10 +1278,14 @@ public static class KopterTacticsRegression
     }
     private static void Place(Vector3 p){body.SetXY(p.x,p.y);body.transform.position=p;body.weapon.SetXY(body.weapon.transform);}
     private static void Owners(PID owner){foreach(NetworkObject component in body.GetComponentsInChildren<NetworkObject>(true))component.SetOwner(owner);}
-    private static object Call(Type type,string name,params object[] args){return AccessTools.Method(type,name).Invoke(null,args);}
-    private static object Entry(object value,string name,params object[] args){return AccessTools.Method(value.GetType(),name).Invoke(value,args);}
+    private static object Call(Type type,string name,params object[] args){return AccessTools.Method(type,name,null,null).Invoke(null,args);}
+    private static object Entry(object value,string name,params object[] args){return AccessTools.Method(value.GetType(),name,null,null).Invoke(value,args);}
     private static object Get(object value,string name){return AccessTools.Field(value.GetType(),name).GetValue(value);}
-    private static void Set(object value,string name,object arg){AccessTools.Field(value.GetType(),name).SetValue(value,arg);}
+    private static void Set(object value,string name,object arg)
+    {
+        if(name=="playerNum" && value is Unit){((Unit)value).playerNum=(int)arg;return;}
+        AccessTools.Field(value.GetType(),name).SetValue(value,arg);
+    }
     private static object GetStatic(Type type,string name){return AccessTools.Field(type,name).GetValue(null);}
     private static void SetStatic(Type type,string name,object arg){AccessTools.Field(type,name).SetValue(null,arg);}
     private static void Check(bool value,string name){if(!value)throw new Exception("FAIL "+name);passed++;ScriptContext.Logger("PASS "+name);}

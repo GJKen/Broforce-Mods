@@ -16,6 +16,8 @@ namespace EnemyAIEnhancement
         internal int Sweep, Cycles, Facing, Flags, Side, FlankStage;
         internal bool Burst, PendingFire, Evading, Flanking, Detouring, Approaching;
         internal TestVanDammeAnim Rider;
+        internal Unit VehicleTarget;
+        internal int VehiclePlayer = -1;
     }
 
     internal struct KopterThreat
@@ -43,7 +45,11 @@ namespace EnemyAIEnhancement
         private static readonly FieldInfo fireCounter = AccessTools.Field(typeof(TankWeapon), "fireCounter");
         private static readonly FieldInfo fireIndex = AccessTools.Field(typeof(TankWeapon), "fireIndex");
         private static readonly FieldInfo frameRate = AccessTools.Field(typeof(TankChaingun), "chaingunFrameRate");
-        private static readonly FieldInfo windDown = AccessTools.Field(typeof(TankChaingun), "windDownCount");
+        private static readonly FieldInfo serenading = AccessTools.Field(typeof(Desperabro), "isSerenading");
+        private static readonly FieldInfo campaBro = AccessTools.Field(typeof(Desperabro), "campaBro");
+        private static readonly FieldInfo quinoBro = AccessTools.Field(typeof(Desperabro), "quinoBro");
+        private static readonly HashSet<Projectile> machinegunCandidates = new HashSet<Projectile>();
+        private static readonly HashSet<Projectile> returnedMachinegunBullets = new HashSet<Projectile>();
 
         private static bool Finishing(TankChaingun gun)
         { return (int)fireIndex.GetValue(gun) >= gun.chainGunFireLimit; }
@@ -112,35 +118,6 @@ namespace EnemyAIEnhancement
             return predicted;
         }
 
-        private static void FinishPass(TankChaingun gun)
-        {
-            if (!gun.IsFiring() || Finishing(gun)) return;
-            // Enter the existing native spin-down; StopFiring alone leaves its
-            // animation frame and shot index stranded for the next burst.
-            fireIndex.SetValue(gun, gun.chainGunFireLimit); windDown.SetValue(gun, 0);
-            gun.frame = Mathf.Max(gun.frame, gun.chaingunFiringFrameCount * gun.chaingunFiringWindupSpins);
-        }
-
-        internal static bool Shot(TankChaingun gun, ref int index)
-        {
-            Mookopter body = gun.GetComponentInParent<Mookopter>(); KopterPlan plan;
-            if (body == null || !BossController.Applicable(body) || !Plugin.Settings.Has(body, Enhancement.Attack) ||
-                !Plans.TryGetValue(body, out plan)) return true;
-            Vector3 aim = plan.Aim;
-            if (BossController.Owns(body) && (plan.Flags & 32) == 0)
-            {
-                BossObservation memory = BossController.Observe(body);
-                if (memory != null) aim = Intercept(body, memory, 0f);
-            }
-            Vector3 muzzle = Muzzle(body);
-            float tolerance = 12f + Mathf.Abs(aim.x - muzzle.x) / 450f * gun.bulletSpreadYI * 0.5f;
-            if ((plan.Flags & 16) == 0 && (aim.x - muzzle.x) * body.facingDirection > 0f &&
-                Mathf.Abs(aim.y + 8f - muzzle.y) <= tolerance &&
-                Lane(body, Position(body), aim.x)) return true;
-            index++; // Consume this native shot slot, retaining normal spin-down.
-            return false;
-        }
-
         internal static void BeginWarmup(TankWeapon weapon)
         {
             TankChaingun gun = weapon as TankChaingun;
@@ -179,6 +156,7 @@ namespace EnemyAIEnhancement
         {
             if (memory == null || memory.Npc || !Active(body) || !body.GetComponent<MookopterPolyAI>().enabled)
             { Forget(body); return; }
+            if (SerenadeAffects(body)) { Forget(body); return; }
             if (!BossController.Owns(body)) return;
             MookopterPolyAI ai = body.GetComponent<MookopterPolyAI>();
             if (ai.mentalState != MentalState.Alerted)
@@ -211,14 +189,139 @@ namespace EnemyAIEnhancement
         }
 
         private static Vector3 Position(BroforceObject body) { return new Vector3(body.X, body.Y, 0f); }
+        internal static Unit PilotedVehicle(TestVanDammeAnim hero)
+        {
+            if (hero == null) return null;
+            Unit vehicle = hero.GetPilottedUnit();
+            return vehicle != null && vehicle.enabled && vehicle.gameObject.activeInHierarchy && vehicle.health > 0 ? vehicle : null;
+        }
+        internal static bool HasPilotedTarget(Mookopter body)
+        {
+            for (int i = 0; i < 4; i++)
+                if (Targets.Available(body.playerNum, i) && PilotedVehicle(HeroController.players[i].character) != null) return true;
+            return false;
+        }
+        internal static Vector3 VehiclePoint(Unit vehicle)
+        { return new Vector3(vehicle.X, vehicle.Y + vehicle.height * 0.5f, 0f); }
+        internal static bool ShouldKeepVehicleTarget(Unit vehicle, TestVanDammeAnim hero)
+        {
+            if (vehicle == null || hero == null || !vehicle.gameObject.activeInHierarchy || vehicle.health <= 0) return false;
+            if (PilotedVehicle(hero) == vehicle) return true;
+            Bounds bounds = BossController.BodyBounds(vehicle);
+            Vector3 point = Position(hero) + Vector3.up * (hero.height * 0.5f);
+            point.z = bounds.center.z;
+            return Vector3.Distance(point, bounds.ClosestPoint(point)) <= 48f;
+        }
+        internal static bool HasRecoveryBand(int player, bool isSerenading, Unit campa, Unit quino)
+        {
+            if (isSerenading) return false;
+            return Bandmate(campa, player) || Bandmate(quino, player);
+        }
+        private static bool Bandmate(Unit unit, int player)
+        { return unit != null && unit.health > 0 && unit.playerNum == player && unit.gameObject.activeInHierarchy; }
+        internal static bool HasBandmateRecovery(Mookopter body)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (!Targets.Available(body.playerNum, i)) continue;
+                Desperabro performer = HeroController.players[i].character as Desperabro;
+                if (performer == null) continue;
+                bool playing = (bool)serenading.GetValue(performer);
+                if (HasRecoveryBand(performer.playerNum, playing,
+                    (Unit)campaBro.GetValue(performer), (Unit)quinoBro.GetValue(performer))) return true;
+            }
+            return false;
+        }
+        internal static bool InSerenadeRange(Mookopter body, Vector3 performer)
+        {
+            Vector3 target = new Vector3(body.X, body.Y + body.height * 0.5f + 3f, 0f);
+            return Mathf.Abs(body.X - performer.x) < 200f + body.width &&
+                Mathf.Abs(target.y - performer.y) < 64f + body.height;
+        }
+        internal static bool ActiveSerenadeWithinRange(Mookopter body, bool isSerenading, Vector3 performer)
+        { return isSerenading && InSerenadeRange(body, performer); }
+        internal static bool SerenadeAffects(Mookopter body)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (!Targets.Available(body.playerNum, i)) continue;
+                Desperabro performer = HeroController.players[i].character as Desperabro;
+                if (performer != null && ActiveSerenadeWithinRange(body, (bool)serenading.GetValue(performer),
+                    new Vector3(performer.X, performer.Y, 0f))) return true;
+            }
+            return false;
+        }
+        private static void TrackVehicleTarget(Mookopter body, BossObservation memory, KopterPlan plan)
+        {
+            if (memory.Player < 0)
+            { plan.VehicleTarget = null; plan.VehiclePlayer = -1; memory.Vehicle = null; return; }
+            TestVanDammeAnim hero = HeroController.players[memory.Player] == null ? null : HeroController.players[memory.Player].character;
+            Unit driven = PilotedVehicle(hero);
+            if (driven != null)
+            { plan.VehicleTarget = driven; plan.VehiclePlayer = memory.Player; }
+            else if (plan.VehiclePlayer != memory.Player || !ShouldKeepVehicleTarget(plan.VehicleTarget, hero))
+            { plan.VehicleTarget = null; plan.VehiclePlayer = -1; }
+            Unit vehicle = plan.VehicleTarget;
+            if (vehicle == null) { memory.Vehicle = null; return; }
+            memory.Vehicle = vehicle;
+            memory.Position = VehiclePoint(vehicle);
+            memory.Velocity = Vector3.ClampMagnitude(new Vector3(vehicle.xI, vehicle.yI, 0f), 240f);
+            float prediction = Plugin.Settings.Has(body, Enhancement.AimPrediction)
+                ? Plugin.Settings.Value(body, Enhancement.AimPrediction) : 0f;
+            memory.Aim = memory.Position + Vector3.ClampMagnitude(memory.Velocity * 0.3f, prediction);
+            memory.Visible = BossController.Sight(body, Position(body), memory.Position) || Sees(body, memory.Position);
+            if (memory.Visible) memory.SeenAt = Time.time;
+        }
+        internal static bool ReturnedMachinegunThreat(Mookopter body, Projectile projectile)
+        {
+            if (body == null || projectile == null || projectile.playerNum != 5 || projectile.damage <= 0 ||
+                projectile.firedBy != null || !returnedMachinegunBullets.Contains(projectile)) return false;
+            Vector3 velocity = new Vector3(projectile.xI, projectile.yI, 0f);
+            Vector3 towardAircraft = new Vector3(body.X - projectile.X, body.Y + body.height * 0.5f - projectile.Y, 0f);
+            return velocity.sqrMagnitude > 1f && Vector3.Dot(velocity, towardAircraft) > 0f;
+        }
+        internal static void TrackMachinegunProjectile(Projectile projectile)
+        {
+            if (projectile == null || projectile.playerNum >= 0) return;
+            TankChaingun gun = projectile.firedBy as TankChaingun;
+            Tank source = gun == null ? null : gun.GetComponentInParent<Tank>();
+            if (source != null && source.playerNum < 0) machinegunCandidates.Add(projectile);
+        }
+        internal static void CompleteMachinegunProjectile(Projectile projectile)
+        {
+            if ((object)projectile == null) return;
+            bool candidate = machinegunCandidates.Remove(projectile);
+            if (projectile == null) { returnedMachinegunBullets.Remove(projectile); return; }
+            if (candidate && projectile.playerNum == 5 && projectile.firedBy == null)
+                returnedMachinegunBullets.Add(projectile);
+            if (projectile.playerNum != 5 || !projectile.enabled || !projectile.gameObject.activeInHierarchy)
+                returnedMachinegunBullets.Remove(projectile);
+        }
+        private static void PruneMachinegunProjectiles()
+        {
+            List<Projectile> stale = null;
+            foreach (Projectile projectile in returnedMachinegunBullets)
+                if (projectile == null || !projectile.enabled || !projectile.gameObject.activeInHierarchy || projectile.playerNum != 5)
+                {
+                    if (stale == null) stale = new List<Projectile>();
+                    stale.Add(projectile);
+                }
+            if (stale != null) foreach (Projectile projectile in stale) returnedMachinegunBullets.Remove(projectile);
+        }
+        private static bool Threatening(Mookopter body, Projectile projectile)
+        { return Hostile(body, projectile.playerNum) || ReturnedMachinegunThreat(body, projectile); }
         internal static bool IncomingProjectile(Mookopter body)
         {
-            if (!Plugin.Settings.Has(body, Enhancement.Evasion) || Map.projectiles == null) return false;
+            if (!Plugin.Settings.Has(body, Enhancement.Evasion)) return false;
+            // Actual attack windows and armed corpses remain urgent without a living target.
+            PlayerSkillThreats.Gather(body);
+            if (PlayerSkillThreats.Clearance(BossController.BodyBounds(body)) < 32f) return true;
+            if (Map.projectiles == null) return false;
             Bounds danger = BossController.BodyBounds(body);
             foreach (Projectile projectile in ThreatProjectiles())
             {
                 if (projectile == null || !projectile.enabled || !projectile.gameObject.activeInHierarchy || projectile.life <= 0f || projectile.damage <= 0 ||
-                    !Hostile(body, projectile.playerNum)) continue;
+                    !Threatening(body, projectile)) continue;
                 BulletGuidedRobrocop guided = projectile as BulletGuidedRobrocop;
                 if (guided != null && guided.targetUnits != null && guided.targetUnits.Contains(body) &&
                     Vector3.SqrMagnitude(Position(projectile) - new Vector3(danger.center.x, danger.center.y, 0f)) < 320f * 320f) return true;
@@ -275,8 +378,50 @@ namespace EnemyAIEnhancement
             return Mathf.Abs(landing - target) <= 48f && BossController.Sight(body, Position(body), memory.Position);
         }
 
+        internal static float VehicleStandOff(Mookopter body)
+        { return Mathf.Min(Mathf.Max(192f, AttackDistance() + 96f), ((TankChaingun)body.weapon).projectile.life * 450f - 32f); }
+        internal static bool TryVehicleBombStation(Mookopter body, BossObservation memory, KopterPlan plan, Bounds bounds, out Vector3 station)
+        {
+            station = Position(body);
+            if (plan.VehicleTarget == null) return false;
+            Bounds vehicle = BossController.BodyBounds(plan.VehicleTarget);
+            station = new Vector3(vehicle.center.x, vehicle.max.y + 72f, 0f);
+            float drop = station.y + 3f - memory.Position.y;
+            if (drop < 32f || drop > 224f || !ValidPoint(station)) return false;
+            Vector3 start = Position(body);
+            if (Clear(body, start, station, bounds)) { plan.Route.Clear(); plan.Detouring = false; return true; }
+            if (Vector3.Distance(station, plan.RouteAim) > 64f) plan.Route.Clear();
+            if (plan.Route.Count == 0 && Time.time >= plan.NextRoute) plan.NextRoute = Time.time;
+            Route(body, start, station, bounds, plan);
+            return plan.Route.Count > 0 && Vector3.Distance(plan.RouteEnd, station) < 12f;
+        }
+        internal static bool TryVehicleGunStation(Mookopter body, BossObservation memory, KopterPlan plan, Bounds bounds, out Vector3 station)
+        {
+            station = Position(body);
+            if (plan.VehicleTarget == null) return false;
+            Vector3 start = Position(body); float best = float.PositiveInfinity;
+            float y = memory.Aim.y + 8f - (Muzzle(body).y - body.Y);
+            float distance = VehicleStandOff(body);
+            int preferred = plan.Side == 0 ? -plan.Facing : plan.Side;
+            foreach (int side in new[] { preferred, -preferred })
+            {
+                Vector3 candidate = new Vector3(memory.Aim.x + side * distance, y, 0f);
+                if (!ValidPoint(candidate) || !Lane(body, candidate, memory.Aim.x)) continue;
+                float score = Vector3.Distance(start, candidate) + Risk(bounds, candidate - start) * 40f + (side == preferred ? 0f : 24f);
+                if (score < best) { best = score; station = candidate; }
+            }
+            return !float.IsPositiveInfinity(best);
+        }
+
+        private static void BeginBurst(KopterPlan plan, int sweep, float sweepY)
+        {
+            plan.Sweep = sweep; plan.SweepY = sweepY; plan.Burst = true; plan.BurstAt = Time.time;
+            plan.Cycles++; plan.PendingFire = true;
+        }
+
         private static void Decide(Mookopter body, BossObservation memory, KopterPlan plan)
         {
+            TrackVehicleTarget(body, memory, plan);
             Vector3 start = Position(body);
             Bounds bounds = BossController.BodyBounds(body);
             TankChaingun weapon = (TankChaingun)body.weapon;
@@ -286,6 +431,15 @@ namespace EnemyAIEnhancement
             plan.Flags = 0; plan.Evading = false;
             plan.Aim = memory.Player >= 0 ? memory.Aim : start;
             bool attack = Plugin.Settings.Has(body, Enhancement.Attack), pursuit = Plugin.Settings.Has(body, Enhancement.Pursuit);
+            bool vehicleTarget = plan.VehicleTarget != null;
+            bool vehicleBombApproach = false; Vector3 bombStation = start;
+            if (vehicleTarget && attack && !plan.Burst && !body.weapon.IsFiring())
+            {
+                bool bombNow = Bomb(body, memory);
+                bool reachable = TryVehicleBombStation(body, memory, plan, bounds, out bombStation);
+                vehicleBombApproach = bombNow || reachable;
+                if (!reachable) bombStation = start;
+            }
             Vector3 desired = start;
             if (!pursuit || plan.Burst || body.weapon.IsFiring() || Mathf.Abs(memory.Velocity.x) > 48f ||
                 Vector3.Distance(memory.Position, plan.ApproachTarget) > 64f) plan.Approaching = false;
@@ -307,14 +461,11 @@ namespace EnemyAIEnhancement
                 { plan.Side = -plan.Facing; plan.NextFlank = Time.time + 4f; }
                 if (!plan.Flanking && !plan.Approaching && !plan.Detouring && Mathf.Abs(separation) > 64f && Mathf.Sign(separation) == plan.Side)
                 { plan.Side = -(int)Mathf.Sign(separation); plan.NextFlank = Time.time + 4f; }
-                if (pursuit) desired = new Vector3(plan.Aim.x + plan.Side * AttackDistance(), level, 0f);
+                if (pursuit) desired = new Vector3(plan.Aim.x + plan.Side * (attack && vehicleTarget ? VehicleStandOff(body) : AttackDistance()), level, 0f);
                 if (plan.Approaching) desired = plan.Approach;
+                if (vehicleBombApproach) desired = bombStation;
                 if (plan.Burst && !body.weapon.IsFiring() && Time.time - plan.BurstAt > 0.3f)
                 { plan.Burst = false; plan.NextBurst = Time.time; }
-                if (attack && body.weapon.IsFiring() && !Finishing(weapon) &&
-                    (!memory.Visible || (memory.Position.x - start.x) * body.facingDirection < -64f ||
-                    Mathf.Abs(memory.Position.x - start.x) > 360f || !Lane(body, start, memory.Position.x)))
-                    plan.Flags |= 16;
                 if (attack && memory.Visible)
                 {
                     if (plan.Burst || body.weapon.IsFiring())
@@ -325,51 +476,72 @@ namespace EnemyAIEnhancement
                         bool spinning = gun.frame < warmup;
                         Vector3 intercept = Intercept(body, memory, ShotDelay(gun) + 0.2f);
                         float phase = spinning ? 0f : Mathf.Clamp01((gun.frame - warmup) / (float)(gun.chaingunFiringFrameCount * Mathf.Max(1, gun.chainGunFireLimit - 1)));
-                        desired.x = pursuit ? plan.Aim.x + plan.Side * AttackDistance() : start.x;
+                        desired.x = pursuit ? plan.Aim.x + plan.Side * (vehicleTarget ? VehicleStandOff(body) : AttackDistance()) : start.x;
                         desired.y = Finishing(gun) ? level : intercept.y + 8f - gunOffset + plan.Sweep * Mathf.Lerp(14f, -14f, phase);
                         plan.SweepY = desired.y;
                         plan.Aim = Intercept(body, memory, 0f);
                     }
+                    else if (vehicleBombApproach)
+                    {
+                        desired = bombStation;
+                        if (Bomb(body, memory)) plan.Flags |= 2;
+                    }
                     else if (Time.time >= plan.NextBurst && (float)fireDelay.GetValue(body.weapon) <= 0f && !plan.Flanking)
                     {
-                        Vector3 station; int sweep;
-                        if (Station(body, memory, plan, bounds, pursuit, out station, out sweep))
+                        if (vehicleTarget)
                         {
-                            desired = station;
-                            // Keep the terrain-selected firing side during its
-                            // approach instead of switching back to the other
-                            // pursuit goal and repeatedly discarding A*.
-                            if (pursuit && !plan.Flanking && Mathf.Abs(memory.Velocity.x) <= 48f)
+                            Vector3 station;
+                            if (TryVehicleGunStation(body, memory, plan, bounds, out station))
                             {
-                                plan.Side = (int)Mathf.Sign(station.x - memory.Aim.x);
-                                plan.Approach = station; plan.ApproachTarget = memory.Position; plan.Approaching = true;
+                                desired = station; plan.Flanking = plan.Approaching = false;
+                                float wait = ShotDelay(weapon), forward = (plan.Aim.x - Muzzle(body).x) * body.facingDirection;
+                                if (Mathf.Abs(start.x - station.x) <= 32f && forward > 64f && forward < 440f &&
+                                    Mathf.Abs(start.y - station.y) <= 6f + 48f * wait && body.CanFire() && Clear(body, start, station, bounds))
+                                {
+                                    BeginBurst(plan, 0, start.y);
+                                }
                             }
-                            float wait = ShotDelay(weapon), forward = (plan.Aim.x - body.X) * body.facingDirection;
-                            if (forward > 64f && forward < 280f && Mathf.Abs(start.y - station.y) <= 6f + 48f * wait &&
-                                body.CanFire() && Clear(body, start, station, bounds))
+                        }
+                        else
+                        {
+                            Vector3 station; int sweep;
+                            if (Station(body, memory, plan, bounds, pursuit, out station, out sweep))
                             {
-                                plan.Sweep = sweep; plan.SweepY = start.y; plan.Burst = true; plan.BurstAt = Time.time;
-                                plan.Cycles++; plan.PendingFire = true;
+                                desired = station;
+                                // Keep the terrain-selected firing side during its
+                                // approach instead of switching back to the other
+                                // pursuit goal and repeatedly discarding A*.
+                                if (pursuit && !plan.Flanking && Mathf.Abs(memory.Velocity.x) <= 48f)
+                                {
+                                    plan.Side = (int)Mathf.Sign(station.x - memory.Aim.x);
+                                    plan.Approach = station; plan.ApproachTarget = memory.Position; plan.Approaching = true;
+                                }
+                                float wait = ShotDelay(weapon), forward = (plan.Aim.x - body.X) * body.facingDirection;
+                                if (forward > 64f && forward < 280f && Mathf.Abs(start.y - station.y) <= 6f + 48f * wait &&
+                                    body.CanFire() && Clear(body, start, station, bounds))
+                                {
+                                    BeginBurst(plan, sweep, start.y);
+                                }
                             }
                         }
                     }
-                    if (Bomb(body, memory)) plan.Flags |= 2;
+                    if (Bomb(body, memory) && (!vehicleTarget || vehicleBombApproach || plan.Burst || body.weapon.IsFiring())) plan.Flags |= 2;
                 }
             }
             else { plan.Burst = false; plan.Facing = body.facingDirection; }
             if (Mathf.Abs(memory.Velocity.x) > 48f)
             { plan.Flanking = false; plan.NextFlank = Time.time + 4f; }
-            if (pursuit && memory.Visible && !plan.Approaching && !plan.Burst && !body.weapon.IsFiring())
+            if (pursuit && memory.Visible && !vehicleTarget && !plan.Approaching && !plan.Burst && !body.weapon.IsFiring())
                 desired = Flank(body, memory, plan, desired, level, bounds);
             // Lead the moving attack station to offset the native spring's lag;
             // the gun's aim and projectile behavior remain independent.
             if (pursuit) desired.x += memory.Velocity.x * 0.3f;
-            desired = KeepDistance(body, desired, bounds);
+            desired = KeepDistanceForPlan(body, desired, bounds, plan);
             desired = Route(body, start, desired, bounds, plan);
             plan.Goal = Steer(body, start, desired, bounds, plan, pursuit ? 64f : 32f);
             // A clear local firing opportunity can preheat during an evasive move
             // or a flank; reaching the full ideal station is not a prerequisite.
-            if (attack && memory.Visible && !plan.Burst && !weapon.IsFiring() &&
+            if (attack && memory.Visible && !vehicleTarget && !plan.Burst && !weapon.IsFiring() &&
                 Time.time >= plan.NextBurst && (float)fireDelay.GetValue(weapon) <= 0f && body.CanFire())
             {
                 Vector3 intercept = Intercept(body, memory, ShotDelay(weapon));
@@ -522,6 +694,7 @@ namespace EnemyAIEnhancement
 
         private static void Gather(Mookopter body, Bounds bounds)
         {
+            PruneMachinegunProjectiles();
             threats.Clear();
             PlayerSkillThreats.Areas.Clear();
             if (!Plugin.Settings.Has(body, Enhancement.Evasion)) return;
@@ -529,7 +702,7 @@ namespace EnemyAIEnhancement
             Vector3 center = bounds.center; center.z = 0f;
             foreach (Projectile p in ThreatProjectiles())
             {
-                if (p == null || !p.enabled || !p.gameObject.activeInHierarchy || p.damage <= 0 || !Hostile(body, p.playerNum) || p.life <= 0f ||
+                if (p == null || !p.enabled || !p.gameObject.activeInHierarchy || p.damage <= 0 || !Threatening(body, p) || p.life <= 0f ||
                     Vector3.SqrMagnitude(Position(p) - center) > 450f * 450f) continue;
                 Vector3 end = Position(p) + new Vector3(p.xI, p.yI, 0f) * Mathf.Min(0.45f, p.life);
                 BulletGuidedRobrocop guided = p as BulletGuidedRobrocop;
@@ -593,20 +766,22 @@ namespace EnemyAIEnhancement
             float currentRisk = Risk(bounds, Vector3.zero), best = float.PositiveInfinity;
             Vector3 chosen = start;
             // Continuous distance rewards escaping a lane even before the whole hull is clear.
-            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+            for (int y = -2; y <= 2; y++) for (int x = -1; x <= 1; x++)
             {
-                Vector3 step = new Vector3(x * 32f, y * (currentRisk > 0.5f ? 32f : 16f));
+                float height = Mathf.Abs(y) == 1 ? 8f : currentRisk > 0.5f ? 32f : 16f;
+                Vector3 step = new Vector3(x * 32f, Mathf.Sign(y) * height);
+                if (y == 0) step.y = 0f;
                 if (currentRisk < 0.5f)
                 {
                     if (x != 0) step.x = x * Mathf.Min(reach, Mathf.Abs(desired.x - start.x));
-                    if (y != 0) step.y = y * Mathf.Min(16f, Mathf.Abs(desired.y - start.y));
+                    if (y != 0) step.y = Mathf.Sign(y) * Mathf.Min(height, Mathf.Abs(desired.y - start.y));
                 }
                 Vector3 candidate = start + step;
                 if (!Clear(body, start, candidate, bounds)) continue;
                 Vector3 drift = new Vector3(body.xI, body.yI, 0f) * 0.12f;
                 float risk = Risk(bounds, step * 0.7f + drift);
                 float score = Vector3.Distance(candidate, desired) + risk * 100f;
-                if (Plugin.Settings.Has(body, Enhancement.Attack) && (plan.Burst || body.weapon.IsFiring()) && (plan.Flags & 16) == 0)
+                if (Plugin.Settings.Has(body, Enhancement.Attack) && (plan.Burst || body.weapon.IsFiring()))
                     score += Mathf.Min(48f, Mathf.Max(0f, Mathf.Abs(plan.Aim.y + 8f - Muzzle(body).y - step.y) - 12f));
                 if (Time.time < plan.EvadeUntil && currentRisk > 0.5f) score -= Vector3.Dot(step.normalized, plan.Escape) * 16f;
                 if (score < best) { best = score; chosen = candidate; }
@@ -641,7 +816,6 @@ namespace EnemyAIEnhancement
             special4 = (plan.Facing == body.facingDirection || body.weapon.IsFiring()) &&
                 (left && body.facingDirection > 0 || right && body.facingDirection < 0);
             fire = plan.PendingFire; plan.PendingFire = false;
-            if ((plan.Flags & 16) != 0) FinishPass((TankChaingun)body.weapon);
             special1 = (plan.Flags & 2) != 0;
             return true;
         }
@@ -682,7 +856,19 @@ namespace EnemyAIEnhancement
                 value.x >= 0f && value.y >= 0f && value.x <= Map.Width * 16f && value.y <= Map.Height * 16f;
         }
         internal static void Forget(Mookopter body) { if (body != null) Plans.Remove(body); }
-        internal static void Reset() { Plans.Clear(); threats.Clear(); }
+        internal static void Reset() { Plans.Clear(); threats.Clear(); machinegunCandidates.Clear(); returnedMachinegunBullets.Clear(); }
+    }
+    [HarmonyPatch(typeof(Projectile), "RunProjectile")]
+    internal static class KopterMachinegunProjectileTracking
+    {
+        private static void Prefix(Projectile __instance) { KopterController.TrackMachinegunProjectile(__instance); }
+        private static void Postfix(Projectile __instance) { KopterController.CompleteMachinegunProjectile(__instance); }
+    }
+    [HarmonyPatch(typeof(Projectile), "CheckSpawnPoint")]
+    internal static class KopterMachinegunSpawnTracking
+    {
+        private static void Prefix(Projectile __instance) { KopterController.TrackMachinegunProjectile(__instance); }
+        private static void Postfix(Projectile __instance) { KopterController.CompleteMachinegunProjectile(__instance); }
     }
     [HarmonyPatch(typeof(TankChaingun), "ChangeChaingunFrame")]
     internal static class KopterBurstCooldown
@@ -693,11 +879,6 @@ namespace EnemyAIEnhancement
     internal static class KopterWarmup
     {
         private static void Postfix(TankWeapon __instance) { KopterController.BeginWarmup(__instance); }
-    }
-    [HarmonyPatch(typeof(TankChaingun), "FireWeapon")]
-    internal static class KopterShotWindow
-    {
-        private static bool Prefix(TankChaingun __instance, ref int index) { return KopterController.Shot(__instance, ref index); }
     }
     [HarmonyPatch(typeof(DisableWhenOffCamera), "Update")]
     internal static class KopterKeepAwake
