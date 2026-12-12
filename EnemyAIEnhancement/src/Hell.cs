@@ -34,18 +34,18 @@ namespace EnemyAIEnhancement
             {
                 Vector2 position = HeroController.GetPlayerPosition(target);
                 float elapsed = now - memory.SeenAt;
-                if (elapsed >= 0.05f && elapsed <= 0.6f && memory.Player == target)
+                if (elapsed >= 0.05f && elapsed <= ResponseInterval(mook) + 0.1f && memory.Player == target)
                     memory.VisibleVelocity = Vector2.ClampMagnitude((position - memory.LastSeen) / elapsed, 120f);
                 else if (elapsed > 0.6f || memory.Player != target) memory.VisibleVelocity = Vector2.zero;
                 // Sampled visible positions only; no velocity/position reads after sight is lost.
                 if (now >= memory.NextSense)
                 {
                     memory.LastSeen = position; memory.SeenAt = now; memory.Player = target;
-                    memory.NextSense = now + SenseInterval;
+                    memory.NextSense = now + ResponseInterval(mook);
                 }
                 seenPlayer = target;
             }
-            else if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > MemorySeconds)
+            else if (MemoryExpired(mook, memory, now))
             {
                 memory.Player = -1; memory.Plan = Plan.None; seenPlayer = -10;
                 ai.SetMentalState(MentalState.Suspicious); ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.3f);
@@ -53,19 +53,19 @@ namespace EnemyAIEnhancement
             }
             counter += Mathf.Clamp(Time.deltaTime, 0f, 0.033334f);
             Vector2 difference = memory.LastSeen - new Vector2(mook.X, mook.Y);
-            Vector2 intercept = memory.LastSeen + Vector2.ClampMagnitude(memory.VisibleVelocity * 0.2f, 24f);
+            Vector2 intercept = memory.LastSeen + (visible && Plugin.Settings.Has(mook, Enhancement.AttackPrediction) ? Vector2.ClampMagnitude(memory.VisibleVelocity * 0.2f, Plugin.Settings.Value(mook, Enhancement.AttackPrediction)) : Vector2.zero);
             Vector3 dive = new Vector3(intercept.x - mook.X, intercept.y - mook.Y, 0f);
             bool clearDive = !Physics.SphereCast(new Ray(new Vector3(mook.X, mook.Y + 8f, 0f), dive.normalized),
                 Mathf.Max(2f, mook.HalfWidth), Mathf.Max(0f, dive.magnitude - 12f), Map.groundLayer | Map.fragileLayer);
-            if (visible && clearDive && ((counter >= 0.6f && difference.y <= -32f && Mathf.Abs(difference.x) <= 192f) || counter >= ai.maxDiveDelay))
+            if (visible && Plugin.Settings.Has(mook, Enhancement.Attack) && clearDive && ((difference.y <= -32f && Mathf.Abs(difference.x) <= 192f) || counter >= ai.maxDiveDelay))
             {
                 memory.Plan = Plan.Attack;
                 mook.StartDiving(new Vector3(intercept.x, intercept.y, 0f), seenPlayer, -1f);
                 return true;
             }
             memory.Plan = Plan.Search;
-            if (!Plugin.Settings.PursueTargets) return true;
-            float x = Mathf.Clamp(memory.LastSeen.x, (memory.AnchorColumn - PursuitTiles) * 16f, (memory.AnchorColumn + PursuitTiles) * 16f);
+            if (!Plugin.Settings.Has(mook, Enhancement.Pursuit)) return !visible || Plugin.Settings.Has(mook, Enhancement.Attack);
+            float x = Mathf.Clamp(memory.LastSeen.x, (memory.AnchorColumn - PursuitTiles(mook)) * 16f, (memory.AnchorColumn + PursuitTiles(mook)) * 16f);
             float y = Mathf.Min(memory.LastSeen.y + 64f, mook.CalculateCeilingHeight() - 24f);
             float dx = Mathf.Clamp(x - mook.X, -16f, 16f), dy = Mathf.Clamp(y - mook.Y, -16f, 16f);
             if (!SoulAirSpace(mook, dx, dy))

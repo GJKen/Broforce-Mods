@@ -20,7 +20,7 @@ namespace EnemyAIEnhancement
 
         internal static bool PrepareScoutAlert(ScoutAI ai, Mook mook)
         {
-            if (!ScoutCanDecide(ai, mook) || ai.mentalState == MentalState.Alerted ||
+            if (!ScoutCanDecide(ai, mook) || !Plugin.Settings.Has(mook, Enhancement.EscapeRoute) || ai.mentalState == MentalState.Alerted ||
                 ai.mentalState == MentalState.Panicking || ai.mentalState == MentalState.Attracted) return false;
             // Let the original FullyAlert build its complete warning/escape/door sequence.
             scoutPoint.SetValue(ai, null);
@@ -47,7 +47,7 @@ namespace EnemyAIEnhancement
         internal static ScoutMookInterestPoint SelectScoutPoint(int column, int row, ScoutAI ai)
         {
             Mook mook = ai.GetComponent<Mook>();
-            if (!ScoutCanDecide(ai, mook)) return Map.GetNearestMookInterestPoint(column, row);
+            if (!ScoutCanDecide(ai, mook) || !Plugin.Settings.Has(mook, Enhancement.EscapeRoute)) return Map.GetNearestMookInterestPoint(column, row);
             PathAgent agent = ai.GetComponent<PathAgent>();
             if (agent == null) return null;
             GridPoint from = Map.GetGridPoint(mook.transform.position);
@@ -80,7 +80,7 @@ namespace EnemyAIEnhancement
 
         internal static void RefreshScout(ScoutAI ai, Mook mook)
         {
-            if (!ScoutCanDecide(ai, mook) || !ai.IsAlerted()) { memories.Remove(ai); return; }
+            if (!ScoutCanDecide(ai, mook) || !Plugin.Settings.Has(mook, Enhancement.EscapeReplan) || !ai.IsAlerted()) { memories.Remove(ai); return; }
             ActionObject follow = ai.actionQueue.Find(delegate(ActionObject a) { return a.type == EnemyActionType.FollowPath; });
             // Never interrupt the committed UseSpecial2 / ReachDoor / post-door actions.
             if (follow == null) { memories.Remove(ai); return; }
@@ -120,7 +120,7 @@ namespace EnemyAIEnhancement
 
         internal static void SyncScout(PolymorphicAI ai, Mook mook)
         {
-            if (!Plugin.Enabled || mook == null || Kind(ai, mook) != EnemyKind.Scout || ai.IsMine) return;
+            if (!Plugin.Enabled || !Plugin.Settings.Any(mook) || mook == null || Kind(ai, mook) != EnemyKind.Scout || ai.IsMine) return;
             PathAgent agent = ai.GetComponent<PathAgent>();
             ActionObject follow = ai.actionQueue.Find(delegate(ActionObject a) { return a.type == EnemyActionType.FollowPath; });
             if (agent != null && agent.CurrentPath != null && follow != null && agent.CurrentPath.TargetPoint != follow.gridPoint)

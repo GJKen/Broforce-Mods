@@ -1,25 +1,23 @@
 # Enemy AI Enhancement
 
-Broforce敌人AI增强插件，版本 **0.19.5**。改善敌人的目标记忆、安全追击、站位、兵种战术，以及载具、蠕虫和首领的决策机会。武器、伤害、剧情及已提交的攻击阶段继续使用原生流程。
+> [English](README.en.md)
+
+Broforce 敌人 AI 增强插件，版本 **0.23.2**。改善目标记忆、追击、攻击位置和威胁应对，并按敌人分别保存设置。恐怖直升机能在移动中完成原生机枪连射；Boss 血条可在本端单独配置。
 
 ## 安装
 
-需要Steam版Broforce和Unity Mod Manager（UMM）。
+需要 Steam 版 Broforce 和 Unity Mod Manager（UMM）。在 r2modman 的 Broforce 配置中安装 UMM，通过 **Settings → Profile → Import local mod** 导入本 ZIP，然后使用 **Start modded** 启动。
 
-在r2modman中选择Broforce，为所用配置安装UMM，然后通过 Settings → Profile → Import local mod 导入本ZIP，使用 Start modded 启动。
+手动安装时先退出游戏，再将 ZIP 中的 UMM/Mods/EnemyAIEnhancement 整个目录复制到当前配置的 UMM/Mods/ 目录。确保 DLL 与 Info.json 保持在同一目录。
 
-手动安装时，先退出游戏，将ZIP内的 `UMM/Mods/EnemyAIEnhancement` 整个目录复制到所用配置的 `UMM/Mods/` 下。DLL和Info.json应位于同一层，不要把ZIP外层目录一并放入Mods。
+## 更新与设置
 
-更新时保留已有 `Settings.xml`。从旧名称EnemyAIMultiplayer升级时移除旧DLL，只启用一份EnemyAIEnhancement，无需替换游戏程序集。
+更新时保留已有的 Settings.xml。从旧名称 EnemyAIMultiplayer 升级时，移除旧 DLL，并只启用一份 Id 为 EnemyAIEnhancement 的插件。
 
-## 设置与联机
+UMM 面板可逐个设置敌人，也可按分类批量调整适用数值；各敌人的开关仍然独立。Boss HUD 只影响本端显示。联机各端应安装相同版本并使用一致的 AI 设置。
 
-UMM面板提供目标记忆、追击和手雷避险三个独立开关。默认记忆最后可见位置6秒，追击边界为出生锚点左右16格。
+## 范围
 
-联机各端安装相同版本并使用一致设置。增强决策只由实际拥有端执行；Workshop世界中的部分特殊召唤、接触伤害和效果回放需要配套CustomMapMultiplayer修复。此前功能矩阵使用EAI0.19.4、CMM0.5.6/世界协议25；0.19.5目标生命周期修复另在CMM0.5.12组合中验证。CMM不包含在本ZIP中。
+已检查的66项敌人菜单中，59项有 AI 增强、3项只有血量倍数、4项保留原生或外部控制。该数量代表实现范围，不代表每个项目都完成了所有地图、攻击阶段和联机组合的验收。
 
-## 范围与限制
-
-当前实现覆盖已检查的66项敌人菜单中的59项，其余7项不适用。实现覆盖不等于每项都通过全部方向和自然阶段的联机验证；Mega榴弹阶段采用受控准备，自然阶段入口、部分晚加入、混装及长会话仍有未验范围。
-
-完整使用说明与验证边界见 [GitHub项目说明](https://github.com/GJKen/Broforce-Mods/blob/main/EnemyAIEnhancement/README.md)，反馈问题请使用 [仓库Issues](https://github.com/GJKen/Broforce-Mods/issues)。
+完整的[中文项目说明](https://github.com/GJKen/Broforce-Mods/blob/main/EnemyAIEnhancement/README.md)、[英文项目说明](https://github.com/GJKen/Broforce-Mods/blob/main/EnemyAIEnhancement/README.en.md)及[验证边界](https://github.com/GJKen/Broforce-Mods/blob/main/EnemyAIEnhancement/docs/VALIDATION.md)可在线查看。部分 Workshop 地图效果还依赖不包含在本 ZIP 中的 CustomMapMultiplayer 修复。

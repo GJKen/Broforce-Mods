@@ -1,0 +1,78 @@
+# Development and synchronization
+
+> [中文](DEVELOPMENT.md)
+
+This guide describes the 0.23.2 implementation. Installation and build commands are in the [user guide](../README.en.md); supported entries and evidence limits are in [validation notes](VALIDATION.en.md).
+
+## Reading order
+
+- Per-enemy settings and migration
+- Ownership, eligibility, and target selection
+- Native actions, Terrorkopter decisions, and skill threats
+- Synchronization, lifecycle, and native phases
+- Health, Boss HUD, and source map
+
+## Per-enemy settings
+
+`EnemyOptions.cs` registers 59 supported AI enemy IDs and the enhancements applicable to each. `Settings.Enemies` stores disabled feature bits, health multipliers, and tuning values by enemy ID. Category tabs are for navigation and bulk editing; variants that share an AI class retain separate settings. Runtime identification checks the expected unit, AI, and variant before applying a feature. Turning off all applicable enhancements returns later decisions to native AI.
+
+Older category-wide and generic switches are migrated only when `EnemySettingsVersion` indicates an old settings file. After migration, the versioned per-enemy entries are authoritative, and initialization does not turn previously disabled features back on. Health scaling is separate from AI switches. Tuning defaults, ranges, and steps are centralized in `EnemyTuning`; unsaved values use the current default. Movement speed scales native autonomous movement and does not alter projectile speed or weapon cooldowns.
+
+The UMM screen builds each enemy page from its applicable feature set. Category bulk values update the applicable enemies while preserving individual enable/disable states. Numeric fields accept decimal values within the declared limits. Changes save after interaction completes and reset the local enhanced plan; a committed native attack or cooldown remains in its existing phase.
+
+## Ownership and eligibility
+
+Ground AI enhancements require a supported unit/AI pairing and the local side to own both the unit and relevant AI. Bosses and armed vehicles also check ownership of the weapon component they are about to use. Player-controlled units, scripted phases, editors, dead units, level transitions, and protected native phases are left to their native handlers. An unsupported subclass is not treated as an infantry unit merely because it inherits from a shared type.
+
+Target selection validates that a player character exists, is active and alive, is hostile, and is not hidden before checking range, facing, and line of sight. An empty character slot during rescue or server assignment is not a valid combat target. When an enemy instead selects a valid NPC through its native query, EAI leaves that target and its native combat behavior intact.
+
+## Observation, actions, and network behavior
+
+Most enemies use periodic sensing and retain only the last position they actually observed. Applicable commanders can share limited direct observations with same-owner allies; relayed information does not refresh its age or propagate again. Pursuit uses native action queues and the enemy's existing path agent. Partial or dynamically fabricated paths are not treated as valid routes.
+
+Enhanced decisions run on the owning side. Ground movement and attacks are submitted through native actions, then synchronized through the game's existing action and state flow. Worms, vehicles, and bosses use narrow, feature-specific messages for selected observations or targets when their native phase allows them. Mirrors continue to run native AI and consume the supported synchronized state; they do not independently create an enhanced plan.
+
+EAI does not provide host-authoritative configuration distribution or a complete version handshake. Online peers should install the same EAI version and use consistent settings. Some Workshop-world summons, contact effects, and effect playback depend on separate CustomMapMultiplayer fixes. The mod does not promise compatibility for every mixture of old, new, or missing clients.
+
+## Terrorkopter control
+
+`Kopter.cs` plans pursuit, firing positions, obstacle routes, and evasions for the supported Terrorkopter. After its configured discovery condition finds a living hostile player, it can keep updating that target through occlusion, off-screen movement, and the normal memory timeout. It releases a dead, invalid, or cloaked target. Its own update can remain awake off-screen while an eligible threat or target requires control.
+
+The planner checks a candidate route against the aircraft's individual body colliders, ground probes, and map bounds. It can leave an existing wall-corner overlap only along a segment that reduces that overlap; it still rejects new collisions, deeper overlap, and map exits. Ground clearance is sampled along the route so the aircraft can move off a platform before descending. Native movement and collision checks remain active.
+
+The horizontal gun's shot direction and weapon settings remain native. The planner estimates an intercept using remaining warm-up, projectile travel, and body response; it can warm up near a valid firing position and adjust height during a burst. Once a native burst begins, EAI does not advance the weapon's shot index or force the burst to end because aim, visibility, distance, or target side changes. Native firing emits the configured number of bullets and runs the retract animation. The aircraft keeps moving during this sequence. The added post-burst cooldown starts after native retraction completes; a value of zero does not turn off attacks.
+
+The stand-off distance controls the desired machine-gun position. Close-range retreat is a separate optional pursuit behavior. Warm-up affects time to the first shot, while native shot count, later shot spacing, spread, and retraction remain unchanged. `ResponseTime` adds delay to enhanced planning and observation; it does not represent a universal native reaction time. A detected urgent projectile can prompt an earlier replan.
+
+Threat scores consider incoming projectile paths, grenades, native damage areas, and supported sustained effects. Real grenades retain their native damage radius; prediction rays are weighted below already existing projectiles. Evasion chooses a body-clear route and does not itself deal damage. Effective firing and bombing opportunities can remain active while the aircraft evades.
+
+## Skill-threat collection
+
+`SkillThreats.cs` observes native damage-range queries and retains their real queried bounds briefly for the next plan. It also reads supported spread grids, return zones, live burning blocks, dangerous devices, and timed melee movement. It excludes destroyed blocks whose native burn logic has stopped, and reads actual countdown fields such as `specialAttackDashTime` and `airdashTime` instead of treating a `dashTime` start timestamp as a continuing attack.
+
+Predabro's self-destruct is tracked as a separate hazard after death, even if the player slot is cleared or reused. The escape check uses the native 133-pixel damage circle; the 150-pixel outer range is knockback only. The hazard ends when the explosion completes or the source object is removed. Its visual effect does not extend the damage window. `PlayerSkillThreats.cs` adds exact pixel-mask bounds for Aquabro's four supported skills, whose damage does not use the public projectile or grenade collections.
+
+The shared collector preserves native query results, damage, and ownership. Some custom attacks expose a readable rectangle; others are observed through their actual native overlap query. A public query cannot expose an area before the game calls it, so recognition is not a guarantee against a skill's first hit. Ground enemies use their existing retreat entry points, while the Terrorkopter uses its own route scoring.
+
+## Health and Boss HUD
+
+The health patch applies a configured multiplier once, after the outermost native `Start` completes. It skips heroes and invalid/dead units, and supported destructible weapon parts inherit the parent enemy's setting. Existing damaged units are not healed or rescaled.
+
+`BossHealthStyle` stores local appearance and visibility settings. `BossHealthDisplay` tracks each boss's spawn, damage, and healing triggers, then draws and lays out the bars using the current delay and visible-count limit. Settings support Automatic, Always, and Hidden modes; independent triggers; a 1–60-second duration; up to 20 visible bars; 1–4 bars per row; row stretching; screen offsets; dimensions; borders; text, outline, shadow, fill, and damage colors. The in-game HUD and settings preview share their layout calculations. Boss HUD settings are local and are saved independently from AI plan resets.
+
+## Source map
+
+| Files | Responsibility |
+| --- | --- |
+| [`Plugin.cs`](../src/Plugin.cs), [`Patches.cs`](../src/Patches.cs) | UMM lifecycle, Harmony setup, and action observation |
+| [`EnemyOptions.cs`](../src/EnemyOptions.cs), [`EnemySettings.cs`](../src/EnemySettings.cs) | Enemy catalogue, feature applicability, values, and settings migration |
+| [`Controller.cs`](../src/Controller.cs), [`Aggressive.cs`](../src/Aggressive.cs), [`Targets.cs`](../src/Targets.cs) | Unit identification, target eligibility, memory, sensing, and ground pursuit |
+| [`Specialists.cs`](../src/Specialists.cs), [`ChargeAndBurst.cs`](../src/ChargeAndBurst.cs) | Ranged, shield, burst, and detonation behavior |
+| [`Kopter.cs`](../src/Kopter.cs), [`KopterRider.cs`](../src/KopterRider.cs) | Terrorkopter routes, combat, threat response, and rotor trap |
+| [`SkillThreats.cs`](../src/SkillThreats.cs), [`PlayerSkillThreats.cs`](../src/PlayerSkillThreats.cs) | Shared native threat geometry and supported custom skill masks |
+| [`Health.cs`](../src/Health.cs) | Per-enemy health scaling and eligible child weapons |
+| [`BossHealthStyle.cs`](../src/BossHealthStyle.cs), [`BossHealthDisplay.cs`](../src/BossHealthDisplay.cs), [`SettingsUI.BossHealth.cs`](../src/SettingsUI.BossHealth.cs) | Local boss bars, layout, preview, and appearance settings |
+| [`SettingsUI.cs`](../src/SettingsUI.cs), [`SettingsUiText.cs`](../src/SettingsUiText.cs) | Enemy pages, bulk editing, numeric controls, and localization |
+| [`Vehicles.cs`](../src/Vehicles.cs), [`Transports.cs`](../src/Transports.cs), [`Worms.cs`](../src/Worms.cs), [`Bosses.cs`](../src/Bosses.cs) | Native-phase-aware vehicle, transport, worm, and boss decisions |
+
+After a change, run the smallest relevant regression and update the [validation record](VALIDATION.en.md) with the actual sample and its limits. A controlled call, native method count, or one shared-type sample should not be described as complete natural multiplayer coverage.

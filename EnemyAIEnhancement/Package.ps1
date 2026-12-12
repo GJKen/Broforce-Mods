@@ -11,6 +11,7 @@ if ($manifest.version_number -ne $info.Version) {
 $packageFiles = @(
     'manifest.json',
     'README.md',
+    'README.en.md',
     'icon.png',
     'UMM/Mods/EnemyAIEnhancement/EnemyAIEnhancement.dll',
     'UMM/Mods/EnemyAIEnhancement/Info.json'

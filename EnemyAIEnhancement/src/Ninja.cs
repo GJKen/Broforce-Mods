@@ -39,7 +39,7 @@ namespace EnemyAIEnhancement
 
         internal static bool AcceptNinjaReveal(PolymorphicAI ai, Mook mook, PID sender)
         {
-            if (!Plugin.Enabled || mook == null || mook.GetType() != typeof(MookNinja) || ai.GetType() != typeof(MookNinjaAI) ||
+            if (!Plugin.Enabled || !Plugin.Settings.Any(mook) || mook == null || mook.GetType() != typeof(MookNinja) || ai.GetType() != typeof(MookNinjaAI) ||
                 ai.IsMine || mook.IsMine || mook.health <= 0 || mook.playerNum >= 0 || mook.beingControlledByTriggerAction ||
                 sender == null || sender != (ai.Owner == PID.TargetServer ? PID.ServerID : ai.Owner) ||
                 sender != (mook.Owner == PID.TargetServer ? PID.ServerID : mook.Owner) || ai.IsRevealed()) return false;

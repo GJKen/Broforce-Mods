@@ -47,7 +47,7 @@ namespace EnemyAIEnhancement
 
         internal static bool Applicable(AlienMinibossSandWorm worm)
         {
-            return Plugin.Enabled && Exact(worm) && worm.enabled && worm.gameObject.activeInHierarchy && !Map.isEditing &&
+            return Plugin.Enabled && Plugin.Settings.Any(worm) && Exact(worm) && worm.enabled && worm.gameObject.activeInHierarchy && !Map.isEditing &&
                 worm.health > 0 && worm.actionState != ActionState.Dead && worm.playerNum < 0 && !worm.IsHero &&
                 !worm.beingControlledByTriggerAction && !worm.IsIncapacitated();
         }
@@ -95,7 +95,7 @@ namespace EnemyAIEnhancement
             }
             float now = Time.time;
             if (now < memory.NextSense) return memory.Aim;
-            memory.NextSense = now + 0.2f;
+            memory.NextSense = now + 0.2f + Plugin.Settings.Value(worm, Enhancement.ResponseTime);
             int selected = -1; Vector3 point = Vector3.zero; float best = float.MaxValue;
             for (int i = 0; i < 4; i++)
             {
@@ -104,14 +104,14 @@ namespace EnemyAIEnhancement
                 candidate.z = 0f; // Native hero transforms have a small rendering-depth offset.
                 float distance = Vector2.Distance(new Vector2(x, y), candidate);
                 if (distance >= worm.maxRange) continue;
-                float score = distance * (i == memory.Player ? 0.85f : 1f);
+                float score = distance * (Plugin.Settings.Has(worm, Enhancement.Targeting) && i == memory.Player ? 1f - Plugin.Settings.Value(worm, Enhancement.Targeting) : 1f);
                 if (score < best) { best = score; point = candidate; selected = i; }
             }
             memory.Visible = selected >= 0;
             if (memory.Visible)
             {
                 float elapsed = now - memory.SeenAt;
-                memory.Velocity = selected == memory.Player && elapsed >= 0.05f && elapsed <= 0.6f
+                memory.Velocity = selected == memory.Player && elapsed >= 0.05f && elapsed <= 0.3f + Plugin.Settings.Value(worm, Enhancement.ResponseTime)
                     ? Vector3.ClampMagnitude((point - memory.Position) / elapsed, 120f) : Vector3.zero;
                 memory.Position = point; memory.Player = selected; memory.SeenAt = now;
                 // Straight launched souls and ballistic facehuggers have different flight windows.
@@ -119,8 +119,8 @@ namespace EnemyAIEnhancement
                 float speed = worm is HellBoneWormMiniboss ? ((HellBoneWormMiniboss)worm).lostSoulFireSpeed :
                     worm.fireSpeed + Mathf.Sqrt(dx) * worm.fireSpeedAdjustPerUnitXSqrt + dx * worm.fireSpeedAdjustPerUnitX;
                 float window = worm is AlienWormFacehuggerLauncher ? 0.25f : worm is HellBoneWormMiniboss ? 0.45f : 0.35f;
-                float limit = worm is AlienWormFacehuggerLauncher ? 16f : 24f;
-                Vector3 predicted = point + Vector3.ClampMagnitude(memory.Velocity * Mathf.Clamp(Vector2.Distance(new Vector2(x, y), point) / Mathf.Max(1f, speed), 0f, window), limit);
+                float limit = Mathf.Min(worm is AlienWormFacehuggerLauncher ? 16f : 24f, Plugin.Settings.Value(worm, Enhancement.AimPrediction));
+                Vector3 predicted = point + (Plugin.Settings.Has(worm, Enhancement.AimPrediction) ? Vector3.ClampMagnitude(memory.Velocity * Mathf.Clamp(Vector2.Distance(new Vector2(x, y), point) / Mathf.Max(1f, speed), 0f, window), limit) : Vector3.zero);
                 predicted.x = Mathf.Clamp(predicted.x, 1f, Map.Width * 16f - 1f);
                 predicted.y = Mathf.Clamp(predicted.y, 1f, Map.Height * 16f - 1f);
                 memory.Aim = Vector2.Distance(new Vector2(x, y), predicted) < worm.maxRange &&
@@ -130,7 +130,7 @@ namespace EnemyAIEnhancement
             else
             {
                 memory.Velocity = Vector3.zero;
-                if (!Plugin.Settings.RememberTargets || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > 6f)
+                if (!Plugin.Settings.Has(worm, Enhancement.Memory) || memory.Player < 0 || !Targets.Alive(memory.Player) || now - memory.SeenAt > Plugin.Settings.Value(worm, Enhancement.Memory))
                 { memory.Player = -1; memory.Aim = Vector3.zero; }
                 else memory.Aim = memory.Position;
             }
@@ -165,7 +165,7 @@ namespace EnemyAIEnhancement
 
         internal static bool BoneShot(HellBoneWormMiniboss worm)
         {
-            if (!Plugin.Enabled || worm.GetType() != typeof(HellBoneWormMiniboss) || worm.playerNum >= 0 ||
+            if (!Plugin.Enabled || !Plugin.Settings.Any(worm) || worm.GetType() != typeof(HellBoneWormMiniboss) || worm.playerNum >= 0 ||
                 worm.beingControlledByTriggerAction || Map.isEditing || worm.IsMine) return true;
             // Native FireProjectile lacks ownership checking. Preserve the paired-shot counter and
             // local presentation; only the owner runs network spawn/FlyInDirection.
