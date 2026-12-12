@@ -104,7 +104,7 @@ namespace EnemyAIEnhancement
         private static bool Filter(PolymorphicAI ai, Mook mook)
         {
             return Plugin.Enabled && mook != null && mook.playerNum < 0 && !Map.isEditing &&
-                !mook.beingControlledByTriggerAction && Controller.Kind(ai, mook) != EnemyKind.Unsupported;
+                !mook.beingControlledByTriggerAction && Controller.Kind(ai, mook) != EnemyKind.Unsupported && Plugin.Settings.Any(mook);
         }
     }
 

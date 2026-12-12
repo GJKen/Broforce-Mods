@@ -44,6 +44,31 @@ namespace EnemyAIEnhancement
             return ai.GetType() == typeof(SuicideAI) && (bool)litFuse.GetValue(ai);
         }
 
+        internal static bool DetonateNearPlayer(PolymorphicAI ai, Mook mook)
+        {
+            if (!Supported(ai, mook) || !Plugin.Settings.Has(mook, Enhancement.Detonation) || !ai.IsAlerted() || GroundNativePhase(ai, mook)) return false;
+            EnemyKind kind = Kind(ai, mook);
+            if (kind != EnemyKind.Suicide && kind != EnemyKind.UndeadSuicide && kind != EnemyKind.Melter) return false;
+            AlienMelter melter = mook as AlienMelter;
+            if (melter != null && MelterEnvironment((AlienMelterAI)ai, melter)) return false;
+            float radius = melter != null ? melter.explodeRange * melter.broHarmRangeM :
+                kind == EnemyKind.Suicide ? ((MookSuicide)mook).range : ((MookSuicideUndead)mook).range;
+            float centerY = mook.Y + (melter != null ? mook.height * 0.5f : 0f);
+            for (int player = 0; player < 4; player++)
+            {
+                if (!Targets.Available(mook.playerNum, player)) continue;
+                TestVanDammeAnim hero = HeroController.players[player].character;
+                // Match the native explosion test against the victim body center.
+                Vector2 delta = new Vector2(hero.X - mook.X, hero.Y + hero.height * 0.5f - centerY);
+                if (delta.sqrMagnitude >= radius * radius) continue;
+                Vector3 origin = new Vector3(mook.X, mook.Y + 6f, 0f);
+                Vector3 sight = new Vector3(hero.X, hero.Y + 6f, 0f) - origin;
+                if (!Physics.Raycast(origin, sight, Mathf.Max(0f, sight.magnitude - 6f), Map.groundLayer | Map.fragileLayer))
+                    return true;
+            }
+            return false;
+        }
+
         private static bool HasAction(PolymorphicAI ai, EnemyActionType type)
         {
             for (int i = 0; i < ai.actionQueue.Count; i++)
@@ -59,7 +84,7 @@ namespace EnemyAIEnhancement
             int destination = mook.collumn + direction;
             if (Mathf.Abs(memory.LastSeen.y - mook.Y) <= 20f &&
                 Mathf.Abs(memory.LastSeen.x - mook.X) < 18f &&
-                System.Math.Abs(destination - memory.AnchorColumn) <= PursuitTiles && SafeStep(mook, destination))
+                System.Math.Abs(destination - memory.AnchorColumn) <= PursuitTiles(mook) && SafeStep(mook, destination))
             {
                 Begin(ai, memory, Plan.Pursue, destination, direction);
                 ai.AddAction(EnemyActionType.Move, new GridPoint(destination, mook.row));
@@ -70,12 +95,12 @@ namespace EnemyAIEnhancement
 
         private static bool BruiserCombat(PolymorphicAI ai, Mook mook, Memory memory, bool force)
         {
-            if (Plugin.Settings.PursueTargets && Mathf.Abs(memory.LastSeen.x - mook.X) > 128f &&
+            if (Plugin.Settings.Has(mook, Enhancement.Pursuit) && Mathf.Abs(memory.LastSeen.x - mook.X) > 128f &&
                 TryPursue(ai, mook, memory)) return true;
+            if (!Plugin.Settings.Has(mook, Enhancement.Attack)) return false;
             int direction = memory.LastSeen.x < mook.X ? -1 : 1;
             Begin(ai, memory, Plan.Attack, 0, direction);
             ai.AddAction(EnemyActionType.FacePoint, new GridPoint(mook.collumn + direction, mook.row), 0f);
-            ai.AddAction(EnemyActionType.Wait, Mathf.Max(0.2f, ai.sightDelay));
             // Awake already applies native Hard-mode modifiers to both timings.
             ai.AddAction(EnemyActionType.Fire, ai.attackTime);
             ai.AddAction(EnemyActionType.Wait, 0.4f);

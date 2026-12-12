@@ -22,6 +22,7 @@ public static class ScopeAuthorityRegression
         try
         {
             Toggle(true);
+            if(ScriptContext.GetArg("mode","")=="routes") { CheckRoutes();return; }
             AlienMosquito mosquito=(AlienMosquito)Make("ZAlienMosquito",new Vector3(hero.X-64f,hero.Y+64f,0f));
             mosquito.flyingInvisibleParachute.gameObject.SetActive(true);Physics.SyncTransforms();
             Collider support=mosquito.flyingInvisibleParachute.GetComponent<Collider>();
@@ -99,12 +100,50 @@ public static class ScopeAuthorityRegression
             foreach(GameObject go in fixtures)if(go!=null)UnityEngine.Object.DestroyImmediate(go);fixtures.Clear();Toggle(enabled);
         }
     }
+    private static void CheckRoutes()
+    {
+        int column=-1,row=-1;
+        for(int r=2;r<Map.Height-4&&column<0;r++)for(int c=4;c<Map.Width-4;c++)
+        {
+            bool flat=true;for(int x=c-3;x<=c+3;x++)for(int y=r-1;y<=r+3;y++)if(y==r-1?!Map.IsBlockSolid(x,y):Map.IsBlockSolid(x,y))flat=false;
+            if(flat){column=c;row=r;break;}
+        }
+        if(column<0)throw new Exception("No seven-tile supported route fixture; stop this sample.");
+        string[] routePrefabs=ScriptContext.GetArg("families","")=="shared"
+            ? new[]{"ZMookDog","ZHellDog","ZAlienBrute","ZAlienMelter","ZAlienFaceHugger","ZAlienXenomorph","ZAlienXenomorphBrainBox","ZMookUndead","ZMookUndeadSuicide"}
+            : new[]{"ZSnake","ZAlienFaceHugger","ZAlienXenomorph","ZAlienXenomorphBrainBox"};
+        foreach(string name in routePrefabs)
+        {
+            if(ScriptContext.GetArg("only","")!=""&&name!=ScriptContext.GetArg("only"))continue;
+            Mook mook=Make(name,new Vector3(column*16f,row*16f-8f,0));mook.enemyAI.enabled=false;
+            bool dog=name=="ZMookDog"||name=="ZHellDog"||name=="ZAlienBrute"||name=="ZAlienMelter";
+            bool undead=name=="ZMookUndead"||name=="ZMookUndeadSuicide";
+            string method=dog?"DogRoute":undead?"UndeadRoute":mook is AlienXenomorph?"XenomorphRoute":"FacehuggerRoute";float destination=mook.X+32f;
+            Physics.SyncTransforms();Check((bool)Call(method,mook,destination),name+" supported clear route");
+            Check((bool)Call(method,mook,mook.X),name+" stationary clear endpoints");
+            Check(!(bool)Call(method,mook,-16f),name+" map boundary rejected");
+            Block support=Map.blocks[column+1,row-1];Map.blocks[column+1,row-1]=null;
+            try { Check(!(bool)Call(method,mook,destination),name+" intermediate missing support rejected"); }
+            finally { Map.blocks[column+1,row-1]=support; }
+            GameObject obstacle=new GameObject("EnemyAI.ScopeRouteObstacle");fixtures.Add(obstacle);obstacle.layer=LayerMask.NameToLayer("Ground");
+            BoxCollider box=obstacle.AddComponent<BoxCollider>();box.size=new Vector3(2,2,4);
+            foreach(float offset in new[]{0f,16f,32f})
+            {
+                obstacle.transform.position=new Vector3(mook.X+offset,mook.Y+6f,0);Physics.SyncTransforms();
+                Check(!(bool)Call(method,mook,destination),name+" actual body obstacle at route offset "+offset);
+            }
+            obstacle.transform.position=new Vector3(mook.X+16f,mook.Y+13.5f,0);box.size=new Vector3(2,1,4);Physics.SyncTransforms();
+            Check((bool)Call(method,mook,destination)==!(dog||undead||mook is AlienXenomorph),name+" native body height preserved");
+            UnityEngine.Object.DestroyImmediate(obstacle);Call("Forget",mook.enemyAI);UnityEngine.Object.DestroyImmediate(mook.gameObject);
+        }
+        ScriptContext.Logger("PASS "+passed+" route geometry/initialization checks; actual colliders and support, controlled offline sample.");
+    }
     public static bool CountSpawn(ref Mook __result){spawns++;__result=null;return false;}
     private static Mook Make(string name,Vector3 position)
     {
         GameObject prefab=InstantiationController.PrefabList.OfType<GameObject>().First(g=>g.name==name);Mook m=UnityEngine.Object.Instantiate(prefab,position,Quaternion.identity).GetComponent<Mook>();fixtures.Add(m.gameObject);m.enabled=false;
         AccessTools.Method(m.GetType(),"Start").Invoke(m,null);m.SetOwner(PID.MyID);m.enemyAI.SetOwner(PID.MyID);m.collumn=Map.GetCollumn(m.X);m.row=Map.GetRow(m.Y+8f);m.groundHeight=m.Y;m.yI=0;m.actionState=ActionState.Idle;
-        m.enemyAI.AddAction(EnemyActionType.Wait,100f);AccessTools.Method(typeof(PolymorphicAI),"Update").Invoke(m.enemyAI,null);m.enemyAI.StopAllActions();m.enemyAI.ForceFacingDirection(1);Check(!(bool)Get(m.enemyAI,"firstFrame"),"actual initialization "+name);return m;
+        m.enemyAI.SetMentalState(MentalState.Alerted);m.enemyAI.AddAction(EnemyActionType.Wait,100f);AccessTools.Method(typeof(PolymorphicAI),"Update").Invoke(m.enemyAI,null);m.enemyAI.StopAllActions();m.enemyAI.ForceFacingDirection(1);Check(!(bool)Get(m.enemyAI,"firstFrame"),"actual initialization "+name);return m;
     }
     private static void Query(Mook source,Unit expected){int faction=int.MinValue;float x=0,y=0;bool found=Map.CanSeeNPCEnemyUnit(source.X,source.Y,1,source.enemyAI.sightRangeX,source.enemyAI.sightRangeY,source.playerNum,ref faction,ref x,ref y);Check(found&&faction==expected.playerNum&&x==expected.X&&y==expected.Y,"unmodified native query returns "+expected.GetType().Name+" faction="+faction+" pos="+x+","+y);}
     private static object Get(object value,string name){return AccessTools.Field(value.GetType(),name).GetValue(value);}
