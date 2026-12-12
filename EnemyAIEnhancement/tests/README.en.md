@@ -1,0 +1,26 @@
+# Controlled regression scripts
+
+> [中文](README.md)
+
+Scripts in this directory run through the Unity Inspector C# execution entry point. They require a running game, a loaded EnemyAIEnhancement build and Harmony, and the execution environment's ScriptContext. They are controlled checks for specific entry points, not unit tests that can be launched with dotnet test.
+
+## Script index
+
+| Area | Scripts | Main checks |
+| --- | --- | --- |
+| Settings and health | [feature-switch-regression.cs](feature-switch-regression.cs), [health-regression.cs](health-regression.cs), [settings-tuning-regression.cs](settings-tuning-regression.cs) | Exact unit identification, independent switches, legacy migration, health application, tuning defaults and ranges |
+| Settings UI | [settings-ui-regression.cs](settings-ui-regression.cs) | English and Chinese pages, bulk editing, numeric input, and Boss HUD layout |
+| Boss HUD | [boss-health-display-regression.cs](boss-health-display-regression.cs), [boss-color-input-regression.cs](boss-color-input-regression.cs) | Display timers, count and position, layout preview, color controls, and input |
+| Terrorkopter | [kopter-regression.cs](kopter-regression.cs) | Pursuit, routes, attacks, full bursts, warm-up, cooldown, evasion, rotor trap, and narrow clearance |
+| Skill threats | [skill-geometry-regression.cs](skill-geometry-regression.cs), [player-skill-threat-regression.cs](player-skill-threat-regression.cs) | Actual damage areas, sustained effects, faction filtering, dashes, WhipUnits, Predabro, and Aquabro skills |
+| Attack opportunities | [aggression-opportunity-regression.cs](aggression-opportunity-regression.cs), [reaction-detonation-regression.cs](reaction-detonation-regression.cs) | Ranged, melee, jetpack, vehicle, and suicide-unit attack entry points and independent switches |
+| Targets and routes | [scope-authority-regression.cs](scope-authority-regression.cs), [target-lifecycle-regression.cs](target-lifecycle-regression.cs), [target-lifecycle-online.cs](target-lifecycle-online.cs) | Supported scope, ownership, routes, target memory, NPC handoff, and controlled two-peer observations |
+| Vehicles and bosses | [transport-regression.cs](transport-regression.cs), [boss-fallback-regression.cs](boss-fallback-regression.cs) | Vehicle observation and deployment, native boss-query fallback, and target selection |
+
+## Before and after a run
+
+Read the selected script's opening notes for its modes, scene, objects, and assertion requirements. Some checks require an empty map, a living player, a specific unit, or a level restart. Confirm the scene is ready, and do not operate the settings UI while a UI check is running.
+
+Scripts may create temporary objects, change player or ownership state, install probes, or require a restart after a suicide-unit sample. When finished, unload the script and confirm that settings, players, patches, and scene objects have been restored. Do not present a controlled call, one shared-type sample, or projectile count as complete natural-combat or online validation.
+
+See [validation notes](../docs/VALIDATION.en.md) for current release samples and limits.

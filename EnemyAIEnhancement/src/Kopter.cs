@@ -613,6 +613,11 @@ namespace EnemyAIEnhancement
 
         private static Vector3 Route(Mookopter body, Vector3 start, Vector3 desired, Bounds bounds, KopterPlan plan)
         {
+            if (!BossController.Segment(body, start, start, bounds))
+            {
+                plan.Route.Clear(); plan.Detouring = false;
+                return desired;
+            }
             if (Clear(body, start, desired, bounds))
             { plan.Route.Clear(); plan.Detouring = false; return desired; }
             if (Vector3.Distance(desired, plan.RouteAim) > 64f) plan.Route.Clear();
@@ -785,6 +790,24 @@ namespace EnemyAIEnhancement
                     score += Mathf.Min(48f, Mathf.Max(0f, Mathf.Abs(plan.Aim.y + 8f - Muzzle(body).y - step.y) - 12f));
                 if (Time.time < plan.EvadeUntil && currentRisk > 0.5f) score -= Vector3.Dot(step.normalized, plan.Escape) * 16f;
                 if (score < best) { best = score; chosen = candidate; }
+            }
+            if ((chosen - start).sqrMagnitude < 0.01f && !BossController.Segment(body, start, start, bounds))
+            {
+                // Coarse flight steps can all deepen an existing overlap. Search fine offsets
+                // only while embedded, and let the swept collision check require progress out.
+                for (int x = -64; x <= 64; x += 8) for (int y = -32; y <= 32; y += 2)
+                {
+                    if (x == 0 && y == 0) continue;
+                    Vector3 step = new Vector3(x, y, 0f), candidate = start + step;
+                    if (!Clear(body, start, candidate, bounds)) continue;
+                    Vector3 drift = new Vector3(body.xI, body.yI, 0f) * 0.12f;
+                    float risk = Risk(bounds, step * 0.7f + drift);
+                    float score = Vector3.Distance(candidate, desired) + risk * 100f;
+                    if (Plugin.Settings.Has(body, Enhancement.Attack) && (plan.Burst || body.weapon.IsFiring()))
+                        score += Mathf.Min(48f, Mathf.Max(0f, Mathf.Abs(plan.Aim.y + 8f - Muzzle(body).y - step.y) - 12f));
+                    if (Time.time < plan.EvadeUntil && currentRisk > 0.5f) score -= Vector3.Dot(step.normalized, plan.Escape) * 16f;
+                    if (score < best) { best = score; chosen = candidate; }
+                }
             }
             plan.Evading = currentRisk > 0.5f && Risk(bounds, chosen - start) < currentRisk;
             if (plan.Evading)

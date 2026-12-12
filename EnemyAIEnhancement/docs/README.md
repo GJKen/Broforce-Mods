@@ -1,6 +1,10 @@
 # 文档索引
 
+> [English](README.en.md)
+
 当前版本为 **0.23.2**；此前功能矩阵使用CMM0.5.6/世界协议25，目标生命周期修复另在CMM0.5.12组合中验证，具体范围见验证说明。
+
+## 当前指南
 
 | 文档 | 用途 |
 | --- | --- |
@@ -19,8 +23,8 @@
 
 | 原路径 | 现路径 | 范围 |
 | --- | --- | --- |
-| `tests/optimization-work/` | [materials/code-optimization/optimization-work/](../materials/code-optimization/optimization-work/) | 64 个优化基线、测量、探针及备份文件，保留原有子目录层级 |
-| `tests/<下列脚本名>` | [materials/code-optimization/local-tests/](../materials/code-optimization/local-tests/) 下的同名文件 | 39 个本地脚本；正式测试仍保留在 `tests/` |
+| `tests/optimization-work/` | `materials/code-optimization/optimization-work/`（仅本地保存） | 64 个优化基线、测量、探针及备份文件，保留原有子目录层级 |
+| `tests/<下列脚本名>` | `materials/code-optimization/local-tests/` 下的同名文件（仅本地保存） | 39 个本地脚本；正式测试仍保留在 `tests/` |
 
 <details>
 <summary>39 个本地脚本的同名迁移清单</summary>

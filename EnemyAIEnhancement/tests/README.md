@@ -1,10 +1,12 @@
 # 受控回归脚本
 
+> [English](README.en.md)
+
 本目录公开可复用的定向脚本，需通过Unity Inspector的C#脚本执行入口加载。它们依赖正在运行的游戏、已加载的EnemyAIEnhancement与Harmony，以及执行环境提供的ScriptContext；不是可直接由dotnet test运行的单元测试。
 
 settings-tuning-regression的mode=defaults可在主菜单检查恐怖直升机首次安装默认配置、其它敌人默认值隔离、已有XML配置保留及上下限不变。boss-health-display-regression的mode=localization检查机体与总血量的中英文文字，以及血量不变时往返切换语言的缓存刷新；仅使用托管血量字段，不创建场景对象，不保存用户配置。
 
-kopter-regression的mode=stuck执行7项机身已有墙角重叠检查，包括小步脱离、原生移动及恢复攻击、拒绝深入原障碍与进入新墙体。mode=stuck-natural在正常Update中引入受控墙角重叠，10秒后检查脱离及原生实际发弹，mode=status读取结果；使用mode=fixture的空地图及存活玩家，完成后恢复玩家与临时对象并卸载脚本。
+kopter-regression的mode=stuck执行7项机身已有墙角重叠检查，包括规划细步脱困、小步脱离、原生移动及恢复攻击、拒绝深入原障碍与进入新墙体。mode=stuck-natural在正常Update中引入受控墙角重叠，10秒后检查脱离及原生实际发弹，mode=status读取结果；使用mode=fixture的空地图及存活玩家，完成后恢复玩家与临时对象并卸载脚本。
 
 直升机mode=tactics检查避让预热、原生子弹、有效投弹、机顶吸附、追击恢复及近距回撤开关。mode=evasion-natural在15秒正常Update中加入受控来袭弹体，以原生Projectile.Fire计数实际发射；mode=rider-natural检查正常Update中实际支撑面上的角色被吸向顶部桨叶并绞杀。设置、玩家和临时探针结束恢复；样本不代表双端联机或所有自定义角色验收。
 
@@ -21,7 +23,7 @@ settings-ui-regression默认检查中英文、970/810两种宽度的28个真实U
 | [health-regression.cs](health-regression.cs) | 血量默认值、独立保存、XML兼容、真实预制体初始化、重复乘算拒绝、伤后不回血和玩家排除 |
 | [skill-geometry-regression.cs](skill-geometry-regression.cs) | 默认56项公共伤害查询、危险装置、阵营、传播区域、反弹区、普通冲刺时间戳排除、真实冲刺倒计时、毁坏燃烧地块、WhipUnits及Predabro独立危险生命周期检查；mode=custom检查自定义拳击/刀击查询；mode=natural检查原生Indiana UseWhip和Predabro Death/倒计时中的正常Update避让，mode=status读取结果。使用内存空地图和存活玩家；不改角色DLL，不代表技能自由战斗躲避验收 |
 | [player-skill-threat-regression.cs](player-skill-threat-regression.cs) | mode=status读取当前技能；mode=audit仅列原生手雷字段类型（须对照实际UseSpecial，不能把预制体默认字段当作角色实际技能）；mode=skills在离线Aquabro现场检查四技能持续威胁、飞机避让与地面撤离 |
-| [kopter-regression.cs](kopter-regression.cs) | 默认40条直升机定向检查；先mode=fixture建立内存空地图并加入玩家。mode=chase执行8项近身穿越、转身与移动目标跟随检查；mode=corner/platform各6项墙角/平台检查；mode=cooldown执行23项冷却和站位距离检查，XML冷却上限为30秒。mode=natural/platform-natural分别运行24秒正常Update绕障样本，mode=chase-natural运行18秒正常Update移动追赶样本，mode=status读取结果。受控步进的移动目标速度由脚本提供，正常Update样本使用实际感知。结束卸载并返回普通关卡；不写用户设置或地图文件，不代表自由战斗和双端联机验收 |
+| [kopter-regression.cs](kopter-regression.cs) | 默认40条直升机定向检查；先mode=fixture建立内存空地图并加入玩家。mode=chase执行8项近身穿越、转身与移动目标跟随检查；mode=corner/platform各6项墙角/平台检查；mode=stuck/stuck-natural检查嵌入地形后的细步规划、脱离路径和正常Update移动；mode=cooldown执行23项冷却和站位距离检查，XML冷却上限为30秒。mode=natural/platform-natural分别运行24秒正常Update绕障样本，mode=chase-natural运行18秒正常Update移动追赶样本，mode=status读取结果。受控步进的移动目标速度由脚本提供，正常Update样本使用实际感知。结束卸载并返回普通关卡；不写用户设置或地图文件，不代表自由战斗和双端联机验收 |
 | [aggression-opportunity-regression.cs](aggression-opportunity-regression.cs) | 远程与喷气兵立即攻击、近战可见预判和原生扑击输入、两类原生俯冲、五类武装载具及三类自爆，另检查反应/攻击/预判/追击/引爆分别关闭；mode=fixture创建内存地狱平台，需先关闭TestMod自动清场并用fire加入玩家；section支持ranged/melee/air/vehicles/explosives及queues分组。queues调用六个真实攻击计划入口，检查条件转向、FacePoint/Fire/Wait完整顺序、具体时长和冷却槽对末尾Wait的对象引用；临时原生计时字段只改测试克隆，finally清理并恢复设置/玩家，不写用户配置。默认all包含queues，各组以实际PASS输出计数，受控调用不代表自然联机战斗 |
 | [reaction-detonation-regression.cs](reaction-detonation-regression.cs) | 32条断言：步兵发现即战斗、开火前无等待、原生冷却、两种自爆兵范围内外与背后停步、开关/拥有权/剧情/失效目标/遮挡，以及原生Update实际爆炸；末尾爆炸会破坏测试区域，完成后重开关卡 |
 | [feature-switch-regression.cs](feature-switch-regression.cs) | 62个实际原生预制体身份、逐项独立关闭、全部关闭回退门槛、旧XML迁移、重复加载、内存XML保存及中英文功能说明；临时克隆检查可变名称、精确AI配对、空引用和Unity已销毁对象，finally清理，不写用户设置文件。mode=descriptions仅检查目录与中英文说明 |
