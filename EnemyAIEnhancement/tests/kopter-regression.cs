@@ -840,10 +840,15 @@ public static class KopterTacticsRegression
         body.facingDirection=1; body.transform.localScale=new Vector3(-1,1,1); Place(site);
         hero.SetPosition(site+new Vector3(152,-100,0));
         GameObject brick=new GameObject("KopterRegression.EmbeddedCorner"); fixtures.Add(brick); brick.layer=LayerMask.NameToLayer("Ground");
-        brick.transform.position=site+new Vector3(0,27,0); brick.AddComponent<BoxCollider>().size=new Vector3(16,16,64); Physics.SyncTransforms();
+        brick.transform.position=site+new Vector3(0,22,0); brick.AddComponent<BoxCollider>().size=new Vector3(16,16,64); Physics.SyncTransforms();
         object bounds=Call(boss,"BodyBounds",body);
         ScriptContext.Logger("embedded current="+Call(control,"Clear",body,site,site,bounds)+" down="+Call(control,"Clear",body,site,site+Vector3.down*32f,bounds)+" right="+Call(control,"Clear",body,site,site+Vector3.right*32f,bounds));
         Check(!(bool)Call(control,"Clear",body,site,site,bounds),"an actual initial hull overlap remains blocked while stationary");
+        object embeddedMemory=Sense(); Replan(embeddedMemory);
+        Vector3 escapeGoal=(Vector3)Get(Plan(),"Goal");
+        Check((escapeGoal-site).sqrMagnitude>0.01f,"planning selects a fine-grained escape from an embedded solid collider");
+        Check((bool)Call(control,"Clear",body,site,escapeGoal,bounds),"fine-grained escape only reduces existing overlap along a clear swept path");
+        brick.transform.position=site+new Vector3(0,27,0); Physics.SyncTransforms(); Call(control,"Forget",body);
         Check((bool)Call(control,"Clear",body,site,site+Vector3.down*32f,bounds),"a hull already touching a corner can move out of its existing overlap");
         Check((bool)Call(control,"Clear",body,site,site+Vector3.down*6f,bounds),"small native input steps can also leave the same overlap");
         Check(!(bool)Call(control,"Clear",body,site,site+Vector3.up*8f,bounds),"escape cannot first deepen penetration and cross the original wall");
@@ -1106,11 +1111,11 @@ public static class KopterTacticsRegression
             {
                 site=new Vector3(body.X,body.Y,0);
                 GameObject brick=new GameObject("KopterRegression.NaturalEmbeddedCorner");fixtures.Add(brick);brick.layer=LayerMask.NameToLayer("Ground");
-                brick.transform.position=site+new Vector3(0,27,0);brick.AddComponent<BoxCollider>().size=new Vector3(16,16,64);
+                brick.transform.position=site+new Vector3(0,22,0);brick.AddComponent<BoxCollider>().size=new Vector3(16,16,64);
                 hero.SetPosition(site+new Vector3(152,-100,0));Physics.SyncTransforms();
                 initialOverlap=!(bool)Call(control,"Clear",body,site,site,Call(boss,"BodyBounds",body));moved=true;
             }
-            if(moved)reached|=body.Y<site.y-48f;
+            if(moved)reached|=(body.transform.position-site).sqrMagnitude>48f*48f;
             naturalResult="stuck Update elapsed="+elapsed.ToString("F1")+" overlap="+initialOverlap+" escaped="+reached+" nativeShots="+nativeShots+" delta="+(body.transform.position-site);
             if(elapsed>=10f)
             {

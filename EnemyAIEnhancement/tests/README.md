@@ -11,7 +11,7 @@
 | 设置与血量 | [feature-switch-regression.cs](feature-switch-regression.cs)、[health-regression.cs](health-regression.cs)、[settings-tuning-regression.cs](settings-tuning-regression.cs) | 精确单位识别、独立开关、旧配置迁移、血量应用、数值默认值和范围 |
 | 设置界面 | [settings-ui-regression.cs](settings-ui-regression.cs) | 中英文页面、批量调整、数值输入与 Boss HUD 布局 |
 | Boss HUD | [boss-health-display-regression.cs](boss-health-display-regression.cs)、[boss-color-input-regression.cs](boss-color-input-regression.cs) | 显示计时、数量和位置、布局预览、色板与输入 |
-| 恐怖直升机 | [kopter-regression.cs](kopter-regression.cs) | 追击、绕障、攻击、完整连射、预热、冷却、避让、旋翼与窄净空 |
+| 恐怖直升机 | [kopter-regression.cs](kopter-regression.cs) | 追击、绕障、嵌入地形细步脱困、攻击、完整连射、预热、冷却、避让、旋翼与窄净空 |
 | 技能威胁 | [skill-geometry-regression.cs](skill-geometry-regression.cs)、[player-skill-threat-regression.cs](player-skill-threat-regression.cs) | 真实伤害范围、持续效果、阵营过滤、冲刺、WhipUnits、Predabro 与 Aquabro 技能 |
 | 攻击机会 | [aggression-opportunity-regression.cs](aggression-opportunity-regression.cs)、[reaction-detonation-regression.cs](reaction-detonation-regression.cs) | 远程、近战、喷气、载具和自爆单位的攻击入口及独立开关 |
 | 目标与路线 | [scope-authority-regression.cs](scope-authority-regression.cs)、[target-lifecycle-regression.cs](target-lifecycle-regression.cs)、[target-lifecycle-online.cs](target-lifecycle-online.cs) | 支持范围、拥有权、路径、目标记忆、NPC交还和受控双端观察 |
