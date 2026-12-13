@@ -49,6 +49,14 @@ public static class BossFallbackRegression
             Toggle(false);Set(sai,"seenEnemyNum",1);Set(sai,"pattern",SatanBossPattern.Jumping);queries.Clear();Entry(sai,"DoAlertedThink");
             Check(Count("GetNearestPlayerPos:2")>0&&sai.actionQueue.Any(a=>a.type==EnemyActionType.Jump&&a.gridPoint.collumn==Map.GetCollumn(hero.X)),"disabled actual Satan cycle chooses nearest by call origin, not seen slot");
             Unit dolf=Make("CR666",site);PolymorphicAI dai=dolf.GetComponent<PolymorphicAI>();
+            Toggle(true);Owners(dolf,PID.MyID);Call("Forget",dolf);object dolfMemory=Call("Observe",dolf);
+            Set(dolfMemory,"Npc",false);Set(dolfMemory,"Player",0);Set(dolfMemory,"Visible",true);Set(dolfMemory,"NextBombardment",0f);
+            Set(dolfMemory,"Aim",site+new Vector3(192,80,0));Set(dolfMemory,"Position",site+new Vector3(192,80,0));dai.actionQueue.Clear();Entry(dai,"DoAlertedThink");
+            Check(dai.actionQueue.Any(a=>a.type==EnemyActionType.UseSpecial3),"CR666 far target selects native bombardment");
+            dai.actionQueue.Clear();Set(dolfMemory,"NextBombardment",Time.time+100f);Set(dolfMemory,"Aim",site+new Vector3(80,0,0));Set(dolfMemory,"Position",site+new Vector3(80,0,0));Entry(dai,"DoAlertedThink");
+            Check(dai.actionQueue.Any(a=>a.type==EnemyActionType.Fire||a.type==EnemyActionType.UseSpecial),"CR666 same-level target selects an attack opportunity");
+            dai.actionQueue.Clear();Set(dolfMemory,"Aim",site+new Vector3(32,100,0));Set(dolfMemory,"Position",site+new Vector3(32,100,0));Entry(dai,"DoAlertedThink");
+            Check(dai.actionQueue.Any(a=>a.type==EnemyActionType.UseSpecial2),"CR666 height difference selects native super jump");
             foreach(string state in new[]{"disabled","ai-conflict","npc"})
             {
                 Toggle(state!="disabled");Owners(dolf,PID.MyID);Call("Forget",dolf);

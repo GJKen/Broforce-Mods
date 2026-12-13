@@ -850,7 +850,8 @@ namespace EnemyAIEnhancement
                 !BossController.Owns(body) || !body.GetComponent<MookopterPolyAI>().enabled || !Active(body)) return;
             Vector3 start = Position(body);
             Vector3 goal = start + new Vector3(Mathf.Clamp(plan.Goal.x - start.x, -64f, 64f), Mathf.Clamp(plan.Goal.y - start.y, -32f, 32f), 0f);
-            if (!Clear(body, start, goal, BossController.BodyBounds(body))) goal = start;
+            if (!Clear(body, start, goal, BossController.BodyBounds(body)))
+            { goal = start; body.xI = body.yI = 0f; }
             // Native spring movement follows the new goal, without retaining an old opposite command.
             targetX.SetValue(body, goal.x); targetY.SetValue(body, goal.y);
         }

@@ -77,7 +77,7 @@ namespace EnemyAIEnhancement
             switch (feature)
             {
                 case Enhancement.Memory: return Pick("目标记忆", "Target memory");
-                case Enhancement.Pursuit: return enemy == EnemyId.Terrorkopter ? Pick("实时追击至攻击位置", "Follow into attack range") : Pick("追击与接近走位", "Pursuit and positioning");
+                case Enhancement.Pursuit: return enemy == EnemyId.Terrorkopter ? Pick("实时追击至攻击位置", "Follow into attack range") : enemy == EnemyId.CR666 ? Pick("追击与超级跳跃接近", "Pursuit and super-jump approach") : Pick("追击与接近走位", "Pursuit and positioning");
                 case Enhancement.Evasion: return Pick("预判攻击并避让", "Anticipate and evade attacks");
                 case Enhancement.GrenadeAvoidance: return Pick("手雷与技能避险", "Grenade and skill avoidance");
                 case Enhancement.Intel: return Pick("分享与接收友军情报", "Share and receive allied intel");
@@ -122,7 +122,7 @@ namespace EnemyAIEnhancement
             switch (feature)
             {
                 case Enhancement.Memory: detail = Pick("记住最后可见位置，失去视线后不读取玩家新位置。默认 12 秒。", "Remember the last visible position without tracking hidden movement. Default 12 s."); break;
-                case Enhancement.Pursuit: detail = enemy.Group < 3 ? Pick("在出生点两侧的指定距离内接近、追击和拉距，默认 16 格；攻击自带位移另行处理。", "Approach, pursue and keep spacing within the set distance either side of spawn. Default 16 tiles; attack movement is separate.") : Pick("在安全通路上接近目标，保留原生车速和出口要求。", "Approach on clear routes, preserving native speed and exit requirements."); break;
+                case Enhancement.Pursuit: detail = enemy.Id == EnemyId.CR666 ? Pick("扩大原生感知后持续锁定目标，在同层横向接近，并在高低差或远距离时使用原生超级跳跃。", "Keep a target locked with the native wide search, approach across the current row, and use the native super jump for height or long gaps.") : enemy.Group < 3 ? Pick("在出生点两侧的指定距离内接近、追击和拉距，默认 16 格；攻击自带位移另行处理。", "Approach, pursue and keep spacing within the set distance either side of spawn. Default 16 tiles; attack movement is separate.") : Pick("在安全通路上接近目标，保留原生车速和出口要求。", "Approach on clear routes, preserving native speed and exit requirements."); break;
                 case Enhancement.GrenadeAvoidance: detail = Pick("依据来袭弹体、危险装置、火焰与气体传播、反弹区和近战冲刺寻找安全撤离通路；下方秒数只控制定时手雷。独立像素伤害区域沿用精确识别，没有通路时保留原生反应。", "Seek clear retreat routes from incoming projectiles, harmful devices, fire and gas propagation, return zones and melee rushes. The seconds below control timed grenades only. Pixel damage regions keep exact detection; preserve native reactions when no route is clear."); break;
                 case Enhancement.Intel: detail = Pick("与同拥有端附近友军分享直接观察。双方须开启情报和目标记忆，转述不延长记忆。", "Share direct observations with nearby allies on the same owner. Both need intel and memory; reports do not extend memory."); break;
                 case Enhancement.Coordination: detail = Pick("增强追击时避让友军占用的站位，保持适用间距；独立于情报共享。", "Avoid allied occupied positions during enhanced pursuit and keep appropriate spacing, independently of intel sharing."); break;

@@ -6,7 +6,7 @@
 
 settings-tuning-regression的mode=defaults可在主菜单检查恐怖直升机首次安装默认配置、其它敌人默认值隔离、已有XML配置保留及上下限不变。boss-health-display-regression的mode=localization检查机体与总血量的中英文文字，以及血量不变时往返切换语言的缓存刷新；仅使用托管血量字段，不创建场景对象，不保存用户配置。
 
-kopter-regression的mode=stuck执行7项机身已有墙角重叠检查，包括规划细步脱困、小步脱离、原生移动及恢复攻击、拒绝深入原障碍与进入新墙体。mode=stuck-natural在正常Update中引入受控墙角重叠，10秒后检查脱离及原生实际发弹，mode=status读取结果；使用mode=fixture的空地图及存活玩家，完成后恢复玩家与临时对象并卸载脚本。
+kopter-regression的mode=stuck执行10项检查，覆盖机身嵌入墙角或其它地形碰撞体时的细步规划、原生移动及恢复攻击、受阻目标停止残余惯性，并确认路径不会加深原有重叠或进入新墙体。mode=stuck-natural在正常Update中引入受控地形重叠，10秒后检查位移脱困、原生实际发弹及机体与AI启用状态，mode=status读取结果。先使用mode=fixture建立空地图，加入玩家后等待其离开运输直升机并恢复角色组件启用；这两个模式会拒绝仍在运输或组件未启用的玩家，避免运输逻辑移动已禁用Update的角色。完成后恢复玩家与临时对象并卸载脚本。
 
 直升机mode=tactics检查避让预热、原生子弹、有效投弹、机顶吸附、追击恢复及近距回撤开关。mode=evasion-natural在15秒正常Update中加入受控来袭弹体，以原生Projectile.Fire计数实际发射；mode=rider-natural检查正常Update中实际支撑面上的角色被吸向顶部桨叶并绞杀。设置、玩家和临时探针结束恢复；样本不代表双端联机或所有自定义角色验收。
 
@@ -33,7 +33,7 @@ settings-ui-regression默认检查中英文、970/810两种宽度的28个真实U
 | [boss-color-input-regression.cs](boss-color-input-regression.cs) | 在离线主菜单用独立设置观察真实鼠标事件，配合鼠标按住移动后调用 square-start/check、hue-start/check 核对两种色板连续改色；mode=status 显示区域、按住状态和鼠标捕获，松手后应为 held=False、hot=0。结束卸载恢复设置，不写用户配置。settings-ui 的 mode=hud 同时检查 CSS 字母保留、中文粘贴过滤与未完成色码编辑 |
 | [scope-authority-regression.cs](scope-authority-regression.cs) | 真实支持碰撞与障碍、近身/指挥边界、拥有端和控制条件；mode=routes检查蛇/抱脸虫/两种异形的地面支撑、边界、起终点及中途障碍和身体高度差异；同模式传families=shared改查Dog/HellDog、Brute/Melter、抱脸虫/两种异形、两种Undead的共享路线。需7格平坦净空（大身体还需对应高度净空），结束恢复临时支撑并清理对象 |
 | [transport-regression.cs](transport-regression.cs) | 初始化后的真实载具预制体、武器拥有权转换与运输阶段；mode=truckthink以真实MookTruck/DumpTruck和受控地面检查部署、追击、原生回退及翻斗车单次行驶，并断言每次TruckThink只评估一次Deployable及对应净空查询；mode=observations检查加农炮坦克与运兵卡车的可见/记忆、目标切换、速度采样窗口及镜像消费；mode=lifecycle检查载具观察生命周期。使用临时独立设置并恢复玩家和对象，不写用户设置 |
-| [boss-fallback-regression.cs](boss-fallback-regression.cs) | 默认26项实际注入的原生查询签名、关闭/失去增强资格后的回退与Boss动作分支；mode=consumers执行31项瞄准/提交点、原生回退惰性、Satan火焰和坦克/火箭/投弹器真实消费入口检查。玩家槽和观察点为受控夹具，临时设置、补丁及生成物结束恢复；不代表自然战斗或双端联机验收 |
+| [boss-fallback-regression.cs](boss-fallback-regression.cs) | 默认29项实际注入的原生查询签名、CR666专属动作、关闭/失去增强资格后的回退与Boss动作分支；mode=consumers执行31项瞄准/提交点、原生回退惰性、Satan火焰和坦克/火箭/投弹器真实消费入口检查。玩家槽和观察点为受控夹具，临时设置、补丁及生成物结束恢复；不代表自然战斗或双端联机验收 |
 | [target-lifecycle-regression.cs](target-lifecycle-regression.cs) | 原有63条断言覆盖尸体选敌、复活空角色、NPC交还、声音警报与情报；mode=memory定向检查六个真实原生消费入口的可见记录、遮挡后记忆、严格到期边界、关闭/死亡/缺失目标及NaN，并区分地面计划与飞行队列的清理责任；mode=sensing的78项检查覆盖四类真实Tick的无目标不建记忆、查询顺序/次数、节流/force、NPC竖向范围与等距比较、到期/NaN/销毁引用，以及真实手雷撤离前不提交目标。mode=cooldowns的30项检查覆盖多Wait、Fire前Wait、失效缓存、hold-fire、独立家族槽、Forget/地图清理、Reset与真实Land，保留Facehugger/Undead/Suicide/Brute差异；两模式使用临时独立设置并在finally恢复 |
 | [target-lifecycle-online.cs](target-lifecycle-online.cs) | 双端受控摆位后运行原生AI，读取发现、警觉、喊叫与气泡调用计数；卸载恢复自动清场设置并清理自建网络对象 |
 

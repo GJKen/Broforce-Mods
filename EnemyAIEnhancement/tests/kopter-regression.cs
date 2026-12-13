@@ -65,6 +65,9 @@ public static class KopterTacticsRegression
             return;
         }
         if(mode=="cleanup"){CleanupNatural();ScriptContext.Logger("Cleaned Kopter test fixtures and restored player state");return;}
+        if((mode=="stuck" || mode=="stuck-natural") && (!Connect.IsOffline || !HeroController.PlayerIsAlive(0) ||
+            !HeroController.players[0].character.enabled || HeroController.players[0].character.isOnHelicopter))
+            throw new Exception("Offline fixture with a released, enabled living hero required");
         if(mode=="burst-natural"){naturalBurst=true;Natural();return;}
         if(mode=="natural" || mode=="platform-natural" || mode=="chase-natural" || mode=="attack-natural" || mode=="loop-natural" || mode=="evasion-natural" || mode=="rider-natural" || mode=="rider-hero" || mode=="stuck-natural" || mode=="burt-natural") { naturalStuck=mode=="stuck-natural"; naturalHeroRider=mode=="rider-hero"; naturalRider=mode=="rider-natural" || naturalHeroRider; naturalEvasion=mode=="evasion-natural"; naturalBurt=mode=="burt-natural"; naturalLoop=mode=="loop-natural"; naturalPlatform=mode=="platform-natural"; naturalChase=mode=="chase-natural"; naturalAttack=mode=="attack-natural" || naturalEvasion; Natural(); return; }
         if(mode=="fixture")
@@ -852,6 +855,10 @@ public static class KopterTacticsRegression
         Check((bool)Call(control,"Clear",body,site,site+Vector3.down*32f,bounds),"a hull already touching a corner can move out of its existing overlap");
         Check((bool)Call(control,"Clear",body,site,site+Vector3.down*6f,bounds),"small native input steps can also leave the same overlap");
         Check(!(bool)Call(control,"Clear",body,site,site+Vector3.up*8f,bounds),"escape cannot first deepen penetration and cross the original wall");
+        Replan(Sense()); Set(Plan(),"Goal",site+Vector3.up*8f); Set(body,"t",0.02f); body.xI=0f; body.yI=20f;
+        Entry(body,"RunInput"); Entry(body,"RunMovement"); Physics.SyncTransforms();
+        Check(Mathf.Abs(body.X-site.x)<0.01f && Mathf.Abs(body.Y-site.y)<0.01f && Mathf.Abs(body.yI)<0.001f,"native movement stops residual drift when the held target becomes obstructed");
+        Place(site); body.xI=body.yI=0f;
         object memory=Sense(); Replan(memory); Set(Plan(),"NextFlank",Time.time+100f);
         bool attacked=false;
         for(int tick=0;tick<400;tick++){Tick();attacked|=body.weapon.IsFiring();}
@@ -1116,9 +1123,11 @@ public static class KopterTacticsRegression
                 initialOverlap=!(bool)Call(control,"Clear",body,site,site,Call(boss,"BodyBounds",body));moved=true;
             }
             if(moved)reached|=(body.transform.position-site).sqrMagnitude>48f*48f;
-            naturalResult="stuck Update elapsed="+elapsed.ToString("F1")+" overlap="+initialOverlap+" escaped="+reached+" nativeShots="+nativeShots+" delta="+(body.transform.position-site);
+            naturalResult="stuck Update elapsed="+elapsed.ToString("F1")+" overlap="+initialOverlap+" escaped="+reached+" nativeShots="+nativeShots+" delta="+(body.transform.position-site)+" active="+body.enabled+"/"+ai.enabled+" loaded="+typeof(Plugin).Assembly.GetName().Version;
             if(elapsed>=10f)
             {
+                if(!reached || nativeShots==0)
+                    ScriptContext.Logger("stuck final goal="+Get(Plan(),"Goal")+" aim="+Get(Plan(),"Aim")+" target="+Get(body,"kopterTargetX")+","+Get(body,"kopterTargetY")+" velocity="+body.xI+","+body.yI+" ground="+Get(body,"groundHeight")+" state="+body.actionState+" evading="+Get(Plan(),"Evading")+" flags="+Get(Plan(),"Flags")+" weapon="+body.weapon.enabled+"/"+body.weapon.health+"/"+body.weapon.IsFiring()+" hero="+hero.transform.position+"/"+hero.health);
                 naturalResult=(initialOverlap && reached && nativeShots>0 && body.enabled && ai.enabled?"PASS ":"FAIL ")+naturalResult;
                 ScriptContext.Logger(naturalResult);CleanupNatural();
             }

@@ -6,6 +6,8 @@ Scripts in this directory run through the Unity Inspector C# execution entry poi
 
 ## Script index
 
+For `kopter-regression`, `mode=stuck` runs 10 checks for embedded flight, native movement and attacks, stopping residual velocity when a target becomes obstructed, and rejecting deeper penetration or new walls. `mode=stuck-natural` checks escape and actual native projectile firing over 10 seconds of normal Update, and reports whether the aircraft and AI remain enabled. Create the empty map with `mode=fixture`, then join and wait until the hero has left the transport helicopter and its component is enabled. Both stuck modes reject a hero still in transport or disabled before the test. Read the result with `mode=status`, then clean up and unload the script.
+
 | Area | Scripts | Main checks |
 | --- | --- | --- |
 | Settings and health | [feature-switch-regression.cs](feature-switch-regression.cs), [health-regression.cs](health-regression.cs), [settings-tuning-regression.cs](settings-tuning-regression.cs) | Exact unit identification, independent switches, legacy migration, health application, tuning defaults and ranges |
