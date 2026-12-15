@@ -13,8 +13,9 @@ namespace EnemyAIEnhancement
         internal PID Owner;
         internal int Player = -1;
         internal Unit Vehicle;
+        internal CR666Plan CR666;
         internal Vector3 Position, Velocity, Aim, Committed;
-        internal float SeenAt = float.NegativeInfinity, TrackedAt = float.NegativeInfinity, NextSense, NextSend, ReceivedAt, NextBombardment;
+        internal float SeenAt = float.NegativeInfinity, TrackedAt = float.NegativeInfinity, NextSense, NextSend, ReceivedAt, NextBombardment, NextEvasion;
         internal bool Visible, Npc, HasCommit;
         internal Vector3 Target { get { return HasCommit ? Committed : Aim; } }
     }
@@ -126,7 +127,7 @@ namespace EnemyAIEnhancement
                 // so high platforms and long arenas do not look invisible.
                 float rangeX = body is DolphLundrenSoldier ? 4000f : ai.sightRangeX;
                 float rangeY = body is DolphLundrenSoldier ? 4000f : ai.sightRangeY;
-                if (!following && (Mathf.Abs(delta.x) > rangeX || Mathf.Abs(delta.y) > rangeY || !visible)) continue;
+                if (!following && (Mathf.Abs(delta.x) > rangeX || Mathf.Abs(delta.y) > rangeY || !visible && !(body is DolphLundrenSoldier))) continue;
                 float score = delta.magnitude * (Plugin.Settings.Has(body, Enhancement.Targeting) && i == memory.Player ? 1f - Plugin.Settings.Value(body, Enhancement.Targeting) : 1f);
                 if (score < best) { selected = i; best = score; point = candidate; selectedVehicle = candidateVehicle; }
             }
@@ -141,7 +142,7 @@ namespace EnemyAIEnhancement
                     ? Vector3.ClampMagnitude((point - memory.Position) / elapsed, 120f) : Vector3.zero;
                 memory.Player = selected; memory.Vehicle = selectedVehicle; memory.Position = point; memory.TrackedAt = now;
                 if (memory.Visible) memory.SeenAt = now;
-                // Native CR666 bullets 160, massive gun 600, rockets 90; no projectile parameter changes.
+                // Native CR666 rockets 160, massive gun 600, mech rockets 90; no projectile parameter changes.
                 float speed = body is Mookopter ? 450f : body is DolphLundrenSoldier ? 160f : body is TankBig ? 600f : 90f;
                 Vector3 predicted = point + (Plugin.Settings.Has(body, Enhancement.AimPrediction) ? Vector3.ClampMagnitude(memory.Velocity * Mathf.Min(0.35f, best / speed), Plugin.Settings.Value(body, Enhancement.AimPrediction)) : Vector3.zero);
                 predicted.x = Mathf.Clamp(predicted.x, 1f, Map.Width * 16f - 1f); predicted.y = Mathf.Clamp(predicted.y, 1f, Map.Height * 16f - 1f);
@@ -312,14 +313,6 @@ namespace EnemyAIEnhancement
             }
             return true;
         }
-        private static bool ClearCR666Grenade(DolphLundrenSoldier body, int direction)
-        {
-            Vector3 origin = new Vector3(body.X - direction * 3f, body.Y + 6f, 0f);
-            Vector3 ray = new Vector3(direction, 0f, 0f);
-            RaycastHit hit;
-            return !Physics.Raycast(origin, ray, out hit, 50f, Map.groundLayer) &&
-                !Physics.Raycast(origin + Vector3.up * 18f, ray, out hit, 50f, Map.groundLayer);
-        }
         private static bool ThinkCR666(DolfLundgrenAI ai, BossObservation memory)
         {
             DolphLundrenSoldier body = ai.GetComponent<DolphLundrenSoldier>();
@@ -329,71 +322,57 @@ namespace EnemyAIEnhancement
             bool pursuit = Plugin.Settings.Has(body, Enhancement.Pursuit);
             Vector3 target = memory.Visible ? memory.Aim : memory.Position;
             float dx = target.x - body.X, dy = target.y - body.Y;
-            float pursuitRange = pursuit ? Plugin.Settings.Value(body, Enhancement.Pursuit) * 16f : 0f;
-            Vector3 approach = target;
-            if (pursuit && pursuitRange > 0f)
-                approach.x = body.X + Mathf.Clamp(dx, -pursuitRange, pursuitRange);
             int direction = dx >= 0f ? 1 : -1;
             bool facing = (int)Mathf.Sign(body.transform.localScale.x) == direction;
-            bool horizontal = Mathf.Abs(dy) < 32f && Mathf.Abs(dx) >= 36f;
 
-            // A far target gets a native airstrike first. The cooldown prevents
-            // the long animation from becoming the only action in the cycle.
-            if (memory.Visible && Time.time >= memory.NextBombardment &&
-                (Mathf.Abs(dx) > 160f || Mathf.Abs(dy) > 64f))
+            // Keep ordinary encounters on CR666's rocket launcher. Reserve the
+            // slow bombardment cycle for targets that are genuinely far away.
+            if (Time.time >= memory.NextBombardment &&
+                (memory.Visible && Mathf.Abs(dx) > 320f || !memory.Visible && dy > 64f))
             {
                 if (!facing) ai.AddAction(EnemyActionType.FacePoint, Map.GetGridPoint(target));
                 ai.AddAction(EnemyActionType.UseSpecial3, 2f);
-                ai.AddAction(EnemyActionType.Wait, 0.8f);
-                memory.NextBombardment = Time.time + 6f;
+                ai.AddAction(EnemyActionType.Wait, 0.3f);
+                memory.NextBombardment = Time.time + 8f;
                 memory.Committed = target; memory.HasCommit = true;
                 AccessTools.Field(typeof(PolymorphicAI), "seenEnemyNum").SetValue(ai, memory.Player);
                 body.SetTargetPlayerNum(memory.Player, target); Publish(body, memory, true); Cycles++;
                 return false;
             }
 
-            // Reuse the native super jump as CR666's vertical pursuit tool. The
-            // target column is committed so the jump crosses platforms instead
-            // of repeating the original centerX-based random movement.
-            if (pursuit && (Mathf.Abs(dy) > 32f || Mathf.Abs(dx) > 144f))
-            {
-                int column = Mathf.Clamp(Map.GetCollumn(approach.x), 1, Map.Width - 2);
-                if (!facing) ai.AddAction(EnemyActionType.FacePoint, new GridPoint(column, body.row));
-                ai.AddAction(EnemyActionType.UseSpecial2, new GridPoint(column, body.row + 6), 2.5f);
-                ai.AddAction(EnemyActionType.Wait, 0.25f);
-                memory.Committed = approach; memory.HasCommit = true;
-                AccessTools.Field(typeof(PolymorphicAI), "seenEnemyNum").SetValue(ai, memory.Player);
-                body.SetTargetPlayerNum(memory.Player, approach); Publish(body, memory, true); Cycles++;
-                return false;
-            }
-
-            if (memory.Visible && horizontal)
+            if (memory.Visible)
             {
                 if (!facing) ai.AddAction(EnemyActionType.FacePoint, Map.GetGridPoint(target));
-                bool grenade = Mathf.Abs(dx) < 96f && ClearCR666Grenade(body, direction);
-                ai.AddAction(grenade ? EnemyActionType.UseSpecial : EnemyActionType.Fire,
-                    grenade ? Number(ai, "specialActionTime") : ai.attackTime);
-                ai.AddAction(EnemyActionType.Wait, UnityEngine.Random.Range(0.75f, 1.5f));
+                CR666Tactics.QueuePursuitJump(ai, memory, target);
+                ai.AddAction(EnemyActionType.Fire, Mathf.Max(1.2f, ai.attackTime));
+                ai.AddAction(EnemyActionType.Wait, 0.2f);
                 memory.Committed = target; memory.HasCommit = true;
                 AccessTools.Field(typeof(PolymorphicAI), "seenEnemyNum").SetValue(ai, memory.Player);
                 body.SetTargetPlayerNum(memory.Player, target); Publish(body, memory, true); Cycles++;
                 return false;
             }
 
-            // Close the horizontal gap on the observed row before falling back
-            // to the native random movement branch. Native input still handles
-            // ledges and the jump-over-step transition.
+            // When sight is temporarily blocked, move toward the last observed
+            // point on supported ground. Never delegate to native random jumps.
             if (pursuit && Mathf.Abs(dy) < 48f && Mathf.Abs(dx) >= 48f)
             {
-                int column = Mathf.Clamp(Map.GetCollumn(approach.x), 1, Map.Width - 2);
-                if (column != body.collumn)
+                float distance = Mathf.Min(Mathf.Abs(dx), Mathf.Max(64f, Plugin.Settings.Value(body, Enhancement.Pursuit) * 16f));
+                Vector3 destination = new Vector3(body.X + direction * distance, body.Y, 0f);
+                GridPoint goal = new GridPoint(Map.GetCollumn(destination.x - ai.blockOffset), body.row);
+                destination.x = CR666Tactics.TargetX(ai, goal.collumn);
+                if (CR666Tactics.Walk(body, destination))
                 {
-                    ai.AddAction(EnemyActionType.Move, new GridPoint(column, body.row), 2.5f);
+                    if (!facing) ai.AddAction(EnemyActionType.FacePoint, Map.GetGridPoint(target));
+                    ai.AddAction(EnemyActionType.Move, goal, 2.5f);
                     ai.AddAction(EnemyActionType.Wait, 0.2f);
+                    memory.Committed = target; memory.HasCommit = true;
+                    AccessTools.Field(typeof(PolymorphicAI), "seenEnemyNum").SetValue(ai, memory.Player);
+                    body.SetTargetPlayerNum(memory.Player, target); Publish(body, memory, true); Cycles++;
                     return false;
                 }
             }
-            return true;
+            ai.AddAction(EnemyActionType.Wait, 0.25f);
+            return false;
         }
 
         internal static bool Think(PolymorphicAI ai)
@@ -402,6 +381,7 @@ namespace EnemyAIEnhancement
             if (memory == null || !Owns(body) || memory.Npc) return true;
             if (body is Mookopter && KopterController.Active((Mookopter)body))
             { ai.AddAction(EnemyActionType.Wait, 0.25f); return false; }
+            if (ai is DolfLundgrenAI && CR666Tactics.Retreat((DolfLundgrenAI)ai)) return false;
             if (!ai.enabled || !Plugin.Settings.Has(body, Enhancement.Attack)) return true;
             if (body is TankBig && ((Tank)body).weapon.IsFiring()) { ai.AddAction(EnemyActionType.Wait, 0.3f); return false; }
             if (memory.Player < 0) { ai.AddAction(EnemyActionType.Wait, 0.3f); return false; }
@@ -437,7 +417,8 @@ namespace EnemyAIEnhancement
             Unit body = ai.GetComponent<Unit>(); BossObservation memory = Observe(body);
             if (memory == null || !Owns(body) || memory.Npc) return true;
             if (!Plugin.Settings.Has(body, Enhancement.Reaction)) return true;
-            if (!memory.Visible) return false;
+            if (body is DolphLundrenSoldier && !SortOfFollow.IsItSortOfVisible(body.X, body.Y, -64f, -64f)) return false;
+            if (!memory.Visible && !(body is DolphLundrenSoldier)) return false;
             if (ai is MammothTankPolyAI) return true; // Native first-sight wait is 6.7 seconds.
             ai.FullyAlert(memory.Position.x, memory.Position.y, memory.Player); return false;
         }

@@ -2,7 +2,9 @@
 
 > [中文](README.md)
 
-Enemy AI Enhancement is a Broforce mod, version **0.23.2**. It improves enemy target memory, pursuit, positioning, and attack opportunities, with settings saved independently for each supported enemy. Enhanced decisions run on the side that owns the enemy; movement, weapons, attack phases, and damage continue through native game logic.
+During sustained attacks, CR666 compares native walking stops with checked jump landings. When direct escape is blocked, it checks supported intermediate stops in bounded batches and follows them with a normal or high-ground jump. The intermediate stop may remain threatened; the final landing must leave melee reach and reduce risk. It rechecks the route and searches again after blockage, premature stops or failed jumps, logging when a search slice finds no exit. At low health, corpse sliding space ranks retreat options while route and support checks continue to constrain movement. Player death or an idle state ends previous combat inputs. Checked movement bypasses native ledge hops, and planned jumps require route and landing checks. Landing and crushing damage preserve support height. The launcher stays warm across evasive moves and short waits. Shot checks estimate a hit window using native hit regions, short-term target motion and rocket trajectories, and account for corpses, nearby terrain and movement into a blast.
+
+Enemy AI Enhancement is a Broforce mod, version **0.23.16**. It improves enemy target memory, pursuit, positioning, and attack opportunities, with settings saved independently for each supported enemy. Enhanced decisions run on the side that owns the enemy. Movement, weapons, attack phases, and damage continue through native game logic.
 
 The checked Utility Mod “Spawn Enemy” menu has 66 entries: 59 receive AI enhancements, 3 receive health scaling only, and 4 retain native or externally controlled behavior. See [validation notes](docs/VALIDATION.en.md) for the exact implementation scope and evidence limits.
 
@@ -20,7 +22,7 @@ Except for a Terrorkopter with continuous pursuit enabled, enemies use only thei
 
 Once a Terrorkopter machine-gun burst starts, it completes the number of shots configured on that weapon. Temporary loss of aim, an obstruction, a distance change, or the player crossing to the other side does not end the burst early. The aircraft can continue rising, descending, strafing, or flying backward. Route checks include the body, terrain, and map bounds; narrow clearance may allow an 8-pixel vertical step. When embedded in terrain with no exit at the regular step size, it searches fine offsets for a route that reduces the existing overlap. Every movement still checks collisions and rejects deeper or new overlap.
 
-Threat recognition collects actual damage queries, attack collision areas, projectiles, dangerous devices, and sustained effects. Supported sources include fire walls, selected melee dashes, return zones, Molotovs, sticky grenades, airstrikes, tear gas, and selected custom punch and knife areas. Aquabro's four skills use their pixel damage masks. Some custom skills still need adapters, and recognizing an area does not guarantee evading an instantaneous first hit.
+Threat recognition covers damage queries, projectiles, dangerous devices, fire walls, melee dashes, return zones and sustained effects. Updated versions of MichaelBro, Jotabro and Aquabro report slash ranges, punches, detached fists and the four water skills directly. Older character packages use generic detection, which can miss independently resolved skills. Recognition does not guarantee an enemy can dodge the first hit.
 
 ## Settings
 

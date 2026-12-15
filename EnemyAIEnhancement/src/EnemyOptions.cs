@@ -199,7 +199,7 @@ namespace EnemyAIEnhancement
             Add(EnemyId.AlienFacehuggerWormBehind, "后方抱脸虫发射虫", "Alien Facehugger Worm Behind", 3, EnemyKind.Unsupported, Heavy);
             Add(EnemyId.LargeAlienWorm, "巨型异形沙虫", "Large Alien Worm", 3, EnemyKind.Unsupported, Heavy);
             Add(EnemyId.SatanMiniboss, "撒旦小首领", "Satan Miniboss", 4, EnemyKind.Unsupported, Heavy | Enhancement.Attack | Enhancement.Reaction);
-            Add(EnemyId.CR666, "CR666", "CR666", 4, EnemyKind.Unsupported, Heavy | Enhancement.Attack | Enhancement.Reaction | Enhancement.Pursuit);
+            Add(EnemyId.CR666, "CR666", "CR666", 4, EnemyKind.Unsupported, Heavy | Enhancement.Attack | Enhancement.Reaction | Enhancement.Pursuit | Enhancement.Evasion);
             Add(EnemyId.StealthTank, "隐形坦克", "Stealth Tank", 4, EnemyKind.Unsupported, Heavy | Enhancement.Attack);
             Add(EnemyId.Terrorkopter, "恐怖直升机", "Terrorkopter", 4, EnemyKind.Unsupported, Heavy | Enhancement.Attack | Enhancement.Reaction | Enhancement.Pursuit | Enhancement.Evasion);
             Add(EnemyId.Terrorbot, "恐怖机器人", "Terrorbot", 4, EnemyKind.Unsupported, Heavy | Enhancement.Attack | Enhancement.Reaction);

@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityModManagerNet;
 
 [assembly: AssemblyTitle("EnemyAIEnhancement")]
-[assembly: AssemblyVersion("0.23.2.0")]
+[assembly: AssemblyVersion("0.23.16.0")]
 
 namespace EnemyAIEnhancement
 {
@@ -77,7 +77,7 @@ namespace EnemyAIEnhancement
             try
             {
                 Settings = UnityModManager.ModSettings.Load<Settings>(entry);
-                bool migrate = Settings.EnemySettingsVersion < 2;
+                bool migrate = Settings.EnemySettingsVersion < 3;
                 Settings.InitializeEnemies();
                 if (migrate) Settings.Save(entry);
                 harmony = new Harmony(HarmonyId);

@@ -20,24 +20,10 @@ namespace EnemyAIEnhancement
         internal int VehiclePlayer = -1;
     }
 
-    internal struct KopterThreat
-    {
-        internal Vector3 Start, End;
-        internal float Radius, Weight;
-        internal KopterThreat(Vector3 start, Vector3 end, float radius) : this(start, end, radius, 1f) { }
-        internal KopterThreat(Vector3 start, Vector3 end, float radius, float weight)
-        { Start = start; End = end; Radius = radius; Weight = weight; }
-    }
-
     internal static partial class KopterController
     {
         internal static readonly Dictionary<Mookopter, KopterPlan> Plans = new Dictionary<Mookopter, KopterPlan>();
-        private static readonly List<KopterThreat> threats = new List<KopterThreat>();
-        private static readonly FieldInfo melee = AccessTools.Field(typeof(TestVanDammeAnim), "doingMelee");
-        private static readonly FieldInfo dash = AccessTools.Field(typeof(TestVanDammeAnim), "dashingMelee");
-        private static readonly FieldInfo[] specials = new[] { AccessTools.Field(typeof(TestVanDammeAnim), "usingSpecial"),
-            AccessTools.Field(typeof(TestVanDammeAnim), "usingSpecial2"), AccessTools.Field(typeof(TestVanDammeAnim), "usingSpecial3"),
-            AccessTools.Field(typeof(TestVanDammeAnim), "usingSpecial4") };
+        private static readonly CombatThreats threats = new CombatThreats();
         private static readonly int groundMask = LayerMask.GetMask("Ground", "LargeObjects", "IndestructibleGround");
         private static readonly FieldInfo targetX = AccessTools.Field(typeof(Mookopter), "kopterTargetX");
         private static readonly FieldInfo targetY = AccessTools.Field(typeof(Mookopter), "kopterTargetY");
@@ -158,12 +144,13 @@ namespace EnemyAIEnhancement
             { Forget(body); return; }
             if (SerenadeAffects(body)) { Forget(body); return; }
             if (!BossController.Owns(body)) return;
+            bool threatsReady = false;
             MookopterPolyAI ai = body.GetComponent<MookopterPolyAI>();
             if (ai.mentalState != MentalState.Alerted)
             {
                 if (!(memory.Player >= 0 && Plugin.Settings.Has(body, Enhancement.Pursuit)) &&
                     (!memory.Visible || !Plugin.Settings.Has(body, Enhancement.Reaction)))
-                { if (!IncomingProjectile(body)) return; }
+                { if (!IncomingProjectile(body)) return; threatsReady = true; }
                 else ai.FullyAlert(memory.Position.x, memory.Position.y, memory.Player);
             }
             KopterPlan plan;
@@ -179,10 +166,11 @@ namespace EnemyAIEnhancement
             {
                 if (response <= 0f || Time.time < plan.NextThreatCheck) return;
                 plan.NextThreatCheck = Time.time + 0.05f;
-                if (!IncomingProjectile(body)) return;
+                if (!threatsReady && !IncomingProjectile(body)) return;
+                threatsReady = true;
             }
             plan.NextPlan = Time.time + 0.05f + response;
-            Decide(body, memory, plan);
+            Decide(body, memory, plan, threatsReady);
             if (!Connect.IsOffline && body.Nid.GameObjectID != 0)
                 global::Networking.Networking.RPC<NID, Vector3, Vector3, int>(PID.TargetOthers,
                     new RpcSignature<NID, Vector3, Vector3, int>(Receive), body.Nid, plan.Goal, plan.Aim, plan.Flags, false);
@@ -308,32 +296,12 @@ namespace EnemyAIEnhancement
                 }
             if (stale != null) foreach (Projectile projectile in stale) returnedMachinegunBullets.Remove(projectile);
         }
-        private static bool Threatening(Mookopter body, Projectile projectile)
-        { return Hostile(body, projectile.playerNum) || ReturnedMachinegunThreat(body, projectile); }
         internal static bool IncomingProjectile(Mookopter body)
         {
             if (!Plugin.Settings.Has(body, Enhancement.Evasion)) return false;
-            // Actual attack windows and armed corpses remain urgent without a living target.
-            PlayerSkillThreats.Gather(body);
-            if (PlayerSkillThreats.Clearance(BossController.BodyBounds(body)) < 32f) return true;
-            if (Map.projectiles == null) return false;
             Bounds danger = BossController.BodyBounds(body);
-            foreach (Projectile projectile in ThreatProjectiles())
-            {
-                if (projectile == null || !projectile.enabled || !projectile.gameObject.activeInHierarchy || projectile.life <= 0f || projectile.damage <= 0 ||
-                    !Threatening(body, projectile)) continue;
-                BulletGuidedRobrocop guided = projectile as BulletGuidedRobrocop;
-                if (guided != null && guided.targetUnits != null && guided.targetUnits.Contains(body) &&
-                    Vector3.SqrMagnitude(Position(projectile) - new Vector3(danger.center.x, danger.center.y, 0f)) < 320f * 320f) return true;
-                Vector3 start = Position(projectile), velocity = new Vector3(projectile.xI, projectile.yI, 0f);
-                float time = Mathf.Min(0.2f, projectile.life);
-                if (velocity.sqrMagnitude < 1f || time <= 0f) continue;
-                danger.Expand((ProjectileRadius(projectile) + 12f) * 2f);
-                float hit;
-                if (danger.IntersectRay(new Ray(start, velocity.normalized), out hit) && hit <= velocity.magnitude * time) return true;
-                danger = BossController.BodyBounds(body);
-            }
-            return false;
+            Gather(body, danger);
+            return threats.Urgent(body, danger);
         }
         internal static float AttackDistance()
         { return Plugin.Settings == null ? Settings.DefaultKopterAttackDistance : Plugin.Settings.KopterAttackDistance; }
@@ -419,7 +387,7 @@ namespace EnemyAIEnhancement
             plan.Cycles++; plan.PendingFire = true;
         }
 
-        private static void Decide(Mookopter body, BossObservation memory, KopterPlan plan)
+        private static void Decide(Mookopter body, BossObservation memory, KopterPlan plan, bool threatsReady)
         {
             TrackVehicleTarget(body, memory, plan);
             Vector3 start = Position(body);
@@ -447,7 +415,7 @@ namespace EnemyAIEnhancement
             float level = plan.Aim.y + 8f - gunOffset;
             if (!memory.Visible || Mathf.Abs(start.y - level) > 96f || Mathf.Abs(start.x - plan.Aim.x) > 320f)
             { plan.Flanking = false; plan.NextFlank = Time.time + 4f; }
-            Gather(body, bounds);
+            if (!threatsReady) Gather(body, bounds);
             RiderPlan(body, plan, bounds);
             if (memory.Player >= 0)
             {
@@ -673,98 +641,16 @@ namespace EnemyAIEnhancement
             return plan.Waypoint;
         }
 
-        private static bool Hostile(Mookopter body, int player)
-        { return SkillThreats.Hostile(body, player); }
-
-        private static IEnumerable<Projectile> ThreatProjectiles()
-        {
-            foreach (Projectile projectile in Map.projectiles) yield return projectile;
-            // RemoteRocket.CheckSpawnPoint skips native registration. Read the
-            // actual controlled projectile without changing its native lifecycle.
-            for (int player = 0; player < 4; player++)
-            {
-                if (HeroController.players[player] == null || HeroController.players[player].character == null) continue;
-                Projectile remote = HeroController.players[player].character.remoteProjectile;
-                if (remote != null && !Map.projectiles.Contains(remote)) yield return remote;
-            }
-        }
-
-        private static float ProjectileRadius(Projectile projectile)
-        {
-            // BulletGuidedRobrocop.HitUnits uses an eight-pixel reach for both heroes.
-            if (projectile is BulletGuidedRobrocop) return Mathf.Max(8f, projectile.projectileSize);
-            Rocket rocket = projectile as Rocket;
-            return Mathf.Max(4f, rocket == null ? projectile.projectileSize : Mathf.Max(projectile.projectileSize, rocket.range * 1.5f));
-        }
-
         private static void Gather(Mookopter body, Bounds bounds)
         {
             PruneMachinegunProjectiles();
             threats.Clear();
-            PlayerSkillThreats.Areas.Clear();
             if (!Plugin.Settings.Has(body, Enhancement.Evasion)) return;
-            PlayerSkillThreats.Gather(body);
-            Vector3 center = bounds.center; center.z = 0f;
-            foreach (Projectile p in ThreatProjectiles())
-            {
-                if (p == null || !p.enabled || !p.gameObject.activeInHierarchy || p.damage <= 0 || !Threatening(body, p) || p.life <= 0f ||
-                    Vector3.SqrMagnitude(Position(p) - center) > 450f * 450f) continue;
-                Vector3 end = Position(p) + new Vector3(p.xI, p.yI, 0f) * Mathf.Min(0.45f, p.life);
-                BulletGuidedRobrocop guided = p as BulletGuidedRobrocop;
-                // Its native path can turn toward the lock every 0.1 seconds.
-                if (guided != null && guided.targetUnits != null && guided.targetUnits.Contains(body))
-                    end = Vector3.MoveTowards(Position(p), Position(body),
-                        Mathf.Max(guided.projSpeed, new Vector2(p.xI, p.yI).magnitude) * Mathf.Min(0.45f, p.life));
-                RaycastHit wall;
-                if (Physics.Linecast(Position(p), end, out wall, Map.groundLayer | Map.fragileLayer)) { end = wall.point; end.z = 0f; }
-                float weight = guided == null ? 1f : 2.5f;
-                threats.Add(new KopterThreat(Position(p), end, ProjectileRadius(p), weight));
-            }
-            foreach (Grenade g in Map.grenades)
-            {
-                if (g == null || !g.enabled || !g.gameObject.activeInHierarchy || !Hostile(body, g.playerNum) || !SkillThreats.Dangerous(g) || g.life > 0.8f ||
-                    Vector3.SqrMagnitude(new Vector3(g.X, g.Y, 0f) - center) > 320f * 320f) continue;
-                float time = Mathf.Clamp(g.life, 0f, 0.5f);
-                Vector3 point = new Vector3(g.X + g.xI * time, g.Y + g.yI * time - 300f * g.gravityM * time * time, 0f);
-                RaycastHit hit;
-                if (Physics.Linecast(new Vector3(g.X, g.Y, 0f), point, out hit, Map.groundLayer)) point = hit.point;
-                point.z = 0f;
-                threats.Add(new KopterThreat(point, point, g.range * 1.5f));
-            }
-            for (int i = 0; i < 4; i++)
-            {
-                if (!Targets.Available(body.playerNum, i)) continue;
-                TestVanDammeAnim hero = HeroController.players[i].character;
-                Vector3 origin = Position(hero) + Vector3.up * (hero.height * 0.5f);
-                if (Vector3.Distance(origin, center) > 360f || !BossController.Sight(body, Position(body), Position(hero))) continue;
-                int facing = hero.transform.localScale.x >= 0f ? 1 : -1;
-                bool special = hero.special;
-                foreach (FieldInfo field in specials) special |= (bool)field.GetValue(hero);
-                if (hero.fire || special)
-                    threats.Add(new KopterThreat(origin, origin + Vector3.right * facing * 360f, special ? 22f : 10f, 0.25f));
-                if ((bool)melee.GetValue(hero) || (bool)dash.GetValue(hero) || special)
-                {
-                    Vector3 reach = new Vector3(Mathf.Clamp((hero.xI + hero.xIAttackExtra) * 0.3f, -96f, 96f), Mathf.Clamp(hero.yI * 0.3f, -48f, 48f), 0f);
-                    threats.Add(new KopterThreat(origin, origin + reach + Vector3.right * facing * 24f, special ? 64f : 36f));
-                }
-            }
+            threats.Gather(body, bounds, delegate(Projectile projectile) { return ReturnedMachinegunThreat(body, projectile); });
         }
 
         private static float Risk(Bounds body, Vector3 shift)
-        {
-            body.center += shift; body.center = new Vector3(body.center.x, body.center.y, 0f);
-            float risk = Mathf.Max(0f, (32f - PlayerSkillThreats.Clearance(body)) / 32f);
-            foreach (KopterThreat threat in threats)
-            {
-                Vector3 delta = threat.End - threat.Start;
-                float fraction = delta.sqrMagnitude > 0f ? Mathf.Clamp01(Vector3.Dot(body.center - threat.Start, delta) / delta.sqrMagnitude) : 0f;
-                Vector3 distance = body.center - (threat.Start + delta * fraction);
-                float x = distance.x / (body.extents.x + threat.Radius + 4f), y = distance.y / (body.extents.y + threat.Radius + 4f);
-                float separation = x * x + y * y;
-                if (separation < 9f) risk += threat.Weight / (0.25f + separation);
-            }
-            return risk;
-        }
+        { return threats.Risk(body, shift); }
 
         private static Vector3 Steer(Mookopter body, Vector3 start, Vector3 desired, Bounds bounds, KopterPlan plan, float reach)
         {

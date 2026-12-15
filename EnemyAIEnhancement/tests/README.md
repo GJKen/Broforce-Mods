@@ -4,6 +4,8 @@
 
 本目录公开可复用的定向脚本，需通过Unity Inspector的C#脚本执行入口加载。它们依赖正在运行的游戏、已加载的EnemyAIEnhancement与Harmony，以及执行环境提供的ScriptContext；不是可直接由dotnet test运行的单元测试。
 
+`cr666-offline-regression.ps1` 是无需启动游戏的例外：它提取生产决策和部分原生输入，以物理替身检查连续掉血但威胁或观察暂缺、Fire/Wait 停滞、强制原生超级跳、未达到受伤阈值时的凸顶接近规划、先移到仍受威胁的空隙再跳、不同宽度与左右镜像、坐标偏移、最终输入和实际模拟位移，以及路线/危险变化、受阻、提前停止、未起飞、异常落地和无出口后限频重试。检查固定搜索预算，以及无安全超级跳时有效横移后恢复搜索。旧窄坑、凸顶和三个角色接口样本继续保留，Aquabro 技能效果几何使用替身；替身模拟不能代替 Unity 冻结碰撞、动态实机或用户整场验收。
+
 settings-tuning-regression的mode=defaults可在主菜单检查恐怖直升机首次安装默认配置、其它敌人默认值隔离、已有XML配置保留及上下限不变。boss-health-display-regression的mode=localization检查机体与总血量的中英文文字，以及血量不变时往返切换语言的缓存刷新；仅使用托管血量字段，不创建场景对象，不保存用户配置。
 
 kopter-regression的mode=stuck执行10项检查，覆盖机身嵌入墙角或其它地形碰撞体时的细步规划、原生移动及恢复攻击、受阻目标停止残余惯性，并确认路径不会加深原有重叠或进入新墙体。mode=stuck-natural在正常Update中引入受控地形重叠，10秒后检查位移脱困、原生实际发弹及机体与AI启用状态，mode=status读取结果。先使用mode=fixture建立空地图，加入玩家后等待其离开运输直升机并恢复角色组件启用；这两个模式会拒绝仍在运输或组件未启用的玩家，避免运输逻辑移动已禁用Update的角色。完成后恢复玩家与临时对象并卸载脚本。
@@ -21,7 +23,7 @@ settings-ui-regression默认检查中英文、970/810两种宽度的28个真实U
 | 脚本 | 范围 |
 | --- | --- |
 | [health-regression.cs](health-regression.cs) | 血量默认值、独立保存、XML兼容、真实预制体初始化、重复乘算拒绝、伤后不回血和玩家排除 |
-| [skill-geometry-regression.cs](skill-geometry-regression.cs) | 默认56项公共伤害查询、危险装置、阵营、传播区域、反弹区、普通冲刺时间戳排除、真实冲刺倒计时、毁坏燃烧地块、WhipUnits及Predabro独立危险生命周期检查；mode=custom检查自定义拳击/刀击查询；mode=natural检查原生Indiana UseWhip和Predabro Death/倒计时中的正常Update避让，mode=status读取结果。使用内存空地图和存活玩家；不改角色DLL，不代表技能自由战斗躲避验收 |
+| [skill-geometry-regression.cs](skill-geometry-regression.cs) | 默认检查公共伤害查询、危险装置、阵营、持续区域、冲刺、WhipUnits 和 Predabro 危险生命周期。`mode=custom` 使用空闲的近战角色检查接口绑定、范围和清理，未接入的角色检查通用辅助器发现。`mode=natural` 检查原生 Indiana 与 Predabro 的正常 Update 避让，`mode=status` 读取结果。使用离线空地图和存活玩家，不代表自由战斗验收 |
 | [player-skill-threat-regression.cs](player-skill-threat-regression.cs) | mode=status读取当前技能；mode=audit仅列原生手雷字段类型（须对照实际UseSpecial，不能把预制体默认字段当作角色实际技能）；mode=skills在离线Aquabro现场检查四技能持续威胁、飞机避让与地面撤离 |
 | [kopter-regression.cs](kopter-regression.cs) | 默认40条直升机定向检查；先mode=fixture建立内存空地图并加入玩家。mode=chase执行8项近身穿越、转身与移动目标跟随检查；mode=corner/platform各6项墙角/平台检查；mode=stuck/stuck-natural检查嵌入地形后的细步规划、脱离路径和正常Update移动；mode=cooldown执行23项冷却和站位距离检查，XML冷却上限为30秒。mode=natural/platform-natural分别运行24秒正常Update绕障样本，mode=chase-natural运行18秒正常Update移动追赶样本，mode=status读取结果。受控步进的移动目标速度由脚本提供，正常Update样本使用实际感知。结束卸载并返回普通关卡；不写用户设置或地图文件，不代表自由战斗和双端联机验收 |
 | [aggression-opportunity-regression.cs](aggression-opportunity-regression.cs) | 远程与喷气兵立即攻击、近战可见预判和原生扑击输入、两类原生俯冲、五类武装载具及三类自爆，另检查反应/攻击/预判/追击/引爆分别关闭；mode=fixture创建内存地狱平台，需先关闭TestMod自动清场并用fire加入玩家；section支持ranged/melee/air/vehicles/explosives及queues分组。queues调用六个真实攻击计划入口，检查条件转向、FacePoint/Fire/Wait完整顺序、具体时长和冷却槽对末尾Wait的对象引用；临时原生计时字段只改测试克隆，finally清理并恢复设置/玩家，不写用户配置。默认all包含queues，各组以实际PASS输出计数，受控调用不代表自然联机战斗 |

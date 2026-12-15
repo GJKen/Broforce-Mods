@@ -29,6 +29,8 @@ namespace EnemyAIEnhancement
         private static readonly List<Trace> traces = new List<Trace>();
         private static readonly HashSet<MonoBehaviour> effects = new HashSet<MonoBehaviour>();
         private static readonly List<Vector3> blasts = new List<Vector3>();
+        internal static readonly List<Bounds> MeleeAreas = new List<Bounds>();
+        internal static IList<Vector3> Blasts { get { return blasts; } }
         private static readonly FieldInfo selfDestructed = AccessTools.Field(typeof(Predabro), "selfDestructed");
         private static readonly FieldInfo flamePoints = AccessTools.Field(typeof(FlameWallExplosion), "activeGridPoints");
         private static readonly FieldInfo flamePlayer = AccessTools.Field(typeof(FlameWallExplosion), "playerNum");
@@ -43,7 +45,8 @@ namespace EnemyAIEnhancement
             queries[sphereCapture] = new Query { Source = 3, Damage = 4, Center = 0, XR = 1, YR = 1, Player = -1 };
             foreach (MethodInfo method in typeof(Map).GetMethods(BindingFlags.Static | BindingFlags.Public))
                 if (method.Name == "HitUnits" || method.Name == "HitLivingUnits" || method.Name == "HitClosestUnit" ||
-                    method.Name == "GetFirstUnit" || method.Name == "BurnUnitsAround_Local" || method.Name == "WhipUnits") Hook(method);
+                    method.Name == "GetFirstUnit" || method.Name == "BurnUnitsAround_Local" || method.Name == "WhipUnits" ||
+                    method.Name == "ExplodeUnits") Hook(method);
             harmony.Patch(AccessTools.Method(typeof(Predabro), "Death", null, null), null,
                 new HarmonyMethod(AccessTools.Method(typeof(SkillThreats), "Register", null, null)), null, null);
             foreach (Type type in new[] { typeof(FlameWallExplosion), typeof(FlashBangExplosion) })
@@ -74,7 +77,8 @@ namespace EnemyAIEnhancement
         private static void Discover(TestVanDammeAnim hero)
         {
             Assembly assembly = hero.GetType().Assembly;
-            if (assembly == typeof(Map).Assembly || !discovered.Add(assembly)) return;
+            if (assembly == typeof(Map).Assembly) return;
+            if (!discovered.Add(assembly)) return;
             // Custom combat helpers exposing the same rectangle contract join
             // automatically; this also covers detached stand/fist coordinates.
             foreach (Type type in assembly.GetTypes())
@@ -156,17 +160,27 @@ namespace EnemyAIEnhancement
             return !(grenade is GrenadeHologram) && !(grenade is GrenaderAlienPheromones) && !(grenade is GrenadeSummonTank) &&
                 (grenade.damage > 0 || grenade is GrenadeTearGas || grenade is GrenadeMolotov);
         }
-        private static void Add(Unit observer, List<Bounds> areas, Bounds area, int player)
+        internal static bool Add(Unit observer, List<Bounds> areas, Bounds area, int player)
         {
-            if (!Hostile(observer, player) || (area.center - new Vector3(observer.X, observer.Y, 0f)).sqrMagnitude > 450f * 450f) return;
-            if (BossController.Sight(observer, new Vector3(observer.X, observer.Y + 8f, 0f), area.center)) areas.Add(area);
+            if (!Hostile(observer, player) || area.SqrDistance(new Vector3(observer.X, observer.Y, 0f)) > 450f * 450f) return false;
+            // ExplodeUnits ignores terrain, and a large area's center may be
+            // hidden while its near edge can still hit. Geometry is conservative.
+            areas.Add(area); return true;
         }
+
         private static Bounds Sweep(Vector3 start, Vector3 end, float radius)
         {
             start.z = end.z = 0f; RaycastHit hit;
             if (Physics.Linecast(start, end, out hit, Map.groundLayer | Map.fragileLayer)) { end = hit.point; end.z = 0f; }
             Bounds area = new Bounds(start, new Vector3(radius * 2f, radius * 2f, 0f));
             area.Encapsulate(new Bounds(end, area.size)); return area;
+        }
+        private static Bounds MeleeArea(TestVanDammeAnim hero)
+        {
+            Vector3 start = new Vector3(hero.X, hero.Y + hero.height * 0.5f, 0f);
+            float facing = Mathf.Sign(hero.transform.localScale.x);
+            return Sweep(start, start + new Vector3((hero.xI + hero.xIAttackExtra) * 0.3f + facing * 24f,
+                hero.yI * 0.3f, 0f), 24f);
         }
         private static void Grid(Unit observer, List<Bounds> areas, IEnumerable points, int player)
         {
@@ -178,6 +192,9 @@ namespace EnemyAIEnhancement
             }
         }
         internal static void Gather(Unit observer, List<Bounds> areas)
+        { GatherGeometry(observer, areas, !(observer is Mookopter)); }
+
+        internal static void GatherGeometry(Unit observer, List<Bounds> areas, bool projectiles)
         {
             blasts.Clear();
             for (int i = traces.Count - 1; i >= 0; i--)
@@ -208,7 +225,7 @@ namespace EnemyAIEnhancement
                 if (zone != null && zone.enabled && zone.gameObject.activeInHierarchy &&
                     (zone.life > 0f || (float)AccessTools.Field(typeof(ProjectileReturnZone), "deathGrace").GetValue(zone) > 0f))
                     Add(observer, areas, new Bounds(new Vector3(zone.X, zone.Y, 0f), new Vector3(zone.radius * 2f, zone.radius * 2f, 0f)), zone.playerNum);
-            float lead = observer is Mookopter ? 0.8f : Plugin.Settings.Value(observer, Enhancement.GrenadeAvoidance);
+            float lead = observer is Mookopter || observer is DolphLundrenSoldier ? 0.8f : Plugin.Settings.Value(observer, Enhancement.GrenadeAvoidance);
             if (Map.grenades != null) foreach (Grenade grenade in Map.grenades)
             {
                 if (grenade == null || !grenade.enabled || !grenade.gameObject.activeInHierarchy || grenade.life <= 0f || !Dangerous(grenade)) continue;
@@ -227,21 +244,30 @@ namespace EnemyAIEnhancement
                 }
                 else Add(observer, areas, Sweep(start, end, radius), grenade.playerNum);
             }
-            // Aircraft already handles projectiles as narrow capsules. Ground
-            // enemies use the same source geometry through their retreat planner.
-            if (!(observer is Mookopter) && Map.projectiles != null) foreach (Projectile projectile in Map.projectiles)
+            // Combat planners score shared trajectories directly. Other ground
+            // retreat consumers keep the same prediction as swept bounds.
+            if (projectiles) foreach (Projectile projectile in CombatThreats.Projectiles())
             {
-                if (projectile == null || !projectile.enabled || !projectile.gameObject.activeInHierarchy || projectile.life <= 0f || projectile.damage <= 0) continue;
+                if (!CombatThreats.Live(projectile)) continue;
                 Vector3 start = new Vector3(projectile.X, projectile.Y, 0f);
-                Add(observer, areas, Sweep(start, start + new Vector3(projectile.xI, projectile.yI, 0f) * Mathf.Min(0.3f, projectile.life),
-                    projectile is RocketBombardment ? 32f : Mathf.Max(4f, projectile.projectileSize)), projectile.playerNum);
+                Add(observer, areas, Sweep(start, CombatThreats.Predict(observer, projectile, 0.3f),
+                    projectile is RocketBombardment ? Mathf.Max(32f, CombatThreats.Radius(projectile)) : CombatThreats.Radius(projectile)), projectile.playerNum);
             }
+            GatherMelee(observer, areas);
+            areas.AddRange(MeleeAreas);
+        }
+
+        private static void GatherMelee(Unit observer, List<Bounds> areas)
+        {
+            MeleeAreas.Clear();
+            AttackProviders.Traces.Clear();
             for (int i = 0; i < 4; i++)
             {
                 if (!Targets.Available(observer.playerNum, i)) continue;
-                TestVanDammeAnim hero = HeroController.players[i].character; Discover(hero);
-                bool active = (bool)AccessTools.Field(typeof(TestVanDammeAnim), "doingMelee").GetValue(hero) ||
-                    (bool)AccessTools.Field(typeof(TestVanDammeAnim), "dashingMelee").GetValue(hero);
+                TestVanDammeAnim hero = HeroController.players[i].character;
+                bool provided = AttackProviders.Collect(i, hero, observer, areas);
+                if (!provided) Discover(hero);
+                bool active = CombatThreats.MeleeAttack(hero, !provided && observer is DolphLundrenSoldier);
                 // These native fields count down; TestVanDammeAnim.dashTime is a start timestamp.
                 FieldInfo[] timers;
                 if (!rushTimers.TryGetValue(hero.GetType(), out timers))
@@ -255,24 +281,12 @@ namespace EnemyAIEnhancement
                 foreach (FieldInfo timer in timers) if ((float)timer.GetValue(hero) > 0f) active = true;
                 if (active)
                 {
-                    Vector3 start = new Vector3(hero.X, hero.Y + hero.height * 0.5f, 0f);
-                    float facing = Mathf.Sign(hero.transform.localScale.x);
-                    Add(observer, areas, Sweep(start, start + new Vector3((hero.xI + hero.xIAttackExtra) * 0.3f + facing * 24f, hero.yI * 0.3f, 0f), 24f), hero.playerNum);
+                    Add(observer, MeleeAreas, MeleeArea(hero), hero.playerNum);
                 }
             }
         }
         internal static float BlastClearance(Bounds body)
-        {
-            float result = float.PositiveInfinity;
-            foreach (Vector3 center in blasts)
-            {
-                float dx = Mathf.Abs(body.center.x - center.x) - body.extents.x;
-                float dy = Mathf.Abs(body.center.y - center.y) - body.extents.y;
-                float distance = new Vector2(Mathf.Max(0f, dx), Mathf.Max(0f, dy)).magnitude + Mathf.Min(0f, Mathf.Max(dx, dy)) - 133f;
-                result = Mathf.Min(result, distance);
-            }
-            return result;
-        }
-        internal static void Reset() { traces.Clear(); blasts.Clear(); }
+        { return CombatThreats.BlastClearance(body, blasts); }
+        internal static void Reset() { traces.Clear(); blasts.Clear(); MeleeAreas.Clear(); AttackProviders.Reset(); }
     }
 }

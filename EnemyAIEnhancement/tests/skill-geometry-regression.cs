@@ -139,37 +139,39 @@ public static class SkillGeometryRegression
     }
     static void Custom(TestVanDammeAnim hero)
     {
-        Static(core,"Discover",hero);int count=0;
-        foreach(DictionaryEntry pair in (IDictionary)AccessTools.Field(core,"queries").GetValue(null))
+        MethodInfo collect=hero.GetType().GetMethod("CollectAttackThreats",new[]{typeof(float),typeof(List<Bounds>),typeof(List<Bounds>)});
+        if(collect==null)
         {
-            MethodInfo method=(MethodInfo)pair.Key;if(method.DeclaringType.Assembly!=hero.GetType().Assembly)continue;
-            Check(Harmony.GetPatchInfo(method).Prefixes.Concat(Harmony.GetPatchInfo(method).Transpilers).Any(p=>p.owner=="GJKen.EnemyAIEnhancement"),"automatically hooked "+method.DeclaringType.Name+"."+method.Name);count++;
+            Static(core,"Discover",hero);int count=0;
+            foreach(DictionaryEntry pair in (IDictionary)AccessTools.Field(core,"queries").GetValue(null))
+            {
+                MethodInfo method=(MethodInfo)pair.Key;if(method.DeclaringType.Assembly!=hero.GetType().Assembly)continue;
+                Check(Harmony.GetPatchInfo(method).Prefixes.Concat(Harmony.GetPatchInfo(method).Transpilers).Any(p=>p.owner=="GJKen.EnemyAIEnhancement"),"automatically hooked "+method.DeclaringType.Name+"."+method.Name);count++;
+            }
+            Check(count>0,"legacy custom helper discovered");
+            ScriptContext.Logger("PASS "+passed+" legacy discovery checks for "+hero.GetType().Name);return;
         }
-        Check(count>0,"custom helper discovered through rectangle contract");
-        Type combat=hero.GetType().Assembly.GetType("JotabroMod.PunchCombat");
-        float speed=Time.timeScale, xi=hero.xI,yi=hero.yI; bool enabled=hero.enabled;Vector3 old=hero.transform.position;
+        Type providers=typeof(Plugin).Assembly.GetType("EnemyAIEnhancement.AttackProviders");
+        bool held=hero.fire;float speed=Time.timeScale;
         try
         {
-            Time.timeScale=0f;hero.enabled=false;hero.xI=hero.yI=0f;hero.SetPosition(new Vector3(500,692,0));Static(core,"Reset");
-            Mookopter aircraft=(Mookopter)Spawn("Terrorkopter",new Vector3(640,704,0));
+            Time.timeScale=0f;hero.fire=true;Static(core,"Reset");
+            Mookopter aircraft=(Mookopter)Spawn("Terrorkopter",new Vector3(hero.X+100f,hero.Y+12f,0));
             Call(aircraft,"Start");Call(aircraft.weapon,"Start");aircraft.enabled=true;
-            Vector2 center=new Vector2(740,700);
-            if(combat!=null) combat.GetMethod("Hit",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{hero,new Vector2(hero.X,hero.Y+8),center,12f,12f,1000f,1,DamageType.Melee,0f,0f,false,new HashSet<object>(),false,false,false,false});
-            else
-            {
-                center=new Vector2(hero.X+hero.Direction*9f,hero.Y+8f);
-                hero.GetType().Assembly.GetType("MichaelBroMod.KnifeCombat").GetMethod("Strike",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{hero,1,false,new HashSet<object>()});
-            }
+            List<Bounds> melee=new List<Bounds>(),skills=new List<Bounds>();
+            collect.Invoke(hero,new object[]{.3f,melee,skills});
+            Check(melee.Count>0,"an idle melee provider reports the requested attack");
             Static(threats,"Gather",aircraft);
-            Check(Areas().Cast<Bounds>().Any(b=>b.Contains(new Vector3(center.x,center.y,0))),combat!=null?"actual remote fist query publishes its center beyond caster":"local attack sphere publishes actual knife sweep");
-            Static(core,"Reset");Static(threats,"Gather",aircraft);Check(Areas().Count==0,"custom traces clear without phantom regions");
+            Check((bool)Static(providers,"Bound",0),"provider bound to the current character");
+            foreach(Bounds area in melee)Check(Areas().Cast<Bounds>().Count(b=>b.Equals(area))==1,"melee area published once");
+            Static(core,"Reset");Check(!(bool)Static(providers,"Bound",0),"reset releases character binding");
         }
         finally
         {
             foreach(GameObject obj in objects)if(obj!=null)UnityEngine.Object.DestroyImmediate(obj);objects.Clear();
-            hero.enabled=enabled;hero.xI=xi;hero.yI=yi;hero.SetPosition(old);Time.timeScale=speed;Static(core,"Reset");
+            hero.fire=held;Time.timeScale=speed;Static(core,"Reset");
         }
-        ScriptContext.Logger("PASS "+passed+" custom discovery checks for "+hero.GetType().Name);
+        ScriptContext.Logger("PASS "+passed+" attack provider checks for "+hero.GetType().Name);
     }
     public sealed class NaturalThreatWindow:MonoBehaviour
     {

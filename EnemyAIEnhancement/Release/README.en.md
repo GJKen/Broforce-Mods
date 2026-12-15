@@ -2,7 +2,11 @@
 
 > [中文](README.md)
 
-Broforce enemy AI enhancements, version **0.23.2**. Improve target memory, pursuit, attack positioning, and threat response with settings saved per enemy. The Terrorkopter completes native machine-gun bursts while moving; the Boss HUD has independent local display settings.
+Broforce enemy AI enhancements, version **0.23.16**. Improve target memory, pursuit, attack positioning, and threat response with settings saved per enemy. The Terrorkopter completes native machine-gun bursts while moving. The Boss HUD has independent local display settings.
+
+During sustained attacks, CR666 compares walking stops with checked jump landings. When direct escape is blocked, it searches supported intermediate stops in bounded batches and follows them with a normal or high-ground jump. The final landing must leave melee reach and reduce risk. It searches again after an invalid route, blockage or failed action, and logs when no exit is found in a search slice. The launcher stays warm across evasive moves and short combat waits. Corpse sliding space ranks low-health retreat options. Player death ends old inputs, and checked moves bypass native ledge hops. Rocket checks account for native hit regions, short-term target motion, rocket trajectories and corpses.
+
+Update the MichaelBro, Jotabro and Aquabro character packages to enable direct reporting of slashes, punches, detached fists and the four water skills. Older packages still use generic detection.
 
 ## Install
 

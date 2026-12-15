@@ -77,8 +77,8 @@ namespace EnemyAIEnhancement
             switch (feature)
             {
                 case Enhancement.Memory: return Pick("目标记忆", "Target memory");
-                case Enhancement.Pursuit: return enemy == EnemyId.Terrorkopter ? Pick("实时追击至攻击位置", "Follow into attack range") : enemy == EnemyId.CR666 ? Pick("追击与超级跳跃接近", "Pursuit and super-jump approach") : Pick("追击与接近走位", "Pursuit and positioning");
-                case Enhancement.Evasion: return Pick("预判攻击并避让", "Anticipate and evade attacks");
+                case Enhancement.Pursuit: return enemy == EnemyId.Terrorkopter ? Pick("实时追击至攻击位置", "Follow into attack range") : enemy == EnemyId.CR666 ? Pick("追击与拉开距离", "Pursuit and spacing") : Pick("追击与接近走位", "Pursuit and positioning");
+                case Enhancement.Evasion: return enemy == EnemyId.CR666 ? Pick("攻击避让与安全落点", "Evade attacks and choose safe landings") : Pick("预判攻击并避让", "Anticipate and evade attacks");
                 case Enhancement.GrenadeAvoidance: return Pick("手雷与技能避险", "Grenade and skill avoidance");
                 case Enhancement.Intel: return Pick("分享与接收友军情报", "Share and receive allied intel");
                 case Enhancement.Coordination: return Pick("协作站位", "Coordinated positioning");
@@ -110,7 +110,8 @@ namespace EnemyAIEnhancement
                 case EnemyId.MookGeneral: return Pick("有效机会尽快召援", "Call reinforcements at an opportunity");
                 case EnemyId.EliteBruiser: return Pick("安全技能机会决策", "Safe native skill opportunities");
                 case EnemyId.Terrorkopter: return Pick("升降扫射与有效投弹", "Vertical strafing and aimed bomb drops");
-                case EnemyId.SatanMiniboss: case EnemyId.CR666: case EnemyId.StealthTank: case EnemyId.Terrorbot: case EnemyId.Megacockter: return Pick("攻击周期锁点与机会决策", "Cycle target lock and attack opportunities");
+                case EnemyId.CR666: return Pick("移动导弹与攻击机会", "Mobile rockets and attack opportunities");
+                case EnemyId.SatanMiniboss: case EnemyId.StealthTank: case EnemyId.Terrorbot: case EnemyId.Megacockter: return Pick("攻击周期锁点与机会决策", "Cycle target lock and attack opportunities");
                 case EnemyId.Motorbike: case EnemyId.MotorbikeNuclear: return Pick("有效距离立即触发攻击", "Trigger attack at effective range");
                 default: return Pick("有机会立即开火", "Fire at a clear opportunity");
             }
@@ -122,7 +123,7 @@ namespace EnemyAIEnhancement
             switch (feature)
             {
                 case Enhancement.Memory: detail = Pick("记住最后可见位置，失去视线后不读取玩家新位置。默认 12 秒。", "Remember the last visible position without tracking hidden movement. Default 12 s."); break;
-                case Enhancement.Pursuit: detail = enemy.Id == EnemyId.CR666 ? Pick("扩大原生感知后持续锁定目标，在同层横向接近，并在高低差或远距离时使用原生超级跳跃。", "Keep a target locked with the native wide search, approach across the current row, and use the native super jump for height or long gaps.") : enemy.Group < 3 ? Pick("在出生点两侧的指定距离内接近、追击和拉距，默认 16 格；攻击自带位移另行处理。", "Approach, pursue and keep spacing within the set distance either side of spawn. Default 16 tiles; attack movement is separate.") : Pick("在安全通路上接近目标，保留原生车速和出口要求。", "Approach on clear routes, preserving native speed and exit requirements."); break;
+                case Enhancement.Pursuit: detail = enemy.Id == EnemyId.CR666 ? Pick("扩大原生感知后持续锁定目标，沿有支撑的地面接近或后撤以保持距离。遮挡时沿安全地面追到最后观察位置，不触发原生随机超级跳。", "Keep a target locked with the native wide search, then approach or back away on supported ground to manage spacing. When sight is blocked, follow the last observed point along safe ground without triggering the native random super jump.") : enemy.Group < 3 ? Pick("在出生点两侧的指定距离内接近、追击和拉距，默认 16 格；攻击自带位移另行处理。", "Approach, pursue and keep spacing within the set distance either side of spawn. Default 16 tiles; attack movement is separate.") : Pick("在安全通路上接近目标，保留原生车速和出口要求。", "Approach on clear routes, preserving native speed and exit requirements."); break;
                 case Enhancement.GrenadeAvoidance: detail = Pick("依据来袭弹体、危险装置、火焰与气体传播、反弹区和近战冲刺寻找安全撤离通路；下方秒数只控制定时手雷。独立像素伤害区域沿用精确识别，没有通路时保留原生反应。", "Seek clear retreat routes from incoming projectiles, harmful devices, fire and gas propagation, return zones and melee rushes. The seconds below control timed grenades only. Pixel damage regions keep exact detection; preserve native reactions when no route is clear."); break;
                 case Enhancement.Intel: detail = Pick("与同拥有端附近友军分享直接观察。双方须开启情报和目标记忆，转述不延长记忆。", "Share direct observations with nearby allies on the same owner. Both need intel and memory; reports do not extend memory."); break;
                 case Enhancement.Coordination: detail = Pick("增强追击时避让友军占用的站位，保持适用间距；独立于情报共享。", "Avoid allied occupied positions during enhanced pursuit and keep appropriate spacing, independently of intel sharing."); break;
@@ -150,6 +151,8 @@ namespace EnemyAIEnhancement
                 if (feature == Enhancement.Evasion) detail = Pick("预测攻击动作、弹体和已识别伤害区域，选择机身能通过的避让方向。遥控火箭和锁定本机的追踪弹会提前触发重规划，并计入转向或爆炸范围；完全自定义伤害仍可能需要区域适配。", "Predict attacks, projectiles and recognized damage areas, then evade along clear hull routes. Remote rockets and guided bullets targeting the aircraft can trigger early replanning, including turns or blast reach. Fully custom damage may need an area adapter.");
             }
             if (enemy.Id == EnemyId.Megacockter && feature == Enhancement.AimPrediction) detail += Pick(" 榴弹调整仅用于已启用榴弹的 ShootAtBottom 阶段。", " Grenade adjustment only applies with the launcher enabled in ShootAtBottom.");
+            if (enemy.Id == EnemyId.CR666 && feature == Enhancement.Attack) detail = Pick("追击或后撤时持续发射原生火箭，近身时沿有支撑的地面拉开距离，后退仍朝向观察到的玩家。发射点跟随枪口，保留原生弹道、预热、射速、地面恢复与远距离轰炸。", "Fire native rockets while pursuing or backing away. At close range, create distance along supported ground while facing the observed player. Launch from the moving muzzle and preserve native trajectories, warmup, fire rate, ground recovery and distant bombardment.");
+            if (enemy.Id == EnemyId.CR666 && feature == Enhancement.Evasion) detail = Pick("与直升机共用来袭弹体和技能区域预测，计入遥控火箭、追踪转向、玩家射击火线及爆炸范围，急迫威胁会提前重规划。优先沿有支撑的路线侧移或后撤，并可同时发射导弹。增强接管时抑制会伤害地块的跳跃，避免高速落地冲击；坑边移动保留支撑检查。尸体推力和复活仍沿用原生。", "Share projectile and skill prediction with the helicopter, including remote rockets, guided turns, player firing lanes and blast reach. Urgent threats trigger early replanning. Prefer supported sidesteps or retreat while continuing to fire. Enhanced control suppresses jumps that damage ground blocks and cause destructive landings. Ledge movement checks support. Corpse knockback and revival stay native.");
             return detail;
         }
     }

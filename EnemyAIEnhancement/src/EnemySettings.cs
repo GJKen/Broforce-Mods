@@ -63,7 +63,13 @@ namespace EnemyAIEnhancement
                 EnemyOptions kopter = enemyIndex[EnemyId.Terrorkopter];
                 if ((kopter.Disabled & Enhancement.Attack) != 0) kopter.Disabled |= Enhancement.Pursuit | Enhancement.Evasion;
             }
-            EnemySettingsVersion = 2;
+            if (EnemySettingsVersion < 3)
+            {
+                EnemyOptions cr666 = enemyIndex[EnemyId.CR666];
+                Enhancement previous = EnemyCatalogue.ById[EnemyId.CR666].Features & ~Enhancement.Evasion;
+                if ((cr666.Disabled & previous) == previous) cr666.Disabled |= Enhancement.Evasion;
+            }
+            EnemySettingsVersion = 3;
         }
 
         internal Enhancement Active(EnemyId id)
