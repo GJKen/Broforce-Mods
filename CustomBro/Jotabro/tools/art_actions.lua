@@ -4,6 +4,7 @@ local function cells(first,last)
   for value=first,last do result[#result+1]=value end
   return result
 end
+local zipline='02_攻击动作/zipline-right-punch-full_绳索右手攻击.aseprite'
 return {
   body={
     {file='01_动作主稿/idle_待机.aseprite',cells={0},atlasRow=5,tags={{'待机',1,1}}},
@@ -28,8 +29,10 @@ return {
       {'抓边攀上_完整14格',1,14},{'爬墙_单手前段',1,5},
       {'爬墙_单手上移',5,10},{'爬墙_换手前段',11,15},{'爬墙_换手上移',15,20}}},
     {file='01_动作主稿/ground-dash_地面冲刺.aseprite',cells=cells(96,103),tags={{'地面冲刺循环',1,8}}},
-    {file='01_动作主稿/hang-and-zipline_倒挂与滑索横移.aseprite',cells=cells(107,124),tags={
-      {'倒挂与滑索横移_完整12帧',1,12},{'静止悬挂与滑行_过渡6帧',13,18}}},
+    {file='01_动作主稿/hang-and-zipline_倒挂与滑索横移.aseprite',frameCount=18,cells=cells(107,118),tags={
+      {'倒挂与滑索横移_完整12帧',1,12}}},
+    {file=zipline,frameCount=7,bodyGroup='完整动作_身体与双臂',atlasRow=3,
+      frames={1,1,1,1,1,1,2,3,4,5,6,7},cells={119,120,121,122,123,124,256,257,258,259,260,261}},
     {file='01_动作主稿/throw_投掷.aseprite',cells=cells(145,152),tags={
       {'投掷物件或敌人_完整8帧',1,8},{'时停起手_完整8帧',1,8},
       {'蓄力抬手',1,4},{'抛出与收势',5,8}}},
@@ -49,6 +52,9 @@ return {
     -- Compatibility slots share existing key poses; they own no separate artwork.
     {file='01_动作主稿/jump_跳跃.aseprite',frameCount=12,frames={1,4},cells={1,2}},
     {file='01_动作主稿/crouch-walk_蹲行.aseprite',frameCount=8,frames={8,8,3,3},cells=cells(6,9)},
+    -- Append knife poses without moving the existing atlas groups or B21.
+    {file='02_攻击动作/rope-melee_绳索近战.aseprite',cells=cells(262,268),atlasSortLength=0,tags={
+      {'绳索近战_固定身体',1,7}}},
   },
   carry={
     {file='01_动作主稿/carry-mook-ladder_搬运小兵爬梯.aseprite',cells=cells(472,479),
@@ -65,8 +71,6 @@ return {
   gun={file='02_攻击动作/punch_普通出拳.aseprite',cells=cells(1,20),tags={
     {'站立出拳_第一拳',1,5},{'站立出拳_第二拳',6,10},
     {'蹲姿出拳_第一拳',11,15},{'蹲姿出拳_第二拳',16,20}}},
-  zipline={file='02_攻击动作/zipline-attack_绳索单手攻击.aseprite',
-    cells=cells(48,53)},
   avatar={file='04_贴图/jotabro_头像.aseprite',tags={
     {'普通',1,1},{'微笑',2,2},{'喊叫',3,3},{'死亡',4,4}}},
   standAvatar={file='04_贴图/白金之星_头像.aseprite',tags={{'正常',1,1},{'攻击',2,2}}},

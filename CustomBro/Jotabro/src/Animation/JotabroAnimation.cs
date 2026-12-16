@@ -10,10 +10,11 @@ namespace JotabroMod
 
         internal static bool HasTraversalArms(int body, int gunFrame)
         {
-            // Single-handed hanging (119-124) still needs the free arm layer.
+            // Hanging, zipline punches and rope knife poses contain both arms.
             return (body >= 76 && body <= 95) ||
-                (body >= 107 && body <= 118) ||
-                (body >= 160 && body <= 170);
+                (body >= 107 && body <= 124) ||
+                (body >= 160 && body <= 170) ||
+                (body >= 256 && body <= 268);
         }
 
         internal static int RestingArms(int body)
@@ -24,7 +25,6 @@ namespace JotabroMod
             if (body >= 64 && body <= 75) return body;
             if (body >= 32 && body <= 47) return body;
             if (body >= 96 && body <= 103) return body - 64;
-            if (body >= 119 && body <= 124) return 54;
             // Push, hanging, melee and special poses retain their native layers.
             return -1;
         }

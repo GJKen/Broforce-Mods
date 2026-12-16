@@ -19,6 +19,7 @@ namespace JotabroMod
         private bool remoteAttack;
         private Vector2 remoteOffset;
         private int remoteFacing = 1;
+        private int fistFacing;
         private bool dying;
         internal bool SuppressNativeAttack { get; private set; }
 
@@ -89,6 +90,7 @@ namespace JotabroMod
             }
             else if (local) target = null;
             visual.Step(seconds, state.Attacking, destination, facing, state.AnimationFrame, presence.AnimationCell, presence.Visible);
+            fistFacing = facing;
             portrait.Refresh(presence.Visible, state.Attacking);
             if (!local) return;
             if (hitDue) Hit(facing);
@@ -110,9 +112,20 @@ namespace JotabroMod
             return new Vector2(facing * StandAttackState.FistReach, StandAttackState.FistHeight);
         }
 
+        private Vector2 FistPoint(int facing) { return Origin + visual.Offset + FistOffset(facing); }
+
+        internal void CollectFist(List<Bounds> melee)
+        {
+            if (dying || !state.Attacking) return;
+            Vector2 fist = FistPoint(fistFacing), reach = fist - Origin;
+            if (!StandAttackState.InRange(reach.x, reach.y)) return;
+            float size = StandAttackState.HitRadius * 2f;
+            melee.Add(new Bounds(new Vector3(fist.x, fist.y, 0f), new Vector3(size, size, 0f)));
+        }
+
         private void Hit(int facing)
         {
-            Vector2 fist = Origin + visual.Offset + FistOffset(facing);
+            Vector2 fist = FistPoint(facing);
             // The pose can travel beyond Range to put its fist on a lower
             // target. Only the fist, inside the owner's reach, deals damage.
             Vector2 reach = fist - Origin;

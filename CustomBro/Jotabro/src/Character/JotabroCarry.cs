@@ -62,6 +62,8 @@ namespace JotabroMod
             // Native Update dispatches Flex one frame after sampling input.
             if (gesture == GestureElement.Gestures.Flex &&
                 (HasMookPickup || consumePickupFlex)) return;
+            // End melee before a gesture takes over its shared animation frame.
+            if (doingMelee && gesture != GestureElement.Gestures.None) CancelMelee();
             base.SetGestureAnimation(gesture);
         }
 

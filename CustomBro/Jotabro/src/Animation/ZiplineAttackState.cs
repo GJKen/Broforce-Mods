@@ -7,7 +7,8 @@ namespace JotabroMod
         private double elapsed;
         internal bool Active { get; private set; }
         internal int Frame { get { return System.Math.Min(FrameCount - 1, (int)((elapsed + 0.00000001) / FrameSeconds)); } }
-        internal int Cell { get { return 48 + Frame; } }
+        // Complete source poses live in a private body row, behind no extra arms.
+        internal int Cell { get { return 256 + Frame; } }
 
         internal bool Begin()
         {

@@ -6,7 +6,7 @@ Assets provided by Discord user **@tongli0800**.
 
 [Gameplay](../README.en.md) · [Development](../docs/development.en.md) · [Star Platinum sources](05_替身_白金之星/Readme.en.md)
 
-This directory holds the layered Aseprite sources used by the current build. Normal builds read saved artwork and export 231 body slots, punching/carrying arms, portraits, the special icon, introduction artwork, and the stand atlas.
+This directory holds the layered Aseprite sources used by the current build. Normal builds read saved artwork and export 244 body slots, punching/carrying arms, portraits, the special icon, introduction artwork, and the stand atlas.
 
 | Directory | Content |
 | --- | --- |
@@ -41,7 +41,9 @@ This directory holds the layered Aseprite sources used by the current build. Nor
 | Jump | 64–75 | Normal jump, with native arm lift |
 | Ledge grab and wall climb | 76–95 | New climbing animation |
 | Ground dash | 96–103 | New dash loop |
-| Hanging and zipline traversal | 107–124 | Slots 119–124 retain the gripping hand and add a separate resting/attacking arm |
+| Hanging and zipline traversal | 107–118 | Original 12-frame traversal cycle |
+| Zipline idle / right-hand punch | 119–124 / 256–261 | Complete source frame 1 for idle, frames 2–7 for attacks; body includes both arms and the chain |
+| Rope knife melee | 262–268 | Knife-key attack on a zipline or ceiling hang; only the right arm, knife and trail move |
 | Throw | 145–152 | Actual throwing; time stop reuses 8 poses and activates on pose 5 |
 | Ladder climb and slide | 160–170 | First 8 frames climb, last 3 slide; the corresponding new branch is disabled, so ordinary ladder movement uses running poses |
 | One-arm ladder hang | 171–173 | Exported; the corresponding new idle branch is disabled |
@@ -56,15 +58,19 @@ This directory holds the layered Aseprite sources used by the current build. Nor
 | Crouch walk with a Mook | 496–503 | Shares base crouch-walk bodies; stopping holds the first frame |
 | Run with a Mook | 504–511 | Dedicated shoulder/sleeve artwork, using the native running clock |
 
-The body atlas is 704×352: 231 slots share 196 poses. Animation groups have a 1-cell gap. `atlasAfter` joins related groups, `atlasRow` fills a specified row with short animations, and `atlasSortLength` preserves sort priority from before groups were joined. Shared cell numbers use a logical stride of 32 columns; the physical pixel-row stride follows the image width.
+The body atlas deduplicates poses across 244 logical slots. Animation groups have a 1-cell gap. `atlasAfter` joins related groups, `atlasRow` fills a specified row with short animations, and `atlasSortLength` preserves sort priority from before groups were joined. Rope knife melee uses sort length 0 to append after existing actions. Shared cell numbers use a logical stride of 32 columns; the physical pixel-row stride follows the image width.
+
+Rope idle and right-hand punches share one seven-frame source. Their four distinct poses remain in row 3, columns 15–18. Appending rope knife melee produces a 704×384 body atlas. Idle slots 119–124 and attack slots 256–261 keep their playback order through the shared-pose mapping.
 
 ## Arms and carrying artwork
 
 ### Punching and zipline arms
 
-`02_攻击动作/punch_普通出拳.aseprite` contains 20 standing/crouching punch frames. `zipline-attack_绳索单手攻击.aseprite` contains 6 dedicated frames for arm slots 48–53. One-handed hanging body slots 119–124 provide only the gripping hand. Runtime private slot 54 supplies the free sleeve/hand; do not treat the body artwork as containing both arms.
+`02_攻击动作/punch_普通出拳.aseprite` contains 20 standing/crouching punch frames. The build source for ordinary zipline punches is `02_攻击动作/zipline-right-punch-full_绳索右手攻击.aseprite`: frame 1 supplies idle slots 119–124, and frames 2–7 supply attack body slots 256–261. Export uses the visible layers and occlusion order of the current saved complete animation. Runtime hides the separate arm renderer. The old `zipline-attack_绳索单手攻击.aseprite` is no longer built.
 
-The arm atlas is 640×64. Its first row contains 20 consecutive normal-punch frames; the second holds deduplicated zipline attacks, carrying arms, and gold-chain masks. There are 40 shared cells, including one transparent cell. Mapping column 5 can specify a native base image. Gold-chain masks cover only pixels present in the source; empty masks in the new run, dash, and jump artwork do not restore an old chain.
+`02_攻击动作/rope-melee_绳索近战.aseprite` supplies seven knife poses in body slots 262–268. The user maintains the current complete animation directly, retaining separate body, attacking arm, knife and trail layers. Export follows the saved pixels, visibility and layer order. Normal builds only read this saved source; they do not extract arms again or apply position corrections.
+
+The arm atlas uses 20 columns. Its first row contains 20 consecutive normal-punch frames; later rows hold deduplicated carrying arms and gold-chain masks. Mapping column 5 can specify a native base image. Gold-chain masks cover only pixels present in the source; empty masks in the new run, dash, and jump artwork do not restore an old chain.
 
 ### Pickup startup and loops
 

@@ -13,7 +13,7 @@ for _,item in ipairs(plan.body) do
   assert(#sprite.frames==(item.frameCount or #item.cells),'Frame count differs from action mapping: '..item.file)
   local full,maskLayer
   for _,layer in ipairs(sprite.layers) do
-    if layer.name=='完整身体' then full=layer end
+    if layer.name==(item.bodyGroup or '完整身体') then full=layer end
     if layer.name=='出拳隐藏遮罩' then maskLayer=layer end
   end
   assert(full,'Missing full body group in '..item.file)
@@ -50,7 +50,7 @@ for _,action in ipairs(carry) do
   slotCount=slotCount+1
  end
 end
-assert(slotCount==231,'Expected 231 supplied body cells')
+assert(slotCount==244,'Expected 244 supplied body cells')
 -- Punch mode shares the normal pose and hides its original upper body.
 -- Keep the normal collar colors instead of storing near-identical variants.
 local frames,draws,normalByPixels,actions,attached={},{},{},{},{}
@@ -171,13 +171,6 @@ for index,cell in ipairs(plan.gun.cells) do
   gunSlots[#gunSlots+1]=cell
 end
 assert(#gunSlots==20,'Expected twenty mapped punch cells')
-local zipline=assert(app.open(app.fs.joinPath(source,plan.zipline.file)))
-assert(#zipline.frames==6 and zipline.width==32 and zipline.height==32)
-for index,cell in ipairs(plan.zipline.cells) do
- local frame=Image(32,32,ColorMode.RGB);frame:drawSprite(zipline,index)
- mapGun(cell,frame,{0,0})
-end
-zipline:close()
 -- Collar masks are composited onto native resting arms at runtime.
 local gold=app.pixelColor.rgba(161,127,30,255)
 local shade=app.pixelColor.rgba(102,89,51,255)
@@ -311,4 +304,4 @@ for _,part in ipairs({{'承太郎_前景','intro-portrait.png'},{'白金之星_�
 end
 intro:close()
 print('EXPORTED two static intro portrait layers for menu compositing and introduction animation')
-print('EXPORTED 231 body cells including pickup/carry ladder/run/dash/crouch, shared gun cells, four hero and two stand portraits, time-stop icon and 57 stand cells')
+print('EXPORTED '..slotCount..' body cells including zipline punches and pickup/carry ladder/run/dash/crouch, shared gun cells, four hero and two stand portraits, time-stop icon and 57 stand cells')

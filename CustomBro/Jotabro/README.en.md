@@ -4,7 +4,7 @@
 
 Assets provided by Discord user **@tongli0800**.
 
-Current version: **1.0.6**, updated 2026-12-06. Jotabro is based on the original Neo and retains running, jumping, dashing, rolling, wall climbing, ladders, ziplines, and ledge flips. His main abilities are punches, Star Platinum's barrage, and time stop.
+Current version **1.0.7**, updated 2026-12-17. Jotabro is based on the original Neo and retains running, jumping, dashing, rolling, wall climbing, ladders, ziplines, and ledge flips. His main abilities are punches, Star Platinum's barrage, and time stop.
 
 [Installation and updates](Release/README.en.md) · [Mechanics and development](docs/development.en.md) · [Character artwork](aseprite-source/Readme.en.md) · [Star Platinum artwork](aseprite-source/05_替身_白金之星/Readme.en.md)
 
@@ -33,11 +33,13 @@ Use the action bindings configured in the game.
 
 Jotabro's punch deals **5 base damage** to enemies; knife melee deals **4**. Solid walls block hits. Each hit evaluation damages at most one living unit, and the same punch or melee attack does not damage the same target twice. Independent boss parts retain their native rules. Punches and knives can knock intact corpses back; the stand's barrage supplies damage that can gib them.
 
+Punch and knife hits retain a 45% chance to trigger the short Ora voice. Each character must wait at least **0.1 seconds** from the start of one playback before another can begin, measured in real time.
+
 These are base values. Actual health loss still depends on game mode, armor, invulnerability, and weak-point rules.
 
 Tapping fire on a zipline keeps Jotabro attached and plays a dedicated attack animation. Holding fire can still summon the stand. Melee, special actions, detaching, or incapacitation ends this attack.
 
-Melee alone and flex alone retain their existing behavior. Holding melee near an enemy that the original game allows you to throw still throws it; time-stop carrying uses the combination below.
+Melee alone and flex alone retain their existing behavior. Switching to flex or another gesture during melee first ends melee, then starts the gesture, preventing a lingering melee state from leaving Jotabro suspended in the air. Holding melee near an enemy that the original game allows you to throw still throws it. Time-stop carrying uses the combination below.
 
 ## Star Platinum: summoning, pursuit, and barrage
 

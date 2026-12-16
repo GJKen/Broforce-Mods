@@ -28,6 +28,8 @@ namespace JotabroMod
         internal StandPortrait Portrait { get; private set; }
         private StandVoice voice;
         private bool standBarrage;
+        private Bounds lastPunch;
+        private float punchThreatUntil;
         private readonly ZiplineAttackState ziplineAttack = new ZiplineAttackState();
         private readonly HashSet<object> punchHits = new HashSet<object>();
         private readonly HashSet<object> knifeHits = new HashSet<object>();
@@ -58,7 +60,6 @@ namespace JotabroMod
                 useNewLadderClimbingFrames = preset.useNewLadderClimbingFrames;
                 // Neo has no artwork in the ladder transition row.
                 useLadderClimbingTransition = false;
-                TimeStopController.InstallPatches();
                 // Helicopter transport disables the hero before Start can run.
                 // Install the artwork now, following Aquabro's early refresh.
                 ApplyArtwork();
@@ -154,6 +155,25 @@ namespace JotabroMod
                 SyncBodyAndArms();
         }
 
+        public void CollectAttackThreats(float horizon, List<Bounds> melee, List<Bounds> skills)
+        {
+            if (health <= 0 || usingSpecial || doingMelee || HasMookPickup || IsIncapacitated() ||
+                !TimeStopController.CanMove(this)) return;
+            if (stand != null && stand.SuppressNativeAttack)
+            {
+                stand.CollectFist(melee);
+                return;
+            }
+            if (Time.time < punchThreatUntil) melee.Add(lastPunch);
+            else if (fire && fireDelay <= horizon && !(ziplineAttack.Active && attachedToZipline != null))
+                melee.Add(PunchBounds(X + Direction * 10f, Y + 6.5f, false));
+        }
+
+        private static Bounds PunchBounds(float x, float y, bool wall)
+        {
+            return new Bounds(new Vector3(x, y, 0f), new Vector3(wall ? 12f : 24f, wall ? 12f : 18f, 0f));
+        }
+
         protected override void UseFire()
         {
             if (ziplineAttack.Active && attachedToZipline != null) return;
@@ -219,6 +239,8 @@ namespace JotabroMod
             gunCounter = 0f;
             SetGunFrame();
             hasHitWithSlice = hasHitWithWall = false;
+            punchThreatUntil = Time.time + 0.18f;
+            lastPunch = PunchBounds(x, y, false);
             if (!IsMine) return;
             punchHits.Clear();
             float facing = Mathf.Sign(transform.localScale.x);
@@ -251,8 +273,9 @@ namespace JotabroMod
                 hasHitWithWall = true;
                 Map.DisturbWildLife(x, y, 80f, playerNum);
             }
+            if (hasHitWithWall) lastPunch = PunchBounds(x, y, true);
             hasHitWithSlice = PunchCombat.Hit(this, origin, new Vector2(x, y),
-                hasHitWithWall ? 6f : 12f, hasHitWithWall ? 6f : 9f, float.MaxValue,
+                lastPunch.extents.x, lastPunch.extents.y, float.MaxValue,
                 5, DamageType.Melee, facing * 520f, 460f, false, punchHits, !hasHitWithWall, false, false, false);
             if (hasHitWithSlice || hasHitWithWall) TryPlayHitVoice();
         }
@@ -261,6 +284,41 @@ namespace JotabroMod
         {
             knifeHits.Clear();
             base.StartKnifeMelee();
+        }
+
+        protected override void AnimateKnifeMelee()
+        {
+            // Native startup renders frame zero before setting doingMelee.
+            int previousFrame = frame;
+            base.AnimateKnifeMelee();
+            if ((!doingMelee && previousFrame != 0) || throwingHeldObject ||
+                (attachedToZipline == null && actionState != ActionState.Hanging)) return;
+            // Keep native damage, holds, follow-ups and throw interactions.
+            int cell = 262 + Mathf.Clamp(frame, 0, 6);
+            SetSpriteOffset(0f, actionState == ActionState.Hanging ? -2f : 0f);
+            sprite.SetLowerLeftPixel(cell % 32 * spritePixelWidth, (cell / 32 + 1) * spritePixelHeight);
+            DeactivateGun();
+            if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialNormal;
+        }
+
+        protected override void AnimateHanging()
+        {
+            if (throwingHeldObject) AnimateThrowingHeldObject();
+            else if (doingMelee) AnimateMelee();
+            else base.AnimateHanging();
+        }
+
+        protected override void CancelMelee()
+        {
+            bool keepHanging = doingMelee && currentMeleeType == MeleeType.Knife &&
+                actionState == ActionState.Hanging;
+            base.CancelMelee();
+            // Native recovery selects ground/air states even while gripping a ceiling.
+            if (keepHanging)
+            {
+                actionState = ActionState.Hanging;
+                AnimateHanging();
+            }
         }
 
         protected override void PerformKnifeMeleeAttack(bool shouldTryHitTerrain, bool playMissSound)
@@ -335,16 +393,29 @@ namespace JotabroMod
                 return;
             }
             gunFrame = 1;
-            ActivateGun();
-            if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialArmless;
+            DeactivateGun();
+            if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialNormal;
         }
 
         protected override void AnimateZipline()
         {
+            if (doingMelee && !throwingHeldObject)
+            {
+                AnimateMelee();
+                return;
+            }
             base.AnimateZipline();
-            if (!ziplineAttack.Active) return;
-            sprite.SetLowerLeftPixel((23 + Mathf.Clamp(frame, 0, 5)) * spritePixelWidth, spritePixelHeight * 4);
-            ActivateGun();
+            if (ziplineAttack.Active) ShowZiplineAttack();
+            DeactivateGun();
+            if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialNormal;
+        }
+
+        private void ShowZiplineAttack()
+        {
+            int cell = ziplineAttack.Cell;
+            sprite.SetLowerLeftPixel(cell % 32 * spritePixelWidth, (cell / 32 + 1) * spritePixelHeight);
+            DeactivateGun();
+            if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialNormal;
         }
 
         private void SyncBodyAndArms()
@@ -354,11 +425,7 @@ namespace JotabroMod
                 Mathf.RoundToInt(pixel.x / spritePixelWidth);
             if (ziplineAttack.Active && attachedToZipline != null)
             {
-                ActivateGun();
-                SetGunPosition(0f, 0f);
-                int cell = ziplineAttack.Cell;
-                gunSprite.SetLowerLeftPixel(cell % 32 * gunSpritePixelWidth, (cell / 32 + 1) * gunSpritePixelHeight);
-                if (!hasBeenCoverInAcid) GetComponent<Renderer>().sharedMaterial = materialArmless;
+                ShowZiplineAttack();
                 return;
             }
             if (JotabroAnimation.HasTraversalArms(body, gunFrame))
@@ -370,8 +437,6 @@ namespace JotabroMod
             }
 
             int restingArms = JotabroAnimation.RestingArms(body);
-            bool hanging = body >= 119 && body <= 124;
-            if (hanging) ActivateGun();
             if (restingArms < 0 || !gunSprite.gameObject.activeSelf || hasBeenCoverInAcid)
                 return;
             // Preserve Neo's return-zone pose and its native material handling.
@@ -380,7 +445,7 @@ namespace JotabroMod
 
             if (JotabroAnimation.IsCrouching(body))
                 SetGunPosition(2f, -1f);
-            else if (body == 0 || (body >= 32 && body <= 39) || hanging)
+            else if (body == 0 || (body >= 32 && body <= 39))
                 SetGunPosition(0f, 0f);
             else if (body >= 96 && body <= 103)
                 SetGunPosition(1f, 0f);

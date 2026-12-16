@@ -7,6 +7,7 @@ using UnityEngine;
 
 namespace JotabroMod
 {
+    [HarmonyPatch(typeof(TimeBroVanDamme), "TimeBroSpecialRPC")]
     public sealed class TimeStopController : MonoBehaviour
     {
         private static TimeStopController current;
@@ -66,19 +67,19 @@ namespace JotabroMod
             current.BeginRecovery();
         }
 
-        internal static void InstallPatches()
+        [HarmonyPrepare]
+        private static bool Prepare()
         {
-            if (harmony != null) return;
+            if (harmony != null) return true;
+            // BroMaker calls PatchAll while loading character packages. Install
+            // the world callbacks here, before any in-level character swap.
             harmony = new Harmony("gz.jotabro.time-stop");
             StandDamageProxy.Install(harmony);
             FrozenDamageFrames.Install(harmony);
             foreach (Assembly assembly in new Assembly[] { typeof(Nebro).Assembly, typeof(NebroM).Assembly })
                 foreach (Type type in assembly.GetTypes())
                     if (typeof(MonoBehaviour).IsAssignableFrom(type)) PatchFrames(type);
-            harmony.Patch(typeof(TimeBroVanDamme).GetMethod("TimeBroSpecialRPC",
-                BindingFlags.Instance | BindingFlags.NonPublic),
-                new HarmonyMethod(typeof(TimeStopController).GetMethod("HandleTimeBroSpecial",
-                    BindingFlags.Static | BindingFlags.NonPublic)), null, null, null);
+            return true;
         }
 
         private static void PatchFrames(Type type)
@@ -238,6 +239,7 @@ namespace JotabroMod
             return false;
         }
 
+        [HarmonyPrefix]
         private static bool HandleTimeBroSpecial(TimeBroVanDamme __instance)
         {
             if (current == null) return true;

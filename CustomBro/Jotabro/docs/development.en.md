@@ -43,7 +43,7 @@ To export artwork separately with a specific Aseprite executable:
 
 ### Version and release files
 
-`_Mod/gz.jotabro.mod.json` is the version source. `tools/Update-AssemblyInfo.ps1` generates the local `bin/AssemblyInfo.g.cs` before both the standard build and project compilation; the generated file is not committed. Version 1.0.6 maps to assembly/file version `1.0.6.0` and product version `1.0.6`.
+`_Mod/gz.jotabro.mod.json` is the version source. `tools/Update-AssemblyInfo.ps1` generates the local `bin/AssemblyInfo.g.cs` before both the standard build and project compilation. The generated file is not committed. Version 1.0.7 maps to assembly/file version `1.0.7.0` and product version `1.0.7`.
 
 Before deployment, terminate Broforce and confirm that it has exited, then directly copy the complete `_Mod/` folder to the active configuration's `UMM/BroMaker_Storage/GJKen-Jotabro/`. Update the DLL, JSON files, images, mappings, audio, and shaders together. See [package contents](../Release/README.en.md#package-contents).
 
@@ -86,7 +86,13 @@ RocketLib saves custom actions through its `WeatherActionInfo` encoding. Update 
 | Knife and `TryMeleeTerrain()` | 4 points of `Knifed` damage to enemies, 3 to nearby objects, and the native melee terrain entry point |
 | `ZiplineAttackState` | Bypasses Neo's zipline detachment and air dash; plays 6 frames at 0.033 seconds each, totaling 0.198 seconds; repeated starts do not reset its clock |
 
-Normal attacks preserve wall occlusion, native armor, and invulnerability rules. The zipline attack ends on detachment, melee, special ability use, carrying, or incapacitation. Body slots 119–124 retain the gripping hand; private arm slot 54 supplies the free resting hand, and slots 48–53 provide the punch.
+Normal attacks preserve wall occlusion, native armor, and invulnerability rules. The zipline attack ends on detachment, melee, special ability use, carrying, or incapacitation. Complete source frame 1 supplies idle body slots 119–124, and frames 2–7 supply attack body slots 256–261. Both include the body, gripping hand, right hand, and chain. Runtime hides the separate arms to preserve source layer occlusion.
+
+Knife melee on a zipline or ceiling hang uses body slots 262–268, compositing a shoulder-corrected right arm and knife over a fixed rope body. `AnimateKnifeMelee()` calls the native method for damage, holds, follow-ups and throwing interactions, then replaces the rope pose; other knife poses retain native selection. The hanging entry advances melee or throwing animation and restores the hanging state after knife cancellation. The sprite offset stays at 0 on ziplines and -2 on ceiling hangs. This change has static validation only; in-game presentation remains for user testing.
+
+After a punch or knife hit, the owner's `TryPlayHitVoice()` has a 45% chance to request the short Ora voice through `PlayHitVoiceRPC()`. On each peer, `StandVoice.PlayHit()` maintains `nextHitTime` independently for each character using `Time.unscaledTime`. After `PlayOneShot()` starts playback, the next allowed time is set to the current time plus 0.1 seconds. Requests during the interval are discarded without being queued or extending it. Compilation, packaging, and deployed-file consistency checks have passed. In-game listening remains unverified.
+
+`JotabroCarry.SetGestureAnimation()` first suppresses flex requests during carrying or when consumed by the pickup combination. If `doingMelee` is true and the new gesture is not `None`, it then calls `CancelMelee()` before entering the native gesture method. This follows MichaelBro's ordering and prevents a gesture from resetting the shared animation frame while leaving melee active, which can keep the native melee movement branch suppressing vertical speed. A `None` request to clear a gesture preserves the existing melee flow. This fix has compilation and static checks only. Holding flex after melee and the carrying combination still require gameplay verification.
 
 ### Time-stop carrying
 
@@ -163,6 +169,8 @@ Death or vehicle entry stops barrage, unregisters the damage proxy, and lets an 
 
 ### Timing and world freezing
 
+`TimeStopController` uses `HarmonyPrepare` to install time-stop frame callbacks and damage hooks when BroMaker loads the character package and runs `PatchAll()`. Its `HarmonyPrefix` retains TimeBro's time-stop response hook. `Jotabro.Awake()` no longer performs this bulk installation on the first spawn, moving that synchronous cost out of random selection and Swap Bros changes. The current dependency assemblies contain 889 eligible game frame callbacks and 4 BroMaker callbacks. World scans still add custom callbacks for the actual character types. Installation time moves to package loading, while texture and audio loading retain their existing behavior. This change has compilation and static checks only. Frame times for the first switch after a fresh game launch have not been measured.
+
 `TimeStopController` coordinates activation, movement, and recovery. `TimeStopWave.EffectDuration` supplies the 1-second activation duration; `TimeStopState` manages phases and movement permits (5 seconds for Jotabro, 2.3 for TimeBro). `TimeStopVisual` times the recovery effect, and the controller resumes the world upon `RecoveryComplete`. Default recovery is 1 second.
 
 In normal time, `AnimateSpecial()` starts with 8 throwing poses. The fifth frame (`frame == 4`) calls `UseSpecial()`, consuming ammo and starting the 1-second activation phase. A response inside an existing time stop calls the ability entry point directly from the controller, without waiting for those throwing poses. If the owner detects missing activation voices or the activation sound effect, it neither consumes ammo nor activates the ability.
@@ -200,9 +208,9 @@ These are implementation entry points, not evidence that two-client multiplayer,
 
 | Resource | Format |
 | --- | --- |
-| `sprite-patch.png` | 704×352; 231 logical body slots share 196 poses |
+| `sprite-patch.png` | 244 logical body slots, deduplicated by action |
 | `sprite-parts.txt` | Each line stores the original slot, shared pose slot, complete-body variant, and a 128-byte punch mask |
-| `gun-patch.png` | 640×64; 40 deduplicated cells packed in 20 columns |
+| `gun-patch.png` | Normal punches, carrying arms, and chain masks packed in 20 columns |
 | `gun-parts.txt` | First 4 columns: runtime slot, shared cell, and enemy offsets; optional fifth column: native arm base for a gold-chain mask |
 | `mook-pickup.txt` | Source-frame durations in seconds; the first 6 frames are proportionally compressed at runtime |
 
@@ -242,7 +250,7 @@ Compilation, static checks, controlled gameplay samples, and full acceptance are
 
 | Area | Existing coverage | Limits |
 | --- | --- | --- |
-| Build and release | Current version 1.0.6 has passed compilation, packaging, version-attribute checks, and consistency checks for all 29 runtime files against the archive and deployment | Not gameplay acceptance |
+| Build and release | Current version 1.0.7 has passed compilation, packaging, version-attribute checks, and consistency checks for all 29 runtime files against the archive and deployment | Not gameplay acceptance |
 | Custom campaign | Native XML deserialization and compression round trips pass; the three updated levels retain their original contents with only forced character selection and final unlock triggers added | Static validation; spawning, level transitions, unlocking, replay, and upgrades need gameplay testing |
 | Menu portrait | Combined portrait matches the foreground/background pixel composition; verified the installed BroMaker menu entry point | Static validation; actual menu rendering needs gameplay testing |
 | Wall time stop | Earlier offline checks and controlled local native-wall samples confirm that walls spawned before and during time stop retain their height and resume opening afterward | Full boss fights and two-client multiplayer not covered |

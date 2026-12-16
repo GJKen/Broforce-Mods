@@ -10,6 +10,7 @@ namespace JotabroMod
         private AudioSource hitAudio;
         private AudioSource spawnAudio;
         private AudioClip hitClip;
+        private float nextHitTime;
         private StandBarrageTiming barrageTiming;
         private readonly StandVoiceEnvelope envelope = new StandVoiceEnvelope();
         private bool attacking;
@@ -53,9 +54,11 @@ namespace JotabroMod
 
         internal void PlayHit()
         {
-            if (attacking || released) return;
+            float now = Time.unscaledTime;
+            if (attacking || released || now < nextHitTime) return;
             hitAudio.volume = 1f;
             hitAudio.PlayOneShot(hitClip);
+            nextHitTime = now + 0.1f;
         }
 
         internal void PlaySpawn(AudioClip clip)
