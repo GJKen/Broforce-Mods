@@ -13,12 +13,17 @@ namespace AquabroMod
         internal SkillContactMask(int kind, float x, float y, float facing, float scale, int frame)
         {
             Kind = kind; X = x; Y = y; Facing = facing; Scale = scale; this.frame = frame;
+            mask = MaskForKind(kind);
+        }
+
+        internal static PixelMask MaskForKind(int kind)
+        {
             switch (kind)
             {
-                case 0: mask = TidalWavePixelMask.Mask; break;
-                case 1: mask = SharkPixelMask.Mask; break;
-                case 2: mask = MaelstromPixelMask.Mask; break;
-                default: mask = SpringPixelMask.Mask; break;
+                case 0: return TidalWavePixelMask.Mask;
+                case 1: return SharkPixelMask.Mask;
+                case 2: return MaelstromPixelMask.Mask;
+                default: return SpringPixelMask.Mask;
             }
         }
 

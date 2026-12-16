@@ -20,6 +20,12 @@ namespace AquabroMod
         private static readonly int[] SkillSelections = new int[4];
         internal static readonly string[] SkillAssets = { "tidal-wave", "shark-hunt", "maelstrom", "abyssal-spring" };
         private readonly List<AquabroSkillVisual> skillVisuals = new List<AquabroSkillVisual>();
+
+        public void CollectAttackThreats(float horizon, List<Bounds> melee, List<Bounds> skills)
+        {
+            foreach (AquabroSkillVisual effect in skillVisuals) effect.CollectThreat(horizon, skills);
+        }
+
         private static int tidalSequence;
         private static int maelstromSequence;
         private int castingSkill;
@@ -1302,6 +1308,31 @@ namespace AquabroMod
         }
     }
 
+    internal sealed partial class PixelMask
+    {
+        private Rect?[] threatBounds;
+
+        internal Rect ThreatBounds(int frame)
+        {
+            if (frame < 0 || frame >= frames.Length) return new Rect();
+            if (threatBounds == null) threatBounds = new Rect?[frames.Length];
+            if (threatBounds[frame].HasValue) return threatBounds[frame].Value;
+            byte[] pixels = frames[frame];
+            int left = size, right = -1, top = size, bottom = -1;
+            // The contact mask excludes pixels at and below the waterline.
+            for (int py = 0; py < Mathf.Min(111, size); py++) for (int px = 0; px < size; px++)
+            {
+                int bit = py * size + px;
+                if ((pixels[bit >> 3] & (1 << (bit & 7))) == 0) continue;
+                left = Mathf.Min(left, px); right = Mathf.Max(right, px);
+                top = Mathf.Min(top, py); bottom = Mathf.Max(bottom, py);
+            }
+            Rect bounds = right < left ? new Rect() : Rect.MinMaxRect(left, top, right + 1, bottom + 1);
+            threatBounds[frame] = bounds;
+            return bounds;
+        }
+    }
+
     // Advanced by the hero's actual time step: pause and TestMod frame stepping
     // freeze both damage and animation. Objects are children for scene cleanup.
     internal sealed class AquabroSkillVisual
@@ -1695,6 +1726,53 @@ namespace AquabroMod
             waterBarrier.AbsorbPools();
         }
 
+        private static int TidalLoopFrame(float age)
+        {
+            int phase = Mathf.FloorToInt((age - .3f) / .1f) % 4;
+            return phase == 3 ? 4 : 3 + phase;
+        }
+
+        private static int MaelstromLoopFrame(float age)
+        { return 5 + Mathf.FloorToInt((age - .25f) / .07f) % 19; }
+
+        internal void CollectThreat(float horizon, List<Bounds> skills)
+        {
+            if (obj == null || elapsed < -horizon) return;
+            int frame;
+            Vector3 movement = Vector3.zero;
+            switch (kind)
+            {
+                case 0:
+                    if (elapsed >= TidalTravelDuration) return;
+                    frame = TidalLoopFrame(Mathf.Max(.3f, elapsed));
+                    if (!tidalBlocked) movement.x = facing * TidalSpeed * Mathf.Min(horizon, TidalTravelDuration - elapsed);
+                    break;
+                case 1:
+                    if (SharkControlled) return;
+                    frame = SharkBreachFrame();
+                    if (!IsSharkDamageFrame(frame)) return;
+                    movement = new Vector3(sharkVelocityX, sharkVelocityY, 0f) * horizon;
+                    if (sharkLandingElapsed < 0f) movement.y -= .5f * SharkGravity * horizon * horizon;
+                    break;
+                case 2:
+                    if (elapsed >= MaelstromActiveDuration) return;
+                    frame = MaelstromLoopFrame(Mathf.Max(.25f, elapsed));
+                    break;
+                case 3:
+                    frame = Mathf.Max(5, Mathf.FloorToInt(elapsed / .05f));
+                    if (frame >= SpringDissolveStartFrame) return;
+                    break;
+                default: return;
+            }
+            Rect mask = SkillContactMask.MaskForKind(kind).ThreatBounds(frame);
+            if (mask.width <= 0f) return;
+            Bounds area = new Bounds(new Vector3(x + (mask.center.x - 64f) * facing * scale,
+                y + (112f - mask.center.y) * scale, 0f), new Vector3(mask.width * scale, mask.height * scale, 0f));
+            area.Encapsulate(new Bounds(area.center + movement, area.size));
+            area.Expand(8f);
+            skills.Add(area);
+        }
+
         private int SharkBreachFrame()
         {
             if (sharkLandingElapsed >= 0f)
@@ -1799,14 +1877,10 @@ namespace AquabroMod
                 if (elapsed >= end + .5f) return false;
                 if (elapsed >= end) frame = 6 + Mathf.Clamp(Mathf.FloorToInt((elapsed - end) / .05f), 0, 9);
                 else if (elapsed < .3f) frame = Mathf.FloorToInt(elapsed / .1f);
-                else
-                {
-                    int phase = Mathf.FloorToInt((elapsed - .3f) / .1f) % 4;
-                    frame = phase == 3 ? 4 : 3 + phase;
-                }
+                else frame = TidalLoopFrame(elapsed);
             }
             else if (kind==2 && elapsed < MaelstromActiveDuration)
-                frame=elapsed<0.25f ? Mathf.FloorToInt(elapsed/0.05f) : 5+Mathf.FloorToInt((elapsed-0.25f)/0.07f)%19;
+                frame=elapsed<0.25f ? Mathf.FloorToInt(elapsed/0.05f) : MaelstromLoopFrame(elapsed);
             else if (kind==2) frame=24+Mathf.Clamp(Mathf.FloorToInt((elapsed-MaelstromActiveDuration)/0.075f),0,7);
             else frame=Mathf.Clamp(Mathf.FloorToInt(elapsed/0.05f),0,Counts[kind]-1);
             if (waterBarrier != null)

@@ -36,6 +36,7 @@ public static class SkillSpringTests
             CheckAcid();
             CheckBlood();
             PixelMaskTests.Run();
+            CheckAttackThreats();
             CheckCastStart();
             CheckSpringTerrainPlacement();
             using (System.Drawing.Bitmap atlas = new System.Drawing.Bitmap(args[0])) Run(atlas);
@@ -51,6 +52,37 @@ public static class SkillSpringTests
             CheckWaveNetwork();
         }
         catch (Exception error) { Console.WriteLine("FAIL: " + error); Environment.Exit(1); }
+    }
+    private static void CheckAttackThreats()
+    {
+        Reset();
+        Aquabro owner = new Aquabro();
+        var effects = (List<AquabroSkillVisual>)typeof(Aquabro).GetField("skillVisuals", Private).GetValue(owner);
+        var melee = new List<Bounds>(); var skills = new List<Bounds>();
+        for (int kind = 0; kind < 4; kind++)
+        {
+            var effect = new AquabroSkillVisual(owner, kind, 500f, 100f, 1f, 4f, .5f, 1f, null);
+            effects.Add(effect);
+            owner.CollectAttackThreats(.3f, melee, skills);
+            Check(skills.Count == 0, "effect beyond forecast horizon " + kind);
+            typeof(AquabroSkillVisual).GetField("elapsed", Private).SetValue(effect, .4f);
+            if (kind == 1)
+            {
+                owner.CollectAttackThreats(.3f, melee, skills);
+                Check(skills.Count == 0, "controlled shark only causes panic");
+                typeof(AquabroSkillVisual).GetField("sharkBreachElapsed", Private).SetValue(effect, .1f);
+            }
+            owner.CollectAttackThreats(.3f, melee, skills);
+            Check(melee.Count == 0 && skills.Count == 1 && skills[0].size.x > 8f && skills[0].size.y > 8f &&
+                Math.Abs(skills[0].center.x - 500f) < 100f, "live mask at world coordinates " + kind);
+            skills.Clear();
+            typeof(AquabroSkillVisual).GetField("elapsed", Private).SetValue(effect, 5f);
+            if (kind == 1) typeof(AquabroSkillVisual).GetField("sharkLandingElapsed", Private).SetValue(effect, .41f);
+            owner.CollectAttackThreats(.3f, melee, skills);
+            Check(skills.Count == 0, "expired damage phase " + kind);
+            effects.Clear(); effect.Dispose();
+        }
+        Console.WriteLine("PASS: Aquabro attack provider, all four masks, delays, shark control and expiration");
     }
     private static void CheckBloodDepth(string assets)
     {
@@ -1434,6 +1466,9 @@ namespace UnityEngine
         public float x,y,z; public Vector3(float x,float y,float z) { this.x=x;this.y=y;this.z=z; }
         public float magnitude { get { return (float)Math.Sqrt(x*x+y*y+z*z); } }
         public static Vector3 down {get {return new Vector3(0,-1,0);}}
+        public static Vector3 zero {get {return new Vector3();}}
+        public static Vector3 operator +(Vector3 a,Vector3 b) { return new Vector3(a.x+b.x,a.y+b.y,a.z+b.z); }
+        public static Vector3 operator *(Vector3 a,float b) { return new Vector3(a.x*b,a.y*b,a.z*b); }
         public Vector3 normalized { get { float m=magnitude;return new Vector3(x/m,y/m,z/m); } }
         public static Vector3 operator -(Vector3 a,Vector3 b) { return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z); }
     }
@@ -1459,6 +1494,14 @@ namespace UnityEngine
     public struct Bounds
     {
         public Vector3 center, min, max;
+        public Bounds(Vector3 p,Vector3 s) { center=p;min=p-s*.5f;max=p+s*.5f; }
+        public Vector3 size {get {return max-min;}}
+        public void Encapsulate(Bounds b) {
+            min=new Vector3(Math.Min(min.x,b.min.x),Math.Min(min.y,b.min.y),Math.Min(min.z,b.min.z));
+            max=new Vector3(Math.Max(max.x,b.max.x),Math.Max(max.y,b.max.y),Math.Max(max.z,b.max.z));
+            center=(min+max)*.5f;
+        }
+        public void Expand(float n) {Vector3 delta=new Vector3(n,n,n)*.5f;min-=delta;max+=delta;}
         public Bounds(float x, float y) { center=new Vector3(x,y,0); min=new Vector3(x-1,y-1,0); max=new Vector3(x+1,y+1,0); }
     }
     public class Collider
@@ -1570,6 +1613,8 @@ namespace UnityEngine
     {
     public static float Sin(float a) {return (float)Math.Sin(a);}
     public static float Min(float a,float b) {return Math.Min(a,b);}
+        public static int Min(int a,int b) {return Math.Min(a,b);}
+        public static int Max(int a,int b) {return Math.Max(a,b);}
         public static float Max(float a,float b) {return Math.Max(a,b);}
         public static int Clamp(int n,int a,int b) { return Math.Max(a,Math.Min(b,n)); }
         public static float Clamp(float n,float a,float b) { return Math.Max(a,Math.Min(b,n)); }
@@ -1581,7 +1626,11 @@ namespace UnityEngine
     public class GUIStyle { public GUIStyle normal;public Font font;public int fontSize;public Color textColor;
         public GUIStyle() {normal=this;}public GUIStyle(GUIStyle other) {normal=this;} }
     public struct Color { public Color(float r,float g,float b) {} }
-    public struct Rect { public Rect(float x,float y,float w,float h) {} }
+    public struct Rect {
+        public Vector2 center;public float width,height;
+        public Rect(float x,float y,float w,float h) {center=new Vector2(x+w/2,y+h/2);width=w;height=h;}
+        public static Rect MinMaxRect(float x,float y,float right,float bottom) {return new Rect(x,y,right-x,bottom-y);}
+    }
     public static class GUI
     {
         public static GUIStyleContainer skin=new GUIStyleContainer();public static string LastLabel;
