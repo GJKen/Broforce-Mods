@@ -224,6 +224,15 @@ namespace TestMod
 
         internal static UnityModManager.ModEntry ModEntry { get; private set; }
         internal static TestModSettings Settings { get; private set; }
+
+        internal static void QueueBossRushAutoJoin(int controllerId)
+        {
+            if (_behaviour != null)
+            {
+                _behaviour.QueueBossRushAutoJoin(controllerId);
+            }
+        }
+
         internal static bool AutoKillEnabled
         {
             get { return Settings != null && Settings.EnableAutoKill; }

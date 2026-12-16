@@ -1,4 +1,5 @@
 using UnityEngine;
+using Networking;
 
 namespace TestMod
 {
@@ -10,6 +11,11 @@ namespace TestMod
         private string _sceneName;
         private bool _autoKillDone;
         private float _nextAutoKillAt;
+        private bool _bossRushAutoJoinPending;
+        private int _bossRushControllerId;
+        private float _bossRushAutoJoinDeadline;
+
+        private const float BossRushAutoJoinTimeout = 15f;
 
         internal int LastKillCount { get; private set; }
 
@@ -35,6 +41,13 @@ namespace TestMod
             _nextAutoKillAt = 0f;
         }
 
+        internal void QueueBossRushAutoJoin(int controllerId)
+        {
+            _bossRushControllerId = controllerId;
+            _bossRushAutoJoinPending = true;
+            _bossRushAutoJoinDeadline = Time.realtimeSinceStartup + BossRushAutoJoinTimeout;
+        }
+
         private void Update()
         {
             Plugin.UpdatePlayerCheats();
@@ -43,10 +56,13 @@ namespace TestMod
             if (sceneName != _sceneName)
             {
                 _sceneName = sceneName;
+                BossRushLauncher.OnSceneChanged(sceneName);
                 _autoKillDone = false;
                 _nextAutoKillAt = 0f;
                 LastKillCount = 0;
             }
+
+            UpdateBossRushAutoJoin();
 
             if (!Plugin.AutoKillEnabled || Map.MapData == null || _autoKillDone ||
                 Time.realtimeSinceStartup < _nextAutoKillAt)
@@ -69,6 +85,34 @@ namespace TestMod
                 Plugin.Log("Automatic cleanup killed " + killedCount +
                     " Mooks in scene " + sceneName + ".");
             }
+        }
+
+        private void UpdateBossRushAutoJoin()
+        {
+            if (!_bossRushAutoJoinPending) return;
+
+            if (Time.realtimeSinceStartup >= _bossRushAutoJoinDeadline)
+            {
+                _bossRushAutoJoinPending = false;
+                Plugin.Log("Boss Rush auto-join timed out before the join screen became ready.");
+                return;
+            }
+
+            if (Application.loadedLevelName != LevelSelectionController.JoinScene ||
+                SingletonNetObj<JoinScreen>.Instance == null)
+            {
+                return;
+            }
+
+            _bossRushAutoJoinPending = false;
+            if (HeroController.GetPlayersPlayingCount() > 0)
+            {
+                Plugin.Log("Boss Rush auto-join skipped because a player already joined.");
+                return;
+            }
+
+            JoinScreen.RequestJoin(_bossRushControllerId, PID.MyID, PlayerOptions.Instance.PlayerName);
+            Plugin.Log("Boss Rush auto-joined one player with controller " + _bossRushControllerId + ".");
         }
 
         internal int KillVisibleEnemies()

@@ -33,6 +33,7 @@ namespace TestMod
             DrawNavigation(modEntry, "resolution", chinese ? "分辨率" : "Resolution");
             DrawNavigation(modEntry, "fps", chinese ? "帧率设置" : "Frame Rate Settings");
             DrawNavigation(modEntry, "hud", chinese ? "HUD调整" : "HUD Settings");
+            DrawNavigation(modEntry, "bossrush", "Boss Rush");
             DrawNavigation(modEntry, "editor", chinese ? "地图编辑器增强" : "Editor Enhancements");
             DrawNavigation(modEntry, "language", chinese ? "语言设置" : "Language");
             GUILayout.FlexibleSpace();
@@ -50,6 +51,7 @@ namespace TestMod
                 case "resolution": DrawResolutionSettings(chinese); break;
                 case "fps": DrawFrameRateSettings(modEntry, chinese); break;
                 case "hud": DrawSmallerHudSettings(chinese); break;
+                case "bossrush": DrawBossRushSettings(chinese); break;
                 case "editor": DrawEditorSettings(modEntry, chinese); break;
                 case "language": DrawLanguageSettings(modEntry, chinese); break;
                 default: DrawGameSpeed(modEntry, chinese); break;
@@ -82,6 +84,28 @@ namespace TestMod
             GUILayout.BeginVertical(_uiStyles.SectionPanel, GUILayout.ExpandWidth(true));
             GUILayout.Label(title, _uiStyles.SectionTitle);
             GUILayout.Space(5f);
+        }
+
+        private static void DrawBossRushSettings(bool chinese)
+        {
+            DrawPageHeading("Boss Rush", chinese ?
+                "从离线主菜单启动游戏内置的 Boss Rush 演示战役。" :
+                "Start the built-in Boss Rush demo campaign from the offline main menu.");
+
+            BeginSettingsSection(chinese ? "Boss Rush 战役" : "Boss Rush Campaign");
+            GUILayout.Label("BossRushCampaign · 11 " + (chinese ? "关" : "levels"), _uiStyles.Label);
+            if (BossRushLauncher.CanLaunch)
+            {
+                if (GUILayout.Button(chinese ? "启动 Boss Rush" : "Launch Boss Rush",
+                    _uiStyles.Button, GUILayout.ExpandWidth(true)))
+                    BossRushLauncher.Launch();
+            }
+            else
+            {
+                GUILayout.Label(chinese ? "请先返回离线主菜单，再从这里启动。" :
+                    "Return to the offline main menu to launch Boss Rush.", _uiStyles.Help);
+            }
+            GUILayout.EndVertical();
         }
 
         private static void DrawGameSpeed(UnityModManager.ModEntry modEntry, bool chinese)

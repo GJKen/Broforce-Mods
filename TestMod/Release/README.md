@@ -1,6 +1,6 @@
 # Test Mod 安装说明
 
-当前版本：**0.4.20**。需要先安装 Unity Mod Manager。
+当前版本：**0.4.21**。需要先安装 Unity Mod Manager。
 
 ## 安装或更新
 
@@ -21,6 +21,8 @@ UMM/
 不要与旧的 ScreenEnemyKiller 同时使用。`bin/`、`obj/` 不是安装目录，安装包不包含游戏或依赖程序集。
 
 ## 使用说明
+
+在 Test Mod 设置中打开 “Boss Rush” 分类，可从离线主菜单启动内置的 11 关 `BossRushCampaign`。
 
 1 倍速播放保留 Time Bro 等原版慢动作效果；主动设置其它倍率、暂停或逐帧查看时仍由 Test Mod 控制时间。
 
