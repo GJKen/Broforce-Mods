@@ -102,6 +102,6 @@ MCP 自身的连接信息通过标准错误输出返回给 MCP 客户端。`read
 
 在本目录运行 `& .\tests\Test-PortSwitch.ps1` 验证端口、界面、调度和清理行为；在 MCP 目录运行 `npm test` 验证通信和 stdio 工具接口。
 
-立绘暂停回归使用 `tests/CutscenePauseTests.cs`：先进入已安装Jotaro的离线战役，通过 MCP `execute_script` 传入 `action=start` 播放立绘；画面出现后用 `action=read` 检查调度响应与世界暂停，同时调用 `game_state` 和 `execute_code`。最后用 `unload_script(name="CutscenePauseTests")` 结束立绘并清理测试对象。脚本不改解锁记录或选角设置。
+立绘暂停回归使用 `tests/CutscenePauseTests.cs`：先进入已安装Jotabro的离线战役，通过 MCP `execute_script` 传入 `action=start` 播放立绘；画面出现后用 `action=read` 检查调度响应与世界暂停，同时调用 `game_state` 和 `execute_code`。最后用 `unload_script(name="CutscenePauseTests")` 结束立绘并清理测试对象。脚本不改解锁记录或选角设置。
 
 1.0.1已通过158项现有检查，并在本机及远端分别实测承太郎立绘：两端实际加载1.0.1.0，`CutscenePause` 期间上述三类请求均返回成功，普通世界对象保持停用；卸载脚本后恢复 `UnPaused`。双端安装文件一致，测试结束后游戏均已关闭；未重跑联机玩法测试。
