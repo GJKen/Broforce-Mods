@@ -12,5 +12,6 @@ namespace BroforceBugFix
         public bool EnableSandstormSetupFix = true;
         public bool EnableBroCeasarAudioFix = true;
         public bool EnableBlockCacheInitializationFix = true;
+        public bool EnableRollLandSoundFix = true;
     }
 }

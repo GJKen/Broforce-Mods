@@ -111,6 +111,8 @@ namespace BroforceBugFix
                 chinese ? "修复 Bro Caesar 技能后枪管循环声残留" : "Stop Bro Caesar's gun loop after the special");
             changed |= DrawToggle(ref Settings.EnableBlockCacheInitializationFix,
                 chinese ? "修复地图缓存重载后地形显示异常" : "Fix terrain initialization on cached map reloads");
+            changed |= DrawToggle(ref Settings.EnableRollLandSoundFix,
+                chinese ? "修复角色翻滚落地时缺少语音导致的错误" : "Fix roll landing errors when a bro has no voice");
 
             if (changed && !allFixesChanged)
             {
@@ -177,6 +179,11 @@ namespace BroforceBugFix
                 BlockCacheInitializationFix.Apply();
             else
                 BlockCacheInitializationFix.Remove();
+
+            if (enabled && settings.EnableRollLandSoundFix)
+                RollLandSoundFix.Apply();
+            else
+                RollLandSoundFix.Remove();
         }
 
         private static void SetAllFixes(BugFixSettings settings, bool enabled)
@@ -188,6 +195,7 @@ namespace BroforceBugFix
             settings.EnableSandstormSetupFix = enabled;
             settings.EnableBroCeasarAudioFix = enabled;
             settings.EnableBlockCacheInitializationFix = enabled;
+            settings.EnableRollLandSoundFix = enabled;
         }
 
         private static bool AreAllFixesEnabled(BugFixSettings settings)
@@ -198,7 +206,8 @@ namespace BroforceBugFix
                    settings.EnableAlienEggCleanupFix &&
                    settings.EnableSandstormSetupFix &&
                    settings.EnableBroCeasarAudioFix &&
-                   settings.EnableBlockCacheInitializationFix;
+                   settings.EnableBlockCacheInitializationFix &&
+                   settings.EnableRollLandSoundFix;
         }
 
         private static void SaveSettings(UnityModManager.ModEntry modEntry)
