@@ -2,7 +2,7 @@
 
 > [中文](README.md)
 
-Version **0.23.2**. These guides describe the current release. The implementation count and validation boundaries are stated separately; a supported menu entry is not automatically a fully validated natural or online scenario.
+Version **0.24.00**. These guides describe the current release. The implementation count and validation boundaries are stated separately; a supported menu entry is not automatically a fully validated natural or online scenario.
 
 ## Guides by task
 

@@ -4,6 +4,8 @@ namespace EnemyAIEnhancement
 {
     public sealed partial class Settings
     {
+        internal const float DefaultCR666RocketWarmup = 0.2f, MaximumCR666RocketWarmup = 2f;
+        public float CR666RocketWarmup = DefaultCR666RocketWarmup;
         internal const float DefaultKopterAttackCooldown = 0.35f, MaximumKopterAttackCooldown = 30f;
         internal const float DefaultKopterWarmupTime = 0.5f, MaximumKopterWarmupTime = 10f;
         internal const float DefaultKopterAttackDistance = 56f, MinimumKopterAttackDistance = 32f, MaximumKopterAttackDistance = 280f;
@@ -19,6 +21,8 @@ namespace EnemyAIEnhancement
 
         internal void InitializeEnemies()
         {
+            CR666RocketWarmup = float.IsNaN(CR666RocketWarmup) || float.IsInfinity(CR666RocketWarmup) ? DefaultCR666RocketWarmup :
+                UnityEngine.Mathf.Clamp(CR666RocketWarmup, 0f, MaximumCR666RocketWarmup);
             if (BossBar == null) BossBar = new BossHealthStyle();
             BossBar.Normalize();
             KopterWarmupTime = float.IsNaN(KopterWarmupTime) || float.IsInfinity(KopterWarmupTime) ? DefaultKopterWarmupTime :

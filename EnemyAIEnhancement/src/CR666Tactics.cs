@@ -1,6 +1,7 @@
 using HarmonyLib;
 using System;
 using System.Collections.Generic;
+using System.Reflection.Emit;
 using UnityEngine;
 
 namespace EnemyAIEnhancement
@@ -9,6 +10,7 @@ namespace EnemyAIEnhancement
     {
         internal readonly CombatThreats Threats = new CombatThreats();
         internal float NextThreatCheck, EscapeUntil, NextPursuitJump, NextGuidedJump;
+        internal float LauncherHoldUntil;
         internal Vector3 Escape;
         internal Vector3 Landing;
         internal int GuidedEscapeDirection, GuidedJumpCount;
@@ -81,7 +83,7 @@ namespace EnemyAIEnhancement
             {
                 plan.Forced = true; plan.ForcedStart = point; plan.NextForcedCheck = 0f;
                 plan.LaunchMove = plan.TrackedJump = plan.HighJump = null; plan.HasLanding = plan.Airborne = false;
-                Debug.Log("[EnemyAIEnhancement] CR666 forced super escape: repeated health loss without travel");
+                Debug.Log("[EnemyAIEnhancement] GR666 forced super escape: repeated health loss without travel");
             }
         }
 
@@ -136,7 +138,7 @@ namespace EnemyAIEnhancement
             plan.ForcedProgress = new Vector3(ai.GetComponent<DolphLundrenSoldier>().X, ai.GetComponent<DolphLundrenSoldier>().Y, 0f);
             plan.ForcedProgressAt = Time.time; plan.ForcedCheckAt = Time.time + 0.1f;
             plan.LastEscapeRejection = null;
-            Debug.Log("[EnemyAIEnhancement] CR666 forced super escape: native UseSpecial2 queued");
+            Debug.Log("[EnemyAIEnhancement] GR666 forced super escape: native UseSpecial2 queued");
         }
 
         private static void ForcedFailure(DolfLundgrenAI ai, DolphLundrenSoldier body, CR666Plan plan, string reason)
@@ -150,7 +152,7 @@ namespace EnemyAIEnhancement
             ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.12f);
             plan.NextForcedCheck = Time.time + 0.1f;
             plan.LastEscapeRejection = reason;
-            Debug.Log("[EnemyAIEnhancement] CR666 forced super escape interrupted: " + reason);
+            Debug.Log("[EnemyAIEnhancement] GR666 forced super escape interrupted: " + reason);
         }
 
         private static bool ForcedEscape(DolfLundgrenAI ai, DolphLundrenSoldier body, CR666Plan plan)
@@ -172,7 +174,7 @@ namespace EnemyAIEnhancement
                         plan.Forced = false; plan.HitCount = 0; plan.HitMin = plan.HitMax = start;
                         plan.TrackedJump = plan.HighJump = null; plan.HasLanding = plan.Airborne = false;
                         ai.ClearActionQueue(true); ai.AddAction(EnemyActionType.Wait, 0.12f);
-                        Debug.Log("[EnemyAIEnhancement] CR666 forced super escape: checked landing reached");
+                        Debug.Log("[EnemyAIEnhancement] GR666 forced super escape: checked landing reached");
                     }
                     else ForcedFailure(ai, body, plan, "landing missed or danger changed");
                     return true;
@@ -213,7 +215,7 @@ namespace EnemyAIEnhancement
                     }
                     plan.LastEscapeRejection = "remaining flight blocked, stalled or landing became dangerous: " + CR666Terrain.JumpRejection;
                     if (Time.time >= plan.NextEscapeLog)
-                    { Debug.Log("[EnemyAIEnhancement] CR666 forced super escape: " + plan.LastEscapeRejection); plan.NextEscapeLog = Time.time + 1f; }
+                    { Debug.Log("[EnemyAIEnhancement] GR666 forced super escape: " + plan.LastEscapeRejection); plan.NextEscapeLog = Time.time + 1f; }
                 }
                 if (Time.time - plan.ForcedProgressAt >= 0.35f)
                 { plan.ForcedProgress = start; plan.ForcedProgressAt = Time.time; }
@@ -284,7 +286,7 @@ namespace EnemyAIEnhancement
             }
             plan.LastEscapeRejection = "no safe super route in budget: " + CR666Terrain.JumpRejection;
             if (Time.time >= plan.NextEscapeLog)
-            { Debug.Log("[EnemyAIEnhancement] CR666 forced super escape searching: " + plan.LastEscapeRejection); plan.NextEscapeLog = Time.time + 1f; }
+            { Debug.Log("[EnemyAIEnhancement] GR666 forced super escape searching: " + plan.LastEscapeRejection); plan.NextEscapeLog = Time.time + 1f; }
             // A safe supported walk can make progress while no super route is available.
             // It remains part of this flow, so Fire/Wait cannot replace it.
             for (int side = -1; plan.ForcedCursor >= 28 && side <= 1; side += 2)
@@ -369,23 +371,23 @@ namespace EnemyAIEnhancement
             Vector3 point = Muzzle(body); x = point.x; y = point.y;
         }
 
+        internal static bool AttackTarget(DolphLundrenSoldier body, BossObservation memory)
+        {
+            return memory != null && !memory.Npc && memory.Visible &&
+                Targets.Available(body.playerNum, memory.Player) &&
+                BossController.Sight(body, Muzzle(body), memory.Position);
+        }
+
         internal static void MobileInput(DolfLundgrenAI ai, ref bool left, ref bool right, ref bool fire,
             bool special1, bool special2, bool special3, CR666Input received)
         {
             DolphLundrenSoldier body = ai.GetComponent<DolphLundrenSoldier>();
-            BossObservation escapeMemory;
-            if (BossController.Observations.TryGetValue(body, out escapeMemory) && escapeMemory.CR666 != null && escapeMemory.CR666.Forced)
-            { fire = false; return; }
-            if (!Active(ai, body, Enhancement.Attack) || special1 || special2 || special3 || ai.actionQueue.Count == 0) return;
+            if (!Active(ai, body, Enhancement.Attack) || special1 || special3 || ai.actionQueue.Count == 0) return;
             EnemyActionType action = ai.actionQueue[0].type;
-            if (action == EnemyActionType.Jump || action == EnemyActionType.UseSpecial2)
-            {
-                int column = ai.actionQueue[0].gridPoint.collumn;
-                left = column < body.collumn; right = column > body.collumn;
-            }
+            if (special2 && action != EnemyActionType.UseSpecial2) return;
             if (action != EnemyActionType.Move && action != EnemyActionType.Jump &&
                 action != EnemyActionType.Fire && action != EnemyActionType.Wait &&
-                !(action == EnemyActionType.UseSpecial2 && !body.IsOnGround())) return;
+                action != EnemyActionType.UseSpecial2) return;
             // Native input synchronization already carries the owner's fire bit.
             // Mirrors consume it after GetInput's movement branch clears fire.
             if (!BossController.Owns(body))
@@ -395,23 +397,40 @@ namespace EnemyAIEnhancement
                 fire = received.Fire; return;
             }
             BossObservation memory = BossController.Observe(body);
-            if (memory == null || memory.Npc) return;
-            if (!Targets.Available(body.playerNum, memory.Player)) { left = right = fire = false; return; }
-            if (!memory.Visible ||
-                !BossController.Sight(body, Muzzle(body), memory.Aim)) return;
-            if (action == EnemyActionType.Fire || action == EnemyActionType.Wait)
+            if (!AttackTarget(body, memory)) { fire = false; return; }
+            bool forced = memory.CR666 != null && memory.CR666.Forced;
+            if (!forced && (action == EnemyActionType.Fire || action == EnemyActionType.Wait))
                 CombatMovementInput(ai, body, memory, ref left, ref right);
-            // A combat wait must not repeatedly close the native launcher and restart its warmup.
-            fire = action != EnemyActionType.Wait || !body.IsOnGround() || received.Fire;
+            // Keep the attack window open across native action transitions.
+            fire = true;
         }
 
         internal static void FaceTarget(DolphLundrenSoldier body)
         {
-            if (!body.fire || !Active(body.GetComponent<DolfLundgrenAI>(), body, Enhancement.Attack) || Special(body)) return;
+            if (!body.fire || !Active(body.GetComponent<DolfLundgrenAI>(), body, Enhancement.Attack) ||
+                (bool)AccessTools.Field(typeof(TestVanDammeAnim), "usingSpecial").GetValue(body) ||
+                (bool)AccessTools.Field(typeof(TestVanDammeAnim), "usingSpecial3").GetValue(body)) return;
             BossObservation memory;
             if (BossController.Observations.TryGetValue(body, out memory) && !memory.Npc && memory.Player >= 0 &&
-                (memory.Visible || !body.IsMine))
-                body.ForceFaceDirection(memory.Aim.x >= body.X ? 1 : -1);
+                (!BossController.Owns(body) || AttackTarget(body, memory)))
+            {
+                float targetX = BossController.Owns(body) ? memory.Position.x : memory.Aim.x;
+                body.ForceFaceDirection(targetX >= body.X ? 1 : -1);
+            }
+        }
+
+        internal static float RocketWarmup(DolphLundrenSoldier body)
+        { return Plugin.Enabled && Plugin.Settings.Has(body, Enhancement.Attack) ? Plugin.Settings.CR666RocketWarmup : 0.5f; }
+
+        internal static bool HoldLauncher(DolphLundrenSoldier body)
+        {
+            if (!Active(body.GetComponent<DolfLundgrenAI>(), body, Enhancement.Attack) || !BossController.Owns(body)) return false;
+            BossObservation memory;
+            if (!BossController.Observations.TryGetValue(body, out memory)) return false;
+            CR666Plan plan = Plan(memory);
+            if (body.fire) { plan.LauncherHoldUntil = Time.time + 0.2f; return false; }
+            // Preserve deployment through a brief input gap without requesting a shot.
+            return Time.time < plan.LauncherHoldUntil && !Special(body) && AttackTarget(body, memory);
         }
 
         private static void CombatMovementInput(DolfLundgrenAI ai, DolphLundrenSoldier body, BossObservation memory,
@@ -591,7 +610,7 @@ namespace EnemyAIEnhancement
                 reason += "; no reachable safer high ground or checked continuous route in this search slice";
                 plan.LastEscapeRejection = reason;
                 plan.NextEscapeLog = Time.time + 1f;
-                Debug.Log("[EnemyAIEnhancement] CR666 evasion rejected: " + reason +
+                Debug.Log("[EnemyAIEnhancement] GR666 evasion rejected: " + reason +
                     " (risk=" + current + ", melee=" + melee + ", moves=" + lateralChecked + ", jumps=" + jumpChecked + ")");
                 return;
             }
@@ -814,6 +833,7 @@ namespace EnemyAIEnhancement
             Vector3 landing;
             if (!CR666Terrain.Jump(ai, new GridPoint(column, body.row), false, 0.35f, out landing)) return;
             ai.AddAction(EnemyActionType.Jump, new GridPoint(column, body.row), 0.35f);
+            plan.Landing = landing; plan.HasLanding = true;
             plan.NextPursuitJump = Time.time + 1.2f;
         }
 
@@ -947,7 +967,7 @@ namespace EnemyAIEnhancement
             BossObservation memory = EscapeMemory(body);
             if (ai.mentalState != MentalState.Alerted ||
                 memory != null && !memory.Npc && !Targets.Available(body.playerNum, memory.Player) &&
-                !(memory.CR666 != null && memory.CR666.Forced && memory.Player < 0))
+                !(memory.CR666 != null && memory.CR666.Forced))
             {
                 if (memory != null && memory.CR666 != null) memory.CR666.HasLanding = false;
                 return false;
@@ -1141,6 +1161,31 @@ namespace EnemyAIEnhancement
             CR666Tactics.JumpInput(__instance, ref left, ref right, jump);
             CR666Tactics.MobileInput(__instance, ref left, ref right, ref fire, special1, special2, special3, __state);
             CR666Tactics.LandingInput(__instance, ref left, ref right, __state);
+        }
+    }
+
+    [HarmonyPatch(typeof(DolphLundrenSoldier), "RunFiring")]
+    internal static class CR666LauncherHold
+    {
+        private static bool Prefix(DolphLundrenSoldier __instance)
+        { return !CR666Tactics.HoldLauncher(__instance); }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            List<CodeInstruction> code = new List<CodeInstruction>(instructions);
+            System.Reflection.FieldInfo delay = AccessTools.Field(typeof(TestVanDammeAnim), "fireDelay");
+            for (int i = 0; i < code.Count; i++)
+            {
+                CodeInstruction instruction = code[i];
+                if (i + 1 < code.Count && instruction.opcode == OpCodes.Ldc_R4 && (float)instruction.operand == 0.5f &&
+                    code[i + 1].opcode == OpCodes.Stfld && object.Equals(code[i + 1].operand, delay))
+                {
+                    instruction.opcode = OpCodes.Ldarg_0; instruction.operand = null;
+                    yield return instruction;
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(CR666Tactics), "RocketWarmup", null, null));
+                }
+                else yield return instruction;
+            }
         }
     }
 

@@ -375,7 +375,7 @@ namespace EnemyAIEnhancement
         {
             Type type = body.GetType();
             if (type == typeof(SatanMiniboss)) return "Satan";
-            if (type == typeof(DolphLundrenSoldier)) return "CR666";
+            if (type == typeof(DolphLundrenSoldier)) return "GR666";
             if (type == typeof(TankBig)) return "Stealth Tank";
             if (type == typeof(Mookopter)) return "Terrorkopter";
             if (type == typeof(GoliathMech)) return "Terrorbot";

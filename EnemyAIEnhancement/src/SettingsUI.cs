@@ -131,7 +131,8 @@ namespace EnemyAIEnhancement
             GUILayout.BeginVertical(sectionPanel);
             GUILayout.Label((health ? text.Pick("血量倍数", "Health multiplier") : text.FeatureName(EnemyId.Unsupported, feature)) +
                 text.Pick(" · 适用敌人：", " · Applicable enemies: ") + enemies.Count, label);
-            GUILayout.Label(health ? amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "×" : text.TuningLabel(feature, amount), help);
+            GUILayout.Label(health ? amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "×" :
+                text.TuningLabel(enemies.Count == 1 ? enemies[0].Id : EnemyId.Unsupported, feature, amount), help);
             if (mixed) GUILayout.Label(text.Pick("当前值不一致；调整后统一。", "Current values differ; adjust to unify."), help);
             float step = health ? 0.25f : EnemyTuning.Step(feature);
             float adjusted = DrawValueSlider("group:" + selectedPanel + ":" + feature, amount, minimum, maximum, step,
@@ -143,7 +144,7 @@ namespace EnemyAIEnhancement
                 pendingValueChange = true;
             }
             GUILayout.Label(health ? text.Pick("0.25～100 倍，默认 1 倍；仅对新生成的敌人及可受伤部件生效。", "0.25–100×, default 1×; applies to newly spawned enemies and damageable parts.") :
-                feature == Enhancement.MovementSpeed ? text.Pick("0.5～5 倍，默认 1 倍；只调整原生自主移动，固定路线与固定单位不适用。", "0.5–5×, default 1×; scales native autonomous movement. Fixed-route and stationary enemies are excluded.") :
+                feature == Enhancement.MovementSpeed ? text.Pick("0.5～5 倍，默认值按敌人分别保存。只调整原生自主移动，固定路线与固定单位不适用。", "0.5–5×, defaults vary by enemy. Scales native autonomous movement. Fixed-route and stationary enemies are excluded.") :
                 feature == Enhancement.ResponseTime ? text.Pick("0 秒不额外延迟；原版反应时间由各敌人的动作队列和状态决定，没有统一固定值。", "0 s adds no delay. Native reaction time depends on each enemy's action queue and state; there is no single fixed value.") :
                 text.Pick("0 为原版；各敌人按自身上限保存，已关闭的功能保持关闭。", "0 keeps native behavior. Each enemy uses its own limit; disabled features stay Off."), help);
             if (GUILayout.Button(text.Pick("恢复本项默认值", "Reset this value to defaults"), toolbar))
@@ -170,6 +171,7 @@ namespace EnemyAIEnhancement
             if (GUILayout.Button(text.Pick("恢复本敌人默认数值", "Reset this enemy's values"), toolbar))
             {
                 foreach (Enhancement feature in enhancements) settings.SetValue(enemy.Id, feature, EnemyTuning.Default(enemy.Id, feature));
+                if (enemy.Id == EnemyId.CR666) settings.CR666RocketWarmup = Settings.DefaultCR666RocketWarmup;
                 if (enemy.Id == EnemyId.Terrorkopter)
                 {
                     settings.KopterAttackCooldown = Settings.DefaultKopterAttackCooldown;
@@ -260,7 +262,8 @@ namespace EnemyAIEnhancement
             if (EnemyTuning.Supports(enemy, feature))
             {
                 float amount = settings.Value(enemy, feature);
-                GUILayout.Label(text.TuningLabel(feature, amount), help);
+                GUILayout.Label(text.TuningLabel(enemy, feature, amount), help);
+                if (enemy == EnemyId.CR666) GUILayout.Label(text.TuningDefault(enemy, feature), help);
                 bool previousEnabled = GUI.enabled;
                 GUI.enabled = previousEnabled && next;
                 float step = EnemyTuning.Step(feature);
@@ -273,7 +276,7 @@ namespace EnemyAIEnhancement
             if (enemy == EnemyId.Terrorkopter && feature == Enhancement.Pursuit)
             {
                 DrawKopterValue(ref settings.KopterAttackDistance, "kopter:distance", text.KopterAttackDistanceLabel(settings.KopterAttackDistance),
-                    text.Pick("32～280 像素，默认 152；在有效射程内选择可达站位。", "32–280 px, default 152; choose a reachable position within firing range."),
+                    text.Pick("32～280 像素，默认 56；在有效射程内选择可达站位。", "32–280 px, default 56; choose a reachable position within firing range."),
                     next, Settings.MinimumKopterAttackDistance, Settings.MaximumKopterAttackDistance, 8f);
                 DrawKopterValue(ref settings.KopterCloseRetreatDistance, "kopter:retreat", text.KopterCloseRetreatLabel(settings.KopterCloseRetreatDistance),
                     text.Pick("0 关闭额外回撤，最大 512 像素；玩家进入该半径时尝试侧向撤离。", "0 disables extra retreat, maximum 512 px; attempt a lateral retreat when a player enters this radius."),
@@ -282,12 +285,17 @@ namespace EnemyAIEnhancement
             if (enemy == EnemyId.Terrorkopter && feature == Enhancement.Attack)
             {
                 DrawKopterValue(ref settings.KopterWarmupTime, "kopter:warmup", text.KopterWarmupLabel(settings.KopterWarmupTime),
-                    text.Pick("0 取消预热，默认 0.8 秒，最长 10 秒；只调整首发前旋转时间。", "0 skips warmup, default 0.8 s, maximum 10 s; changes the spin before the first shot."),
+                    text.Pick("0 取消预热，默认 0.5 秒，最长 10 秒；只调整首发前旋转时间。", "0 skips warmup, default 0.5 s, maximum 10 s; changes the spin before the first shot."),
                     next, 0f, Settings.MaximumKopterWarmupTime, 0.05f);
                 DrawKopterValue(ref settings.KopterAttackCooldown, "kopter:cooldown", text.KopterCooldownLabel(settings.KopterAttackCooldown),
                     text.Pick("0 秒无冷却，默认 0.35 秒，最长 30 秒；每轮收枪后开始计时。", "0 s: no cooldown, default 0.35 s, maximum 30 s; starts after spin-down."),
                     next, 0f, Settings.MaximumKopterAttackCooldown, 0.05f);
             }
+            if (enemy == EnemyId.CR666 && feature == Enhancement.Attack)
+                DrawKopterValue(ref settings.CR666RocketWarmup, "cr666:warmup",
+                    text.Pick("火箭筒预热等待 ", "Rocket launcher warmup ") + settings.CR666RocketWarmup.ToString("0.##") + text.Pick(" 秒", " s"),
+                    text.Pick("0～2 秒，默认 0.2 秒。调整展开后的首发等待，保留展开动画和后续射速。", "0–2 s, default 0.2 s. Adjusts the first-shot wait after deployment while preserving deployment animation and subsequent fire rate."),
+                    next, 0f, Settings.MaximumCR666RocketWarmup, 0.05f);
             GUILayout.EndVertical();
             GUILayout.Space(8f);
             return next;

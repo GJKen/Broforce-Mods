@@ -81,7 +81,8 @@ namespace EnemyAIEnhancement
                 Unit unit = Map.units[i];
                 if (unit == null || unit.health <= 0 || unit.playerNum != target || unit.X != targetX || unit.Y != targetY || unit.IsInStealthMode()) continue;
                 // Villagers can use faction 5 or a player's faction; distinguish the actual unit.
-                if (target >= 0 && target < 4 && HeroController.players[target] != null && HeroController.players[target].character == unit) return null;
+                // Player-controlled damage proxies share the player's faction.
+                if (target >= 0 && target < 4 && !unit.IsEnemy) return null;
                 return unit;
             }
             return null;

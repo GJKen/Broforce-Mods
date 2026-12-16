@@ -2,11 +2,40 @@
 
 > [中文](README.md)
 
-During sustained attacks, CR666 compares native walking stops with checked jump landings. When direct escape is blocked, it checks supported intermediate stops in bounded batches and follows them with a normal or high-ground jump. The intermediate stop may remain threatened; the final landing must leave melee reach and reduce risk. It rechecks the route and searches again after blockage, premature stops or failed jumps, logging when a search slice finds no exit. At low health, corpse sliding space ranks retreat options while route and support checks continue to constrain movement. Player death or an idle state ends previous combat inputs. Checked movement bypasses native ledge hops, and planned jumps require route and landing checks. Landing and crushing damage preserve support height. The launcher stays warm across evasive moves and short waits. Shot checks estimate a hit window using native hit regions, short-term target motion and rocket trajectories, and account for corpses, nearby terrain and movement into a blast.
+GR666's attack enhancement provides a rocket launcher warmup setting from 0 to 2 seconds, with a default of 0.2 seconds and a 0.05-second step. It controls the first-shot wait after deployment and preserves the deployment animation and subsequent fire rate. Disabling attack enhancement restores the native 0.5 seconds. Saved values are retained, and resetting this enemy's values restores 0.2 seconds.
 
-Enemy AI Enhancement is a Broforce mod, version **0.23.16**. It improves enemy target memory, pursuit, positioning, and attack opportunities, with settings saved independently for each supported enemy. Enhanced decisions run on the side that owns the enemy. Movement, weapons, attack phases, and damage continue through native game logic.
+During sustained attacks, GR666 compares native walking stops with checked jump landings. When direct escape is blocked, it checks supported intermediate stops in bounded batches and follows them with a normal or high-ground jump. The intermediate stop may remain threatened; the final landing must leave melee reach and reduce risk. It rechecks the route and searches again after blockage, premature stops or failed jumps, logging when a search slice finds no exit. At low health, corpse sliding space ranks retreat options while route and support checks continue to constrain movement. Player death or an idle state ends previous combat inputs. Checked movement bypasses native ledge hops, and planned jumps require route and landing checks. Landing and crushing damage preserve support height. During forced evasion and super jumps, GR666 keeps firing while its target remains visible and the shot lane is valid. Shot checks retain muzzle, trajectory and post-explosion support checks without predicting damage to GR666 itself.
+
+Enemy AI Enhancement is a Broforce mod, version **0.24.00**. It improves enemy target memory, pursuit, positioning, and attack opportunities, with settings saved independently for each supported enemy. Enhanced decisions run on the side that owns the enemy. Movement, weapons, attack phases, and damage continue through native game logic.
 
 The checked Utility Mod “Spawn Enemy” menu has 66 entries: 59 receive AI enhancements, 3 receive health scaling only, and 4 retain native or externally controlled behavior. See [validation notes](docs/VALIDATION.en.md) for the exact implementation scope and evidence limits.
+
+### GR666 tuning
+
+| Setting | GR666 default | Range | Native reference |
+| --- | --- | --- | --- |
+| Rocket launcher warmup | 0.2 s | 0–2 s | 0.5 s assigned to `fireDelay` after deployment |
+| Movement speed multiplier | 2.2× | 0.5–5× | Prefab `speed` is 95, giving a scaled movement parameter of 209 |
+| Target memory | 20 s | 0–60 s | Enhanced memory has no directly equivalent native slider |
+| Pursuit step while sight is blocked | 39 tiles | 0–128 tiles | Maximum step toward the last observed position, 624 px at 39 tiles |
+| Maximum prediction lead | 12 px | 0–128 px | Native AI has no setting for this prediction cap |
+| Current target distance preference | 15% | 0–100% | Reduces the current target's distance score during enhanced selection |
+| Dynamic response delay | 0 s | 0–3 s | Adds time to enhanced sampling, native timing depends on actions and state |
+| Health multiplier | 1× | 0.25–100× | Prefab initial health is 110, revival health is `90 + 30 × player count` |
+
+Resetting GR666 restores these defaults. Saved values and switches are preserved. Pursuit describes a single step while sight is blocked and does not set a boundary around the spawn point. Native resource values were read from the loaded `DolfLundgrenSoldier` network prefab and checked against `DolphLundrenSoldier` and `DolfLundgrenAI`. Current health on an injured instance was excluded. Warmup covers the wait after deployment, and the first actual shot also depends on deployment animation, the firing counter, and a valid shot lane. Native hard mode accelerates the grounded character's internal clock, so movement parameters and firing thresholds do not guarantee an observed speed or shot interval in every state.
+
+The implementation also has values that could be exposed as controls. This release keeps them unchanged.
+
+| Parameter | Current implementation | Native reference |
+| --- | --- | --- |
+| Rocket firing threshold | Prefab `fireRate` of 0.33 s | `RunFiring` attempts a shot when the counter reaches `fireRate` |
+| Retreat and approach distances | Retreat below 176 px, approach above 256 px when vertical separation is below 48 px | Native proximity check is 36×36 px, with randomized movement |
+| Minimum interval between bombardment plans | 8 s | Native action branches have no uniform 8 s cooldown |
+| Bombardment shell interval and spacing | 1 s, 48 px, 11 positions | Native `RunBombardment` and `StartBombardment` values |
+| Forced evasion after sustained damage | At least two health drops, at least 0.45 s since the first, latest within 0.6 s, movement span below 24 px on both axes | Enhancement-specific rule with no directly equivalent native number |
+
+Spacing bounds require joint validation. Trajectory time steps, wobble sample counts, and terrain support thresholds remain implementation details. The current enhanced attack queue has no timed grenade branch, so a grenade cooldown control would also require a throw decision to consume it.
 
 ## Gameplay
 
@@ -35,15 +64,16 @@ Health ranges from **0.25× to 100×** and defaults to **1×**. It applies to ne
 | Setting | Default | Range or limit |
 | --- | ---: | ---: |
 | Discovery response | Reduce native wait by 100% | 0–100%; 50% keeps half the wait |
-| Target memory | 12 s; Terrorkopter 19 s | Up to 60 s |
-| Pursuit boundary | 16 grid cells from the spawn anchor | Up to 128 cells on each side |
+| Target memory | 12 s, GR666 20 s, Terrorkopter 19 s | Up to 60 s |
+| Pursuit distance | 16 grid cells from spawn, GR666 uses a 39-tile step while sight is blocked | Up to 128 cells |
 | Grenade escape lead | 1.5 s | Up to 10 s |
 | Commander intel distance | 8 horizontal cells | Up to 64 horizontal cells; vertical distance is halved |
-| Attack, pursuit, and aim prediction | Usually 24 px | Up to 128 px; Facehugger and Terrorkopter have special defaults |
+| Attack, pursuit, and aim prediction | Usually 24 px, GR666 aim lead 12 px | Up to 128 px, some enemies have individual defaults |
 | Enhanced response delay | 0 s; Terrorkopter 0.15 s | Up to 3 s |
 | Jetpack hover offset | ±48 px | ±256 px |
 | Visible target priority | 15% | Up to 100% |
-| Autonomous movement speed | 1×; Terrorkopter 1.5× | 0.5×–5× |
+| Autonomous movement speed | 1×, GR666 2.2×, Terrorkopter 1.5× | 0.5×–5× |
+| GR666 rocket launcher warmup | 0.2 s | 0–2 s |
 
 Numeric fields next to sliders accept decimal input within each feature's range. Only applicable controls appear for an enemy. Resetting a value or disabling a feature leaves other enemies' settings intact. The language page supports system language, English, and Chinese.
 

@@ -168,6 +168,7 @@ public class BulletGuidedRobrocop:Projectile {public List<Unit> targetUnits;}
 public class Rocket:Projectile {public float range=28;}
 public class DrunkRocket:Rocket {public float drunkSpeed=3,acceleration=100;}
 public class DolphLundrenSoldier:TestVanDammeAnim {public float speed=100,HalfWidth=12,reviveTime;public bool searchingAnimation;public int healthReviveAmount=120;public DolphLundrenSoldier(){projectile=new Rocket();}public T GetComponent<T>()where T:class{return new DolfLundgrenAI{Body=this} as T;}
+ public void ForceFaceDirection(int direction){transform.localScale=new Vector3(direction,1,1);}
  public float t=0.01f,holdStillTime,dashSpeedM=1;public bool dashing,ducking,IsParachuteActive;public float GetSpeed{get{return speed;}}
 '@
 foreach ($signature in @('protected virtual void AddSpeedLeft(', 'protected virtual void AddSpeedRight(')) {
@@ -258,8 +259,8 @@ $code += (Get-CR666RegressionMethod $tactics 'internal sealed class CR666Plan').
 $code += @'
 public class BossObservation {public int Owner;public CR666Plan CR666;public Unit Vehicle;public float NextEvasion;public bool Npc,Visible=true,HasCommit;public int Player;public Vector3 Position=new Vector3(550,100,0),Velocity,Aim=new Vector3(550,100,0),Committed=new Vector3(550,100,0);}
 public static class Targets {public static bool Alive=true;public static bool Available(int faction,int player){return Alive&&player>=0&&HeroController.players[player].character!=null&&faction!=player;}}
-public class Settings {public bool Has(Unit b,Enhancement e){return true;}public float Value(Unit b,Enhancement e){return 0;}}
-public static class Plugin {public static Settings Settings=new Settings();}
+public class Settings {public float CR666RocketWarmup=0.2f;public bool AttackEnabled=true;public bool Has(Unit b,Enhancement e){return e!=Enhancement.Attack||AttackEnabled;}public float Value(Unit b,Enhancement e){return 0;}}
+public static class Plugin {public static Settings Settings=new Settings();public static bool Enabled=true;}
 public static class MovementSpeedController {public static float Multiplier(Unit b){return 1;}}
 public static class Map {public static int Width=256,Height=128,groundLayer=1,fragileLayer=2,groundAndDamageableObjects=3;public static List<Unit> units=new List<Unit>();
  public static void DisturbWildLife(float x,float y,float r,int player){}
@@ -303,6 +304,10 @@ $code += Get-CR666RegressionMethod $tactics 'private static bool FailedJump('
 $code += Get-CR666RegressionMethod $tactics 'private static void BlockJump('
 $code += Get-CR666RegressionMethod $tactics 'private static void QueueSuperJump('
 $code += Get-CR666RegressionMethod $tactics 'internal static void FireOrigin('
+$code += Get-CR666RegressionMethod $tactics 'internal static bool AttackTarget('
+$code += Get-CR666RegressionMethod $tactics 'internal static void FaceTarget('
+$code += Get-CR666RegressionMethod $tactics 'internal static bool HoldLauncher('
+$code += Get-CR666RegressionMethod $tactics 'internal static float RocketWarmup('
 $code += Get-CR666RegressionMethod $tactics 'private static Bounds Shape('
 foreach ($signature in @('private static BossObservation EscapeMemory(', 'private static void SampleDamage(', 'private static bool EscapeLanding(', 'private static bool SuperRoute(', 'private static void StartForcedJump(', 'private static void ForcedFailure(', 'private static bool ForcedEscape(')) {
     $code += Get-CR666RegressionMethod $tactics $signature
@@ -326,7 +331,7 @@ $code += Get-CR666RegressionMethod $terrain 'internal static bool JumpRoute('
 $code += Get-CR666RegressionMethod $terrain 'internal static bool JumpFrom('
 $flightMethod = Get-CR666RegressionMethod $terrain 'private static bool FlightFrom('
 $code += $flightMethod.Insert($flightMethod.IndexOf('{') + 1, 'FlightChecks++;')
-foreach ($signature in @('internal static bool RemainingJump(', 'private static bool RejectJump(', 'internal static bool Landing(', 'internal static bool Jump(', 'internal static void Cancel(', 'internal static bool PreservesHeight(', 'internal static bool BlastSupport(', 'internal static bool BlastHitsBody(', 'private static bool HitAt(', 'private static Unit ShotTarget(', 'private static bool ShotWindow(', 'private static bool Explosion(DolphLundrenSoldier body, Vector3 center, float radius)', 'private static bool Explosion(DolphLundrenSoldier body, Vector3 center, float radius, float horizon)', 'internal static bool Weapon(')) {
+foreach ($signature in @('internal static bool RemainingJump(', 'private static bool RejectJump(', 'internal static bool Landing(', 'internal static bool Jump(', 'internal static void Cancel(', 'internal static bool PreservesHeight(', 'internal static bool BlastSupport(', 'private static bool HitAt(', 'private static Unit ShotTarget(', 'private static bool ShotWindow(', 'private static bool ExplosionSupport(', 'internal static bool Weapon(')) {
     $code += Get-CR666RegressionMethod $terrain $signature
 }
 $code += @'
@@ -370,7 +375,7 @@ public static class CR666OfflineRegression {
   CR666Terrain.TerrainHeight=null;BossController.MissingObservation=false;
   for(int player=0;player<4;player++)HeroController.players[player]=new Player();
   HeroController.players[0].character=new BroBase{X=550,playerNum=0};
-  UnityEngine.Debug.Messages.Clear();CombatThreats.RiskAt=p=>0;CombatThreats.Immediate=false;CR666Terrain.Remaining=100;CR666Terrain.Enabled=true;Time.time=0;Targets.Alive=true;BossController.Clear=true;BossController.CollisionFree=(a,z,s)=>true;BossController.Owner=true;BossController.Lane=true;BossController.Observations.Clear();BossController.Memory=new BossObservation();CR666Tactics.Rooms=p=>96;CR666Tactics.Supports=p=>3;CR666Tactics.Margins=p=>32;return new DolphLundrenSoldier{playerNum=-1};}
+  UnityEngine.Debug.Messages.Clear();CombatThreats.RiskAt=p=>0;CombatThreats.Immediate=false;CR666Terrain.Remaining=100;CR666Terrain.Enabled=true;Time.time=0;Targets.Alive=true;BossController.Clear=true;BossController.CollisionFree=(a,z,s)=>true;BossController.Owner=true;BossController.Lane=true;BossController.Observations.Clear();BossController.Memory=new BossObservation();CR666Tactics.Rooms=p=>96;CR666Tactics.Supports=p=>3;CR666Tactics.Margins=p=>32;var body=new DolphLundrenSoldier{playerNum=-1};BossController.Observations[body]=BossController.Memory;return body;}
  private static bool Fire(DolphLundrenSoldier b){return CR666Terrain.Weapon(b,517,115,160,0);}
  private static DolfLundgrenAI AI(DolphLundrenSoldier b,EnemyActionType type){var ai=new DolfLundgrenAI{Body=b};ai.AddAction(type,new GridPoint(33,6),0.75f);BossController.Observations[b]=BossController.Memory;return ai;}
  private static void Input(DolfLundgrenAI ai,ref bool left,ref bool right,ref bool jump,ref bool fire){
@@ -578,7 +583,7 @@ public static class CR666OfflineRegression {
    plan.HighJump.gridPoint.row==22&&j&&!l&&!r&&plan.Landing.y==344&&plan.LastEscapeRejection==null,"pit replaces Fire/Wait with vertical native launch, side="+side);
   Check(side>0?plan.HighJump.gridPoint.collumn>=111:plan.HighJump.gridPoint.collumn<=100,"target column reaches safe bank beyond wall");
   Targets.Alive=false;Input(ai,ref l,ref r,ref j,ref f);
-  Check(!j&&!l&&!r&&!f&&!plan.HasLanding,"dead player cannot leave queued high jump input active");
+  Check(forced?j&&!f&&plan.HasLanding:!j&&!l&&!r&&!f&&!plan.HasLanding,"target loss preserves forced escape and cancels optional pursuit");
   Targets.Alive=true;Input(ai,ref l,ref r,ref j,ref f);
   Check(j&&!l&&!r&&plan.HasLanding,"grounded recheck preserves vertical takeoff instead of testing a diagonal route");
   var start=new Vector3(boss.X,boss.Y,0);var shape=new Bounds(start+Vector3.up*13,new Vector3(24,26,2));
@@ -895,7 +900,7 @@ public static class CR666OfflineRegression {
   CR666Tactics.Supports=p=>0;bool blockedLeft=false,blockedRight=false,blockedJump=false,blockedFire=false;
   Input(blockedAI,ref blockedLeft,ref blockedRight,ref blockedJump,ref blockedFire);
   Check(blockedAI.actionQueue[0].type==EnemyActionType.Fire&&BossController.Memory.CR666.LastEscapeRejection!=null&&
-   UnityEngine.Debug.Messages.Exists(x=>x.Contains("CR666 evasion rejected")),
+   UnityEngine.Debug.Messages.Exists(x=>x.Contains("GR666 evasion rejected")),
    "no safe route keeps terrain gates intact and records the rejection reason");
   CR666Tactics.Supports=p=>3;BossController.CollisionFree=(a,z,s)=>z.y<=104&&Math.Abs(z.x-500)<=25;
   Time.time=1.1f;Input(blockedAI,ref blockedLeft,ref blockedRight,ref blockedJump,ref blockedFire);
@@ -948,11 +953,17 @@ public static class CR666OfflineRegression {
   Check(!left&&!right&&!jump&&!fire&&!BossController.Memory.CR666.HasLanding,"dead target cancels airborne landing and jump direction input");
   Targets.Alive=true;ai.mentalState=MentalState.Idle;BossController.Memory.CR666.HasLanding=true;left=right=jump=fire=true;Input(ai,ref left,ref right,ref jump,ref fire);Check(!left&&!right&&!jump&&!fire,"Idle airborne landing cannot restore old movement");
   ai.mentalState=MentalState.Alerted;ai.actionQueue.Clear();BossController.Memory.CR666.HasLanding=true;Input(ai,ref left,ref right,ref jump,ref fire);Check(right&&!left,"valid airborne landing survives an expired jump queue");
-  b=Reset();ai=AI(b,EnemyActionType.Wait);fire=false;left=right=jump=false;Input(ai,ref left,ref right,ref jump,ref fire);Check(!fire,"initial wait does not start launcher");
+  b=Reset();ai=AI(b,EnemyActionType.Wait);fire=false;left=right=jump=false;Input(ai,ref left,ref right,ref jump,ref fire);Check(fire,"visible combat wait opens the same attack window as movement");
   fire=true;Input(ai,ref left,ref right,ref jump,ref fire);Check(fire,"combat wait preserves launcher fire");
   BossController.Lane=false;Input(ai,ref left,ref right,ref jump,ref fire);Check(!fire,"occluded muzzle stops maintained fire");
   BossController.Owner=false;BossController.Lane=true;left=true;right=false;fire=true;var received=new CR666Input{Left=true,Right=false,Fire=true};
   Check(CR666Tactics.BeginInput(ai,ref left,ref right,ref jump,ref fire)&&left&&fire,"mirror inputs are not cleared by owner initialization");left=right=fire=false;CR666Tactics.MobileInput(ai,ref left,ref right,ref fire,false,false,false,received);Check(left&&!right&&fire,"mirror consumes synchronized movement and fire");
+  b=Reset();Check(CR666Tactics.RocketWarmup(b)==0.2f,"GR666 first-shot wait defaults to 0.2 seconds");
+  Plugin.Settings.CR666RocketWarmup=0;Check(CR666Tactics.RocketWarmup(b)==0,"zero first-shot wait skips the delay");
+  Plugin.Settings.CR666RocketWarmup=2;Check(CR666Tactics.RocketWarmup(b)==2,"selected first-shot wait reaches the launcher");
+  Plugin.Enabled=false;Check(CR666Tactics.RocketWarmup(b)==0.5f,"disabled plugin restores native first-shot wait");
+  Plugin.Enabled=true;Plugin.Settings.AttackEnabled=false;Check(CR666Tactics.RocketWarmup(b)==0.5f,"disabled attack enhancement restores native first-shot wait");
+  Plugin.Settings.AttackEnabled=true;Plugin.Settings.CR666RocketWarmup=0.2f;
   b=Reset();ai=AI(b,EnemyActionType.Move);var launcher=new NativeLauncher{fire=true};left=right=jump=fire=false;
   for(int tick=0;tick<90;tick++)launcher.RunFiring();
   Check(launcher.sound.Beeps>0&&launcher.Shots==0,"native warmup beeps precede any UseFire attempt");
@@ -1002,7 +1013,7 @@ public static class CR666OfflineRegression {
    "revived boss escapes the same sustained-melee trap again");
   Check(CR666Terrain.PreservesHeight(100,100),"same height");Check(CR666Terrain.PreservesHeight(100,98),"two pixel tolerance");Check(!CR666Terrain.PreservesHeight(100,97),"three pixel loss rejected");Check(!CR666Terrain.PreservesHeight(100,84),"one tile descent rejected");Check(CR666Terrain.PreservesHeight(100,116),"higher support allowed");
   b=Reset();b.projectile=new DrunkRocket{projectileSize=3};BossController.Memory=new BossObservation{Player=0,Visible=true,Position=new Vector3(600,100,0),Aim=new Vector3(600,100,0)};
-  ai=AI(b,EnemyActionType.Fire);Map.units.Add(new TestVanDammeAnim{X=600,Y=100,width=8,height=12,playerNum=0});
+  ai=AI(b,EnemyActionType.Fire);HeroController.players[0].character=new TestVanDammeAnim{X=600,Y=100,width=8,height=12,playerNum=0};Map.units.Add(HeroController.players[0].character);
   bool fireContext=CR666Tactics.BeginFireAttempt(b);Check(fireContext,"native UseFire begins a tracked attempt for owned CR666");
   bool allowed=CR666Terrain.Weapon(b,517,118,160,0);CR666Tactics.RecordFireAttempt(b,allowed);
   Check(allowed&&CR666Tactics.FireSoundAllowed(b),"same native launch parameters permit both rocket generation and sound");
@@ -1024,17 +1035,17 @@ public static class CR666OfflineRegression {
   Check(CR666Terrain.Weapon(probe,517,143,160,0)&&!CR666Terrain.Weapon(probe,517,178,160,0),
    "live target motion is projected once with bounded lead, independent of the display aim offset");
   b=Reset();CR666Terrain.Remaining=84;Check(!CR666Terrain.BlastSupport(b,new Vector3(500,100,0),new Vector3(500,116,0),28),"landing blast cannot expose lower layer");CR666Terrain.Remaining=100;Check(CR666Terrain.BlastSupport(b,new Vector3(500,100,0),new Vector3(500,116,0),28),"surviving support allowed");
-  b=Reset();Check(Fire(b),"clear lane");Map.units.Add(new Unit{X=526,Y=100,playerNum=0});Check(!Fire(b),"point blank unit hit rejected");Map.units.Clear();Map.units.Add(new Unit{X=610,Y=100,playerNum=0});Check(Fire(b),"distant unit hit allowed");Map.units.Clear();Map.units.Add(new Unit{X=526,Y=100,playerNum=0,health=0});Check(!Fire(b),"corpse capable of native impact rejected");
-  b=Reset();Map.units.Add(new Unit{X=526,Y=100,height=12,playerNum=0});Check(!CR666Terrain.Weapon(b,517,118,160,0),"native upper unit hit region rejected");Check(!CR666Terrain.Weapon(b,517,98,160,0),"native lower unit hit region rejected");
-  Map.units.Clear();Map.units.Add(new Unit{X=517,Y=100,playerNum=0});Check(!Fire(b),"unit overlapping muzzle rejected even when ray starts inside");
-  Map.units.Clear();Map.units.Add(new Unit{X=526,Y=100,playerNum=-1,catchFriendly=true});Check(!Fire(b),"native friendly bullet catcher rejected");Map.units.Clear();Map.units.Add(new Unit{X=526,Y=100,playerNum=0,invulnerable=true});Check(Fire(b),"invulnerable unit cannot cause native impact");
-  b=Reset();Physics.Hits=new[]{new RaycastHit{collider=new Collider(),distance=8}};Check(!Fire(b),"near wall rejected");Physics.Hits=new[]{new RaycastHit{collider=new Collider(),distance=80}};Check(Fire(b),"distant wall allowed");
+  b=Reset();Check(Fire(b),"clear lane");Map.units.Add(new Unit{X=526,Y=100,playerNum=0});Check(Fire(b),"point blank unit impact does not trigger a self-blast veto");Map.units.Clear();Map.units.Add(new Unit{X=610,Y=100,playerNum=0});Check(Fire(b),"distant unit hit allowed");Map.units.Clear();Map.units.Add(new Unit{X=526,Y=100,playerNum=0,health=0});Check(Fire(b),"corpse impact does not trigger a self-blast veto");
+  b=Reset();Map.units.Add(new Unit{X=526,Y=100,height=12,playerNum=0});Check(CR666Terrain.Weapon(b,517,118,160,0),"native upper unit hit retains support checks without a self-blast veto");Check(CR666Terrain.Weapon(b,517,98,160,0),"native lower unit hit retains support checks without a self-blast veto");
+  Map.units.Clear();Map.units.Add(new Unit{X=517,Y=100,playerNum=0});Check(Fire(b),"unit impact does not trigger a self-blast veto");
+  Map.units.Clear();Map.units.Add(new Unit{X=526,Y=100,playerNum=-1,catchFriendly=true});Check(Fire(b),"friendly bullet catcher impact does not trigger a self-blast veto");Map.units.Clear();Map.units.Add(new Unit{X=526,Y=100,playerNum=0,invulnerable=true});Check(Fire(b),"invulnerable unit cannot cause native impact");
+  b=Reset();Physics.Hits=new[]{new RaycastHit{collider=new Collider(),distance=8}};Check(Fire(b),"near wall impact allowed with intact support");Physics.Hits=new[]{new RaycastHit{collider=new Collider(),distance=80}};Check(Fire(b),"distant wall allowed");
   b=Reset();Physics.Overlaps=new[]{new Collider()};Check(!Fire(b),"muzzle overlap rejected");Physics.Overlaps=new[]{new Collider{transform=b.transform}};Check(Fire(b),"own collider excluded");
-  b=Reset();Physics.Hits=new[]{new RaycastHit{collider=new Collider(),distance=53}};Check(Fire(b),"stationary outside blast");b.xI=200;Check(!Fire(b),"movement into blast rejected");
-  b=Reset();b.xI=160;Physics.Hits=new[]{new RaycastHit{collider=new Collider(),distance=80}};Check(!Fire(b),"movement checked through rocket impact time");
+  b=Reset();Physics.Hits=new[]{new RaycastHit{collider=new Collider(),distance=53}};Check(Fire(b),"stationary outside blast");b.xI=200;Check(Fire(b),"predicted body blast no longer rejects firing");
+  b=Reset();b.xI=160;Physics.Hits=new[]{new RaycastHit{collider=new Collider(),distance=80}};Check(Fire(b),"moving body blast no longer rejects firing at rocket impact time");
   b=Reset();Map.units.Add(new Unit{X=532,Y=145,height=20,playerNum=0,grounded=false,yI=-260});
-  Check(!Fire(b),"falling player enters near rocket path after launch");
-  Map.units.Clear();Map.units.Add(new Unit{X=585,Y=100,playerNum=0,xI=-200});Check(!Fire(b),"approaching player creates an earlier unsafe impact");
+  Check(Fire(b),"falling player impact retains support checks without a self-blast veto");
+  Map.units.Clear();Map.units.Add(new Unit{X=585,Y=100,playerNum=0,xI=-200});Check(Fire(b),"approaching player impact retains support checks without a self-blast veto");
   Map.units.Clear();Map.units.Add(new Unit{X=532,Y=145,height=20,playerNum=0,grounded=false,yI=260});Check(Fire(b),"player moving upward away from the lane remains clear");
   b=Reset();CR666Tactics.Margins=p=>p.x<=508?32:16;BossController.Memory.Aim=new Vector3(450,100,0);ai=AI(b,EnemyActionType.Fire);left=right=jump=false;fire=true;
   Check(!CR666Tactics.CanMoveToward(b,516),"full lookahead has insufficient margin");
@@ -1067,6 +1078,37 @@ public static class CR666OfflineRegression {
    stop=CR666Tactics.MoveStopX(b,b.X,actual);
    Check(stop>=520&&stop<=536,"low health retreat checks support and corpse room at the native stop");
   }
+  b=Reset();ai=AI(b,EnemyActionType.Move);BossController.Memory.Player=0;BossController.Memory.Visible=true;BossController.Memory.Aim=new Vector3(600,100,0);BossController.Memory.CR666=new CR666Plan{Forced=true};left=right=jump=fire=false;
+  CR666Tactics.MobileInput(ai,ref left,ref right,ref fire,false,false,false,new CR666Input());Check(fire,"forced evasive movement keeps weapon fire enabled");
+  b=Reset();b.grounded=false;ai=AI(b,EnemyActionType.UseSpecial2);BossController.Memory.Player=0;BossController.Memory.Visible=true;BossController.Memory.Aim=new Vector3(600,100,0);BossController.Memory.CR666=new CR666Plan{Forced=true};left=right=jump=fire=false;
+  CR666Tactics.MobileInput(ai,ref left,ref right,ref fire,false,true,false,new CR666Input());Check(fire,"forced super jump keeps weapon fire enabled");
+  b.fire=true;b.usingSpecial2=true;b.transform.localScale=new Vector3(-1,1,1);
+  CR666Tactics.FaceTarget(b);Check(b.transform.localScale.x>0,"super jump charge faces the live attack target");
+  b.usingSpecial=true;b.transform.localScale=new Vector3(-1,1,1);CR666Tactics.FaceTarget(b);
+  Check(b.transform.localScale.x<0,"grenade animation keeps native facing");b.usingSpecial=false;
+  b.usingSpecial2=false;Time.time=1;Check(!CR666Tactics.HoldLauncher(b),"held fire runs native launcher");
+  b.fire=false;Time.time=1.1f;Check(CR666Tactics.HoldLauncher(b),"short input gap preserves launcher deployment");
+  Time.time=1.3f;Check(!CR666Tactics.HoldLauncher(b),"launcher closes after input gap expires");
+  b.fire=true;Time.time=2;CR666Tactics.HoldLauncher(b);b.fire=false;BossController.Lane=false;Time.time=2.1f;
+  Check(!CR666Tactics.HoldLauncher(b),"lost sight releases launcher immediately");BossController.Lane=true;
+  b.fire=true;Time.time=3;CR666Tactics.HoldLauncher(b);b.fire=false;BossController.Owner=false;Time.time=3.1f;
+  Check(!CR666Tactics.HoldLauncher(b),"mirror launcher remains native");BossController.Owner=true;
+  b=Reset();ai=AI(b,EnemyActionType.UseSpecial2);BossController.Memory.CR666=new CR666Plan{Forced=true};Targets.Alive=false;
+  Check(CR666Tactics.BeginInput(ai,ref left,ref right,ref jump,ref fire),"losing a previously selected player does not cancel forced escape");
+  b=Reset();ai=AI(b,EnemyActionType.UseSpecial2);ai.jumpChargeCounter=0.2f;left=right=fire=false;
+  CR666Tactics.MobileInput(ai,ref left,ref right,ref fire,false,true,false,new CR666Input());
+  Check(!left&&!right&&fire,"launcher input preserves native stationary super jump charge");
+  b=Reset();ai=AI(b,EnemyActionType.Fire);
+  Map.units.Add(new Unit{X=520,Y=180,playerNum=0});
+  Check(CR666Terrain.Weapon(b,517,118,160,0),"same-faction damage proxy does not replace actual hero in trajectory prediction");
+  BossController.Memory.Visible=false;Check(!Fire(b),"invisible cached target cannot bypass trajectory checks");
+  BossController.Memory.Visible=true;BossController.Memory.Npc=true;Check(!Fire(b),"NPC fallback cannot authorize player rocket fire");
+  BossController.Memory.Npc=false;Targets.Alive=false;Check(!Fire(b),"dead or hidden player stops actual rocket generation");
+  Targets.Alive=true;BossController.Lane=false;Check(!Fire(b),"current player behind cover stops actual rocket generation");
+  BossController.Lane=true;BossController.Observations.Remove(b);Check(!Fire(b),"missing observation cannot authorize a blind rocket");
+  BossController.Observations[b]=BossController.Memory;HeroController.players[0].character=null;
+  Check(!Fire(b),"empty live player slot cannot authorize a blind rocket");
+  b=Reset();HeroController.players[0].character.X=450;Check(!Fire(b),"player crossing behind the muzzle rejects old forward shots");
   foreach(int side in new int[]{-1,1})foreach(float width in new float[]{8,12})foreach(float offset in new float[]{-3.1667f,1.75f}){
    ForcedSuper(side,width,offset,false);ForcedSuper(side,width,offset,true);
   }
@@ -1122,7 +1164,7 @@ if ($firePrefix -notmatch 'CR666Terrain\.Weapon\(__instance, x, y, xSpeed, ySpee
     $firePrefix -notmatch 'RecordFireAttempt\(__instance, allowed\)' -or $firePrefix -notmatch 'return allowed') {
     throw 'Fire generation and the recorded sound permission must share the same Weapon result and arguments.'
 }
-Write-Host "CR666 offline regression passed: $checks behavior checks, retreat queue checks, and native fire handoff checks."
+Write-Host "GR666 offline regression passed: $checks behavior checks, retreat queue checks, and native fire handoff checks."
 
 if ($RuntimeProbePath) {
     # Read-only runtime probe generated from the same production methods, using Unity physics.

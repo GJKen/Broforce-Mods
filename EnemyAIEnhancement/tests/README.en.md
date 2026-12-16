@@ -2,9 +2,13 @@
 
 > [中文](README.md)
 
+`cr666-shot-window-live.cs` checks native rocket generation against live-player transitions on a map-spawned GR666 and restores positions, observations, ground caches, and generated objects. Its optional `mode=scan` reads terrain and `mode=setup` leaves an explicitly controlled combat position for observation. `cr666-live-combat.cs` observes normal Update, actual rockets, player damage, forced escape, and super-jump input. `damage=true` injects four small damage events through the native damage entry point. Both require an offline game, a living player, and a map-spawned GR666. Unload the probes after use and consult the validation notes for limits.
+
 Scripts in this directory run through the Unity Inspector C# execution entry point. They require a running game, a loaded EnemyAIEnhancement build and Harmony, and the execution environment's ScriptContext. They are controlled checks for specific entry points, not unit tests that can be launched with dotnet test.
 
 ## Script index
+
+`settings-tuning-regression` with `mode=defaults` checks GR666 and Terrorkopter defaults, saved XML values and switches, resetting GR666, pursuit text, isolation of other enemies, and unchanged limits. It creates no scene objects and writes no user settings.
 
 For `kopter-regression`, `mode=stuck` runs 10 checks for embedded flight, native movement and attacks, stopping residual velocity when a target becomes obstructed, and rejecting deeper penetration or new walls. `mode=stuck-natural` checks escape and actual native projectile firing over 10 seconds of normal Update, and reports whether the aircraft and AI remain enabled. Create the empty map with `mode=fixture`, then join and wait until the hero has left the transport helicopter and its component is enabled. Both stuck modes reject a hero still in transport or disabled before the test. Read the result with `mode=status`, then clean up and unload the script.
 

@@ -27,6 +27,14 @@ public static class EnemySettingsTuningRegression
         if (ScriptContext.GetArg("mode", "") == "movement") { CheckMovement(); return; }
         passed = 0; int sliders = 0;
         Settings settings = new Settings(); Init(settings);
+        Check(settings.CR666RocketWarmup == 0.2f, "GR666 default first-shot wait is 0.2 seconds");
+        settings.CR666RocketWarmup = float.NaN; Init(settings);
+        Check(settings.CR666RocketWarmup == 0.2f, "invalid GR666 warmup restores default");
+        settings.CR666RocketWarmup = -1f; Init(settings);
+        Check(settings.CR666RocketWarmup == 0f, "GR666 warmup lower bound skips the delay");
+        settings.CR666RocketWarmup = 99f; Init(settings);
+        Check(settings.CR666RocketWarmup == 2f, "GR666 warmup upper bound is two seconds");
+        settings.CR666RocketWarmup = 0.75f;
         foreach (object entry in (IEnumerable)Mod.GetType("EnemyAIEnhancement.EnemyCatalogue").GetField("All", Flags).GetValue(null))
         {
             EnemyId id = (EnemyId)entry.GetType().GetField("Id", Flags).GetValue(entry);
@@ -72,6 +80,7 @@ public static class EnemySettingsTuningRegression
         Check(Has(masks, EnemyId.Mook, Enhancement.Reaction) && Has(masks, EnemyId.Mook, Enhancement.Memory | Enhancement.Reaction), "unrelated zero values leave single and combined reaction queries active");
         XmlSerializer xml = new XmlSerializer(typeof(Settings)); StringWriter buffer = new StringWriter(); xml.Serialize(buffer, settings);
         Settings loaded = (Settings)xml.Deserialize(new StringReader(buffer.ToString())); Init(loaded); Init(loaded);
+        Check(loaded.CR666RocketWarmup == 0.75f, "GR666 first-shot wait persists through XML");
         Check(Value(loaded, EnemyId.Mook, Enhancement.Memory) == 45.5f, "expanded duration XML persistence");
         Check(Value(loaded, EnemyId.AttackDog, Enhancement.AttackPrediction) == 96f, "expanded prediction XML persistence");
         Check(Value(loaded, EnemyId.CannonTank, Enhancement.Reaction) == 0.5f, "reaction XML persistence");
@@ -204,6 +213,40 @@ public static class EnemySettingsTuningRegression
     {
         passed = 0;
         Settings fresh = new Settings(); Init(fresh);
+        Check(Value(fresh, EnemyId.CR666, Enhancement.Memory) == 20f &&
+            Value(fresh, EnemyId.CR666, Enhancement.Pursuit) == 39f &&
+            Value(fresh, EnemyId.CR666, Enhancement.AimPrediction) == 12f &&
+            Value(fresh, EnemyId.CR666, Enhancement.MovementSpeed) == 2.2f, "GR666 uses the configured default values");
+        EnemyOptions gr666 = fresh.Enemies.First(e => e.Enemy == EnemyId.CR666);
+        Check(gr666.Disabled == Enhancement.None && gr666.HealthMultiplier == 1f &&
+            fresh.CR666RocketWarmup == 0.2f && Value(fresh, EnemyId.CR666, Enhancement.Targeting) == 0.15f &&
+            Value(fresh, EnemyId.CR666, Enhancement.ResponseTime) == 0f, "GR666 defaults keep its switches, health, warmup, targeting and response delay");
+        XmlSerializer grXml = new XmlSerializer(typeof(Settings));
+        Set(fresh, EnemyId.CR666, Enhancement.Memory, 17f);
+        Set(fresh, EnemyId.CR666, Enhancement.Pursuit, 27f);
+        Set(fresh, EnemyId.CR666, Enhancement.AimPrediction, 9f);
+        Set(fresh, EnemyId.CR666, Enhancement.MovementSpeed, 1.7f);
+        fresh.CR666RocketWarmup = 0.65f;
+        gr666.Disabled = Enhancement.Attack;
+        StringWriter grBuffer = new StringWriter(); grXml.Serialize(grBuffer, fresh);
+        Settings grSaved = (Settings)grXml.Deserialize(new StringReader(grBuffer.ToString())); Init(grSaved); Init(grSaved);
+        Check(Value(grSaved, EnemyId.CR666, Enhancement.Memory) == 17f &&
+            Value(grSaved, EnemyId.CR666, Enhancement.Pursuit) == 27f &&
+            Value(grSaved, EnemyId.CR666, Enhancement.AimPrediction) == 9f &&
+            Value(grSaved, EnemyId.CR666, Enhancement.MovementSpeed) == 1.7f && grSaved.CR666RocketWarmup == 0.65f &&
+            grSaved.Enemies.First(e => e.Enemy == EnemyId.CR666).Disabled == Enhancement.Attack, "saved GR666 values and switches survive XML and repeated initialization");
+        foreach (Enhancement feature in new[] { Enhancement.Memory, Enhancement.Pursuit, Enhancement.AimPrediction, Enhancement.MovementSpeed })
+            Set(grSaved, EnemyId.CR666, feature, (float)CallTuning("Default", EnemyId.CR666, feature));
+        Check(Value(grSaved, EnemyId.CR666, Enhancement.Memory) == 20f &&
+            Value(grSaved, EnemyId.CR666, Enhancement.Pursuit) == 39f &&
+            Value(grSaved, EnemyId.CR666, Enhancement.AimPrediction) == 12f &&
+            Value(grSaved, EnemyId.CR666, Enhancement.MovementSpeed) == 2.2f, "GR666 reset uses its own defaults");
+        Type uiText = Mod.GetType("EnemyAIEnhancement.SettingsUiText");
+        object chinese = Activator.CreateInstance(uiText, true);
+        uiText.GetField("Chinese", Flags).SetValue(chinese, true);
+        string pursuitText = (string)uiText.GetMethod("TuningLabel", Flags, null,
+            new[] { typeof(EnemyId), typeof(Enhancement), typeof(float) }, null).Invoke(chinese, new object[] { EnemyId.CR666, Enhancement.Pursuit, 39f });
+        Check(pursuitText.Contains("39") && !pursuitText.Contains("出生"), "GR666 pursuit label describes a step rather than a spawn boundary");
         Check(Value(fresh, EnemyId.Terrorkopter, Enhancement.Memory) == 19f &&
             Value(fresh, EnemyId.Terrorkopter, Enhancement.MovementSpeed) == 1.5f &&
             Value(fresh, EnemyId.Terrorkopter, Enhancement.ResponseTime) == 0.15f &&

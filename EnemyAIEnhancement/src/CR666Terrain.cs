@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace EnemyAIEnhancement
 {
-    // CR666-only terrain decisions. Never changes shared death or gravity physics.
+    // GR666-only terrain decisions. Never changes shared death or gravity physics.
     internal static class CR666Terrain
     {
         internal static string JumpRejection;
@@ -214,7 +214,7 @@ namespace EnemyAIEnhancement
             }
         }
 
-        // Replaces only CR666's own SendMessage calls, before native damage takes effect.
+        // Replaces only GR666's own SendMessage calls, before native damage takes effect.
         internal static void Crush(Component receiver, string method, object value, SendMessageOptions options, Component actor)
         {
             DolphLundrenSoldier body = actor.GetComponent<DolphLundrenSoldier>();
@@ -262,29 +262,20 @@ namespace EnemyAIEnhancement
             if (memory.Vehicle != null && memory.Vehicle.playerNum == memory.Player &&
                 memory.Vehicle.health > 0 && !memory.Vehicle.invulnerable && memory.Vehicle.gameObject.activeInHierarchy)
                 return memory.Vehicle;
-            Unit selected = null;
-            float nearest = float.MaxValue;
-            if (Map.units == null) return null;
-            foreach (Unit unit in Map.units)
-            {
-                if (unit == null || unit == body || unit.playerNum != memory.Player || unit.health <= 0 ||
-                    unit.invulnerable || !unit.gameObject.activeInHierarchy) continue;
-                float dx = unit.X - memory.Position.x, dy = unit.Y - memory.Position.y;
-                float distance = dx * dx + dy * dy;
-                if (distance < nearest) { selected = unit; nearest = distance; }
-            }
-            return selected;
+            if (memory.Player < 0 || memory.Player >= HeroController.players.Length || HeroController.players[memory.Player] == null) return null;
+            Unit target = HeroController.players[memory.Player].character;
+            return target != null && target.health > 0 && !target.invulnerable && target.gameObject.activeInHierarchy ? target : null;
         }
 
         private static bool ShotWindow(DolphLundrenSoldier body, Vector3 start, float xSpeed, float ySpeed,
             Rocket rocket, float size)
         {
             BossObservation memory;
-            if (!Plugin.Settings.Has(body, Enhancement.Attack) ||
-                !BossController.Observations.TryGetValue(body, out memory) || memory == null ||
-                !memory.Visible || memory.Player < 0 || !GameModeController.DoesPlayerNumDamage(body.playerNum, memory.Player)) return true;
+            if (!Plugin.Settings.Has(body, Enhancement.Attack)) return true;
+            if (!BossController.Observations.TryGetValue(body, out memory) || memory == null ||
+                !memory.Visible || memory.Npc || !Targets.Available(body.playerNum, memory.Player)) return false;
             Unit target = ShotTarget(body, memory);
-            if (target == null) return true;
+            if (target == null || !BossController.Sight(body, start, new Vector3(target.X, target.Y, 0f))) return false;
 
             float direction = Mathf.Sign(xSpeed);
             // Projectile.HitUnits uses half the projectile size vertically. Aim already
@@ -380,23 +371,14 @@ namespace EnemyAIEnhancement
                 if (bounds.Contains(start) || bounds.IntersectRay(ray, out hit) && hit < distance)
                 { distance = hit; collision = true; }
             }
-            float horizon = Mathf.Min(0.75f, distance / Mathf.Max(1f, Mathf.Abs(xSpeed)));
-            return !collision || Explosion(body, start + velocity.normalized * distance, range * 0.5f, horizon);
+            return !collision || ExplosionSupport(body, start + velocity.normalized * distance, range * 0.5f);
         }
 
-        internal static bool BlastHitsBody(Bounds body, Vector3 center, float radius)
-        { center.z = body.center.z; return body.SqrDistance(center) <= radius * radius; }
-
-        private static bool Explosion(DolphLundrenSoldier body, Vector3 center, float radius)
-        { return Explosion(body, center, radius, 0.2f); }
-
-        private static bool Explosion(DolphLundrenSoldier body, Vector3 center, float radius, float horizon)
+        private static bool ExplosionSupport(DolphLundrenSoldier body, Vector3 center, float radius)
         {
-            Bounds danger = BossController.BodyBounds(body);
-            Bounds future = danger;
-            future.center += new Vector3(body.xI + body.xIBlast, body.yI, 0f) * horizon;
-            danger.Encapsulate(future);
-            if (BlastHitsBody(danger, center, radius * 3f)) return false;
+            BossObservation memory;
+            CR666Plan plan = BossController.Observations.TryGetValue(body, out memory) ? memory.CR666 : null;
+            if (plan != null && plan.HasLanding && !BlastSupport(body, plan.Landing, center, radius)) return false;
             Vector3 feet;
             return Floor(body, new Vector3(body.X, body.Y, 0f), body.IsOnGround() ? 8f : 192f, null, out feet) &&
                 BlastSupport(body, feet, center, radius);
@@ -420,11 +402,11 @@ namespace EnemyAIEnhancement
                         RaycastHit hit;
                         if (Physics.Linecast(point, next, out hit, Map.groundLayer))
                         {
-                            if (!Explosion(body, hit.point, body.specialGrenade.range * 0.5f)) return false;
+                            if (!ExplosionSupport(body, hit.point, body.specialGrenade.range * 0.5f)) return false;
                             break;
                         }
                         point = next;
-                        if (time + 0.05f > life && !Explosion(body, point, body.specialGrenade.range * 0.5f)) return false;
+                        if (time + 0.05f > life && !ExplosionSupport(body, point, body.specialGrenade.range * 0.5f)) return false;
                     }
                 }
             return true;
@@ -442,7 +424,7 @@ namespace EnemyAIEnhancement
                 RaycastHit hit;
                 Vector3 start = points[i] + new Vector3(300f, 450f, 0f);
                 Vector3 end = points[i] - new Vector3(160f, 240f, 0f);
-                if (Physics.Linecast(start, end, out hit, Map.groundLayer) && !Explosion(body, hit.point, radius)) points.RemoveAt(i);
+                if (Physics.Linecast(start, end, out hit, Map.groundLayer) && !ExplosionSupport(body, hit.point, radius)) points.RemoveAt(i);
             }
         }
 

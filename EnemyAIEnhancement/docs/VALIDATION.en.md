@@ -2,13 +2,44 @@
 
 > [中文](VALIDATION.md)
 
-This page describes release **0.23.2**. Counts distinguish menu entries, supported type/AI combinations, and validation samples; they are not interchangeable.
+This page preserves detailed historical coverage from release **0.23.2**. Counts distinguish menu entries, supported type/AI combinations, and validation samples; they are not interchangeable.
 
 ## Guides
 
 - [Implemented menu coverage](#implemented-menu-coverage)
 - [Recorded 0.23.2 checks](#recorded-0232-checks)
 - [Validation limits](#validation-limits)
+
+## Current 0.24.00 verification
+
+The user confirmed that the current GR666 behavior has improved substantially and meets their expectations, then requested version 0.24.00. This update synchronizes the version, release files, and current guides. GR666 tuning, combat logic, saved settings, and the corrected helicopter default descriptions remain unchanged. The feedback records user acceptance of the current GR666 behavior. Historical controlled checks and executor-run gameplay samples retain their original scope, and this round adds no executor-run combat evidence.
+
+## Recorded 0.23.27 verification
+
+GR666 defaults now match the user's current configuration, with 20 s memory, a 39-tile pursuit step while sight is blocked, 12 px prediction lead, and 2.2× movement speed. Warmup stays at 0.2 s, current-target preference at 15%, added response delay at 0 s, and health at 1×. Saved values and switches remain intact. The pursuit label now describes the single-step limit instead of a boundary around spawn.
+
+Read-only inspection of the scene-independent `DolfLundgrenSoldier` resource in `InstantiationController.PrefabList` confirmed `fireRate=0.33`, `speed=95`, `jumpForce=260`, initial `health=110`, and `attackTime=2.3`. Source comparison confirmed 0.5 s native post-deployment warmup and 11 bombardment positions spaced 48 px apart, with a 1 s shell interval. Native hard mode changes the grounded character's internal clock, so these parameters do not establish measured combat timing. The project README lists the comparison and parameters that remain internal.
+
+Build and packaging succeeded. A separate managed host ran the default-configuration method from `settings-tuning-regression.cs` against the new DLL and passed 13 checks for GR666 defaults, XML and switch preservation, reset, pursuit text, and isolation of other enemies. The host extracts only that method and its existing reflection helpers. It does not run the complete Unity suite. The controlled offline CR666 regression passed 425 behavior checks, retaining its physics and projectile substitutes. This round adds no combat acceptance. It leaves the running game and user settings untouched. The game still uses 0.23.26 and the new package is 0.23.27.
+
+## Recorded 0.23.26 verification
+
+GR666's rocket launcher warmup setting has been restored at the user's request, with a default of 0.2 seconds, a range of 0 to 2 seconds, and a 0.05-second step. The patch replaces only the first-shot constant written to native `fireDelay`, preserving deployment animation, sound parameters, and subsequent fire rate. Disabling attack enhancement restores 0.5 seconds. The enemy menu, Boss HUD, and current guides use GR666. Internal `EnemyId.CR666` and `CR666RocketWarmup` keys remain compatible with existing settings.
+
+This version is built, packaged, and deployed locally. Offline checks cover the default, selected endpoints, and disabled-feature fallback. The game is not started in this round because the user will validate gameplay and menu interaction. The 0.23.25 results below do not establish acceptance of this build.
+
+## 0.23.25 verification
+
+The user's failed 0.23.24 gameplay report is the starting evidence. Comparison with the complete backup identified missing rejection when a target disappears or becomes invisible, confusion between live players and same-faction damage proxies, super-jump facing, launcher deployment across brief input gaps, and forced escape continuation after target loss. These dependencies have been restored while retaining trajectory and motion prediction. Rocket, grenade, and bombardment self-blast prediction remains removed, with terrain-support checks retained. Additional grenade scheduling, attack-position replanning, and warmup settings have been left out. Native warmup remains 0.5 seconds.
+
+- The offline regression passed 420 controlled behavior checks. These use substitutes and cannot independently validate combat behavior.
+- A map-spawned GR666 passed 11 controlled checks with actual Unity rays and native `UseFire`. A valid lane generated 8 rockets. Target-side changes, leaving the trajectory, terrain occlusion, missing observations, and empty player slots generated zero rockets. Position, observation, and grounded-state caches were controlled and restored, and generated objects were cleaned up.
+- A normal-Update stationary sample generated 2 rockets and recorded 2 player damage events from GR666. A separate sample injected four small damage events through the native damage entry point and triggered an actual forced super jump, rising about 168 pixels. Firing input remained active for 304 of 316 super-jump frames. The whole encounter generated 3 rockets and 4 player damage events while the player moved about 81 pixels horizontally. Enemy motion was advanced by normal Update.
+- Failed and unverified limits remain. An earlier moving sample generated 4 rockets without recorded player damage. Another short movement sample had 26 native attempts and zero generated rockets. Its combat record shows that the player had fallen from height 344 to 328 while GR666 stayed at 344 with its muzzle around 359. The recorder did not retain the rejection branch, so this cannot establish a specific trajectory or support result, or validate movement at equal height. No sample established actual airborne rocket creation or airborne hits. These observations do not validate every moving target, a full match, or multiplayer.
+
+## 0.23.24 reduced integration and failed gameplay report
+
+The 0.23.24 reduced integration was based on `33612587` (0.23.16) and reported 403 passing offline checks. The user subsequently reported failed gameplay, including continued firing after the player had left the old position. That build was not accepted. Earlier improved gameplay feedback applied to the complete uncommitted 0.23.23 build and cannot validate the reduced integration.
 
 ## Implemented menu coverage
 
@@ -20,7 +51,7 @@ The checked Utility Mod “Spawn Enemy” menu has 66 entries. EAI enhances AI f
 | Aliens (6) | Facehugger, Xenomorph, Xenomorph Brainbox, Brute, Screecher, Baneling | — |
 | Hell (8) | Hellhound, Undead Mook, Undead Suicide Mook, Warlock, Boomer, Executioner, Lost Soul | Soul Catcher: health only |
 | Worms (7) | Boneworm, Boneworm Behind, Alien Worm, Alien Facehugger Worm, Alien Facehugger Worm Behind, Large Alien Worm | Sand Worm: health only; native tunnel/arc path |
-| Bosses (6) | Satan Miniboss, CR666, Stealth Tank, Terrorkopter, Terrorbot, Megacockter | — |
+| Bosses (6) | Satan Miniboss, GR666, Stealth Tank, Terrorkopter, Terrorbot, Megacockter | — |
 | Vehicles (11) | Mook Launcher Tank, Cannon Tank, Rocket Tank, Artillery Truck, Blimp, Turret, Drill Carrier, Mook Truck, Motorbike, Motorbike Nuclear, Dump Truck | — |
 | Friendly (3) | — | Pig, Rotten Pig, Villager: native |
 | Other (1) | — | Remote Control Car: externally controlled |
