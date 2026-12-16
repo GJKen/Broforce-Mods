@@ -7,6 +7,10 @@ namespace MichaelBroMod
     {
         private bool receivingDamage;
 
+        // Blade treats IsAttacking as a melee-parry gate inside Damage.
+        protected override bool IsAttacking()
+        { return !receivingDamage && base.IsAttacking(); }
+
         [AllowedRPC]
         public override void Knock(DamageType type, float forceX, float forceY, bool forceTumble)
         {

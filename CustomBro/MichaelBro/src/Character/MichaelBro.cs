@@ -22,9 +22,12 @@ namespace MichaelBroMod
             useNewPushingFrames = false;
             canAirdash = false;
             doRollOnLand = true;
-            meleeType = MeleeType.Knife;
+            meleeType = MeleeType.ThrowingKnife;
+            // Neo has no throwing-knife prefab; use Blade's native projectile.
+            throwingKnife = ((Blade)HeroController.GetHeroPrefab(HeroType.Blade)).throwingKnife;
             fireRate = KnifeSwing.Duration;
             ApplyArtwork();
+            KitchenKnife.InstallLaunch();
         }
 
         protected override void Start()
@@ -32,7 +35,9 @@ namespace MichaelBroMod
             base.Start();
             if (!enabled) return;
             ApplyArtwork();
-            slaughterVisual = new SlaughterVisual(this, artwork[0]);
+            slaughterVisual = new SlaughterVisual(GetComponent<Renderer>(), gunSprite.GetComponent<Renderer>(),
+                sharedBodyMask, sharedArmsMask);
+            slaughterAudio = SlaughterAudio.Create(this, slaughter, Info.path);
         }
 
         protected override void Update()
@@ -40,7 +45,20 @@ namespace MichaelBroMod
             base.Update();
             if (!enabled || artwork == null) return;
             if (health > 0 && !doingMelee && !usingSpecial) SyncArms();
-            if (slaughterVisual != null) slaughterVisual.Step(slaughter.Remaining, health > 0);
+            StepSlaughter();
+        }
+
+        protected override void LateUpdate()
+        {
+            base.LateUpdate();
+            if (slaughterVisual != null) slaughterVisual.Step(t, slaughter, enabled && health > 0);
+        }
+
+        public override void SetGestureAnimation(GestureElement.Gestures gesture)
+        {
+            // End melee before a gesture takes over its shared animation frame.
+            if (doingMelee && gesture != GestureElement.Gestures.None) CancelMelee();
+            base.SetGestureAnimation(gesture);
         }
 
         protected override void Jump(bool wallJump)
@@ -52,23 +70,24 @@ namespace MichaelBroMod
 
         public override void Death(float forceX, float forceY, DamageObject damage)
         {
+            fireHeldTime = 0f;
             swing.Cancel();
-            slaughter.Cancel();
-            if (slaughterVisual != null) slaughterVisual.Step(0f, false);
+            CancelSlaughter();
             base.Death(forceX, forceY, damage);
         }
 
         public override void StartPilotingUnit(Unit unit)
         {
             swing.Cancel();
-            slaughter.Cancel();
-            if (slaughterVisual != null) slaughterVisual.Step(0f, false);
+            CancelSlaughter();
             base.StartPilotingUnit(unit);
         }
 
         protected override void OnDestroy()
         {
+            CancelSlaughter();
             if (slaughterVisual != null) slaughterVisual.Destroy();
+            if (slaughterAudio != null) slaughterAudio.Release();
             base.OnDestroy();
             if (artwork == null) return;
             // Native corpse fragments can still reference these materials.

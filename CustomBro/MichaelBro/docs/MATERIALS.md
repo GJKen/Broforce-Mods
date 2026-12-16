@@ -13,5 +13,12 @@
 | `src/Animation/SlaughterVisual.cs` | `src/Slaughter/Visuals/SlaughterVisual.cs` | 强化标记归入专属视觉目录 |
 | `src/AssemblyInfo.cs` | `bin/AssemblyInfo.g.cs` | 改为由运行清单自动生成，本地保留 |
 | 根 `README.md` 的构建实现说明 | `docs/development.md` | 长期构建、结构与机制入口 |
+| `aseprite-source/01_动作主稿/hang-and-zipline_倒挂与滑索横移.aseprite` | `aseprite-source/03_绳索动作/hang-and-zipline_倒挂与滑索横移.aseprite` | 绳索身体主稿独立分类，右手攻击继续共享攻击源稿 |
+| `aseprite-source/02_攻击动作/zipline-*.aseprite` | `aseprite-source/03_绳索动作/01_旧版武器/zipline-*.aseprite` | 三份旧武器源稿保留参考，不参与当前导出 |
+| `aseprite-source/02_攻击动作/绳索合成编辑/` | `aseprite-source/03_绳索动作/02_旧版合成编辑/` | 用户编辑稿及 GIF 原样保留 |
+| `aseprite-source/03_死亡碎块/` | `aseprite-source/04_死亡碎块/` | 插入绳索分类后顺延编号 |
+| `aseprite-source/04_贴图/` | `aseprite-source/05_贴图/` | 插入绳索分类后顺延编号 |
+| 绳索分类前的保存版本 | `materials/artwork/hang-and-zipline_分类前保存稿.aseprite` | 旧路径出现较新的用户保存稿后，将新稿归入绳索分类，并保留此前版本 |
+| `aseprite-source/03_绳索动作/rope-knife-throw_绳索右手投掷.aseprite` | `aseprite-source/03_绳索动作/03_完整动作编辑/rope-knife-throw-full_绳索小刀完整动作.aseprite` | 重复刀臂稿已删除；完整主稿直接导出身体、左手、右手和厨刀图层 |
 
 正式美术源稿见 [aseprite-source/Readme.md](../aseprite-source/Readme.md)。原始外部参考仍保留在 `../角色参考/sprites/`；迁移不修改该目录，也不修改 Jotabro。

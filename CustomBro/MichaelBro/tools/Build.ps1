@@ -13,6 +13,7 @@ $ummPath = [string]$settings.UnityModManagerPath
 $references = @(
     (Join-Path $managedPath 'Assembly-CSharp.dll'),
     (Join-Path $ummPath 'UnityModManager.dll'),
+    (Join-Path $ummPath '0Harmony.dll'),
     [string]$settings.BroMakerLibPath,
     [string]$settings.RocketLibPath
 )
@@ -40,7 +41,7 @@ if ($manifest.Assemblies[0] -ne 'MichaelBro.dll' -or $hero.characterPreset -ne '
 $releaseRoot = Join-Path $projectRoot 'Release'
 $packageRoot = Join-Path $releaseRoot 'UMM\BroMaker_Storage\GJKen-MichaelBro'
 New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
-Get-ChildItem -File -LiteralPath $contentRoot | Copy-Item -Destination $packageRoot -Force
+Get-ChildItem -LiteralPath $contentRoot | Copy-Item -Destination $packageRoot -Recurse -Force
 $archive = Join-Path $releaseRoot 'MichaelBro.zip'
 Compress-Archive -LiteralPath (Join-Path $releaseRoot 'UMM'), (Join-Path $releaseRoot 'README.md'),
     (Join-Path $releaseRoot 'README.en.md') -DestinationPath $archive -Force

@@ -1,57 +1,56 @@
-using BroMakerLib;
 using UnityEngine;
 
 namespace MichaelBroMod
 {
     internal sealed class SlaughterVisual
     {
-        private readonly GameObject root;
-        private readonly Mesh mesh;
-        private readonly Material material;
-        private readonly MeshRenderer renderer;
+        private readonly SlaughterOutline outline;
+        private const float RewardDuration = 0.45f;
+        private float rewardTime = RewardDuration;
+        private float rewardFrom;
+        private float opacity;
 
-        internal SlaughterVisual(MichaelBro owner, Material body)
+        internal SlaughterVisual(Renderer body, Renderer arms, byte[] bodyMask, byte[] armsMask)
         {
-            root = new GameObject("MichaelBro Slaughter");
-            root.layer = owner.gameObject.layer;
-            root.transform.SetParent(owner.transform, false);
-            root.transform.localPosition = new Vector3(0f, 30f, -2f);
-            mesh = new Mesh();
-            mesh.vertices = new Vector3[] { new Vector3(-16f, -16f, 0f), new Vector3(16f, -16f, 0f),
-                new Vector3(-16f, 16f, 0f), new Vector3(16f, 16f, 0f) };
-            mesh.triangles = new int[] { 0, 2, 1, 2, 3, 1 };
-            mesh.colors = new Color[] { Color.white, Color.white, Color.white, Color.white };
-            mesh.RecalculateBounds();
-            root.AddComponent<MeshFilter>().sharedMesh = mesh;
-            renderer = root.AddComponent<MeshRenderer>();
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            Renderer ownerRenderer = owner.GetComponent<Renderer>();
-            renderer.sortingLayerID = ownerRenderer.sortingLayerID;
-            renderer.sortingOrder = ownerRenderer.sortingOrder + 1;
-            material = new Material(body);
-            material.mainTexture = ResourcesController.GetTexture(owner.Info.path, "specialAnim.png");
-            material.mainTexture.filterMode = FilterMode.Point;
-            material.SetColor("_TintColor", Color.gray);
-            renderer.sharedMaterial = material;
-            renderer.enabled = false;
+            outline = new SlaughterOutline(body, arms, bodyMask, armsMask);
         }
 
-        internal void Step(float remaining, bool alive)
+        internal void Begin() { Hide(); }
+
+        internal void Reward()
         {
-            renderer.enabled = alive && remaining > 0f;
-            if (!renderer.enabled) return;
-            int frame = Mathf.Clamp(Mathf.CeilToInt(remaining / MichaelBro.SlaughterDuration * 13f) - 1, 0, 12);
-            float left = frame / 13f, right = (frame + 1) / 13f;
-            mesh.uv = new Vector2[] { new Vector2(left, 0f), new Vector2(right, 0f),
-                new Vector2(left, 1f), new Vector2(right, 1f) };
+            rewardFrom = opacity;
+            rewardTime = 0f;
         }
 
-        internal void Destroy()
+        internal void Step(float seconds, SlaughterState state, bool alive)
         {
-            UnityEngine.Object.Destroy(root);
-            UnityEngine.Object.Destroy(mesh);
-            UnityEngine.Object.Destroy(material);
+            if (!alive || !state.Active) { Hide(); return; }
+            rewardTime = Mathf.Min(RewardDuration, rewardTime + Mathf.Max(0f, seconds));
+            float phase = rewardTime / RewardDuration;
+            float reward = Mathf.Lerp(rewardFrom, 1f, Mathf.SmoothStep(0f, 1f, phase / 0.2f)) *
+                (1f - Mathf.SmoothStep(0f, 1f, (phase - 0.2f) / 0.8f));
+            float warning = 0f;
+            if (state.Remaining <= 3f)
+            {
+                float elapsed = 3f - state.Remaining;
+                float flash = elapsed % 1f;
+                warning = Mathf.SmoothStep(0f, 1f, flash / 0.22f) *
+                    (1f - Mathf.SmoothStep(0f, 1f, (flash - 0.45f) / 0.33f));
+            }
+            // Casting, short kill feedback and the expiry warning have separate clocks.
+            float cast = state.Elapsed < 0.9f ? Mathf.Sin(state.Elapsed / 0.9f * Mathf.PI) : 0f;
+            opacity = Mathf.Max(cast, Mathf.Max(reward, warning));
+            outline.Step(opacity * 0.9f, opacity);
         }
+
+        internal void Hide()
+        {
+            rewardTime = RewardDuration;
+            rewardFrom = opacity = 0f;
+            outline.Step(0f, 0f);
+        }
+
+        internal void Destroy() { outline.Destroy(); }
     }
 }

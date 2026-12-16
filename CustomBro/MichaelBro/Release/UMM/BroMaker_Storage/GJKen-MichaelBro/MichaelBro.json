@@ -14,7 +14,7 @@
   "parameters": {
     "Avatar": "avatar.png",
     "SpecialIcons": "special.png",
-    "SpecialIconOffset": { "x": 16, "y": 0 },
+    "SpecialIconOffset": { "x": 3, "y": 0 },
     "SpecialIconSpacing": 5
   },
   "beforeAwake": { "originalSpecialAmmo": 3 },

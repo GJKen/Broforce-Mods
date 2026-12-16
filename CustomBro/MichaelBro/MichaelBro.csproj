@@ -21,6 +21,7 @@
     <Reference Include="Assembly-CSharp"><HintPath>$(BroforceManagedPath)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="BroMakerLib"><HintPath>$(BroMakerLibPath)</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityModManager"><HintPath>$(UnityModManagerPath)\UnityModManager.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(UnityModManagerPath)\0Harmony.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="RocketLib"><HintPath>$(RocketLibPath)</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(BroforceManagedPath)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(BroforceManagedPath)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
@@ -36,13 +37,18 @@
     <Compile Include="src\Character\MichaelBroCombat.cs" />
     <Compile Include="src\Character\MichaelBroKnockback.cs" />
     <Compile Include="src\Combat\KnifeCombat.cs" />
+    <Compile Include="src\Combat\KitchenKnife.cs" />
     <Compile Include="src\Combat\CollisionDamageTarget.cs" />
     <Compile Include="src\Animation\KnifeSwing.cs" />
     <Compile Include="src\Animation\MichaelBroAnimation.cs" />
     <Compile Include="src\Animation\MichaelBroArtwork.cs" />
     <Compile Include="src\Slaughter\MichaelBroSlaughter.cs" />
     <Compile Include="src\Slaughter\SlaughterState.cs" />
+    <Compile Include="src\Slaughter\SlaughterAudio.cs" />
     <Compile Include="src\Slaughter\Visuals\SlaughterVisual.cs" />
+    <Compile Include="src\Slaughter\Visuals\SlaughterSprite.cs" />
+    <Compile Include="src\Slaughter\Visuals\SlaughterMark.cs" />
+    <Compile Include="src\Slaughter\Visuals\SlaughterOutline.cs" />
     <None Include="_Mod\MichaelBro.json" />
     <None Include="_Mod\gz.michaelbro.mod.json" />
   </ItemGroup>

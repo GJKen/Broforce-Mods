@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Networking;
 using UnityEngine;
 
 namespace MichaelBroMod
@@ -54,12 +55,19 @@ namespace MichaelBroMod
             return left <= right && bottom <= top;
         }
 
+        internal static Bounds ContactBounds(MichaelBro owner, bool heavy)
+        {
+            return new Bounds(new Vector3(owner.X + owner.Direction * (heavy ? 12f : 9f), owner.Y + 8f, 0f),
+                new Vector3(heavy ? 24f : 20f, heavy ? 20f : 24f, 0f));
+        }
+
         internal static bool Strike(MichaelBro owner, int damage, bool heavy, HashSet<object> hits)
         {
             if (!owner.IsMine) return false;
             Vector2 origin = new Vector2(owner.X, owner.Y + 8f);
-            Vector2 center = origin + Vector2.right * owner.Direction * (heavy ? 12f : 9f);
-            float xr = heavy ? 12f : 10f, yr = heavy ? 10f : 12f;
+            Bounds contactBounds = ContactBounds(owner, heavy);
+            Vector2 center = contactBounds.center;
+            float xr = contactBounds.extents.x, yr = contactBounds.extents.y;
             List<Target> targets = new List<Target>();
             HashSet<Unit> routed = new HashSet<Unit>();
             foreach (Collider contact in Physics.OverlapSphere(new Vector3(center.x, center.y, 0f),
@@ -71,7 +79,8 @@ namespace MichaelBroMod
                 if (route == null) continue;
                 route.ExcludeBodies(routed);
                 Vector2 point;
-                if (route.UnitTarget == owner || !route.CanDamage(owner.playerNum, DamageType.Knifed) ||
+                if (route.UnitTarget == owner || (route.UnitTarget != null && route.UnitTarget.health <= 0) ||
+                    !route.CanDamage(owner.playerNum, DamageType.Knifed) ||
                     !Contact(contact.bounds, center, xr, yr, out point) ||
                     !Visible(origin, point, route.UnitTarget, route, null)) continue;
                 targets.Add(new Target { Unit = route.UnitTarget, Route = route, Point = point });
@@ -91,13 +100,13 @@ namespace MichaelBroMod
             targets.Sort(delegate(Target a, Target b) {
                 return (a.Point - origin).sqrMagnitude.CompareTo((b.Point - origin).sqrMagnitude);
             });
-            // At most one living body per strike, including later contact frames.
-            bool bodyHit = false;
-            foreach (object key in hits) if (key is Unit) bodyHit = true;
+            // Count unique unit keys across all receivers for this individual sweep.
+            int bodiesHit = 0;
+            foreach (object key in hits) if (key is Unit) bodiesHit++;
             bool hit = false;
             foreach (Target target in targets)
             {
-                if (CollisionDamageTarget.AlreadyHit(target.Key, hits) || (target.Unit != null && bodyHit)) continue;
+                if (CollisionDamageTarget.AlreadyHit(target.Key, hits) || (target.Unit != null && bodiesHit >= 3)) continue;
                 CollisionDamageTarget.Register(target.Key, hits);
                 float forceX = owner.Direction * (heavy ? 160f : 70f), forceY = heavy ? 180f : 60f;
                 if (target.Route != null)
@@ -106,11 +115,23 @@ namespace MichaelBroMod
                 else
                     Map.KnockAndDamageUnit(owner, target.Unit, damage, DamageType.Knifed, forceX, forceY,
                         owner.Direction, true, target.Point.x, target.Point.y, false);
-                if (target.Unit != null) bodyHit = true;
+                if (target.Unit != null)
+                {
+                    bodiesHit++;
+                    if (owner.Empowered) Launch(target.Unit, owner.Direction);
+                }
                 hit = true;
             }
             hit |= Scenery(owner, origin, center, heavy, hits);
             return hit;
+        }
+
+        internal static void Launch(Unit target, int direction)
+        {
+            if (target == null || target.IsHeavy()) return;
+            global::Networking.Networking.RPC<DamageType, float, float, bool>(PID.TargetAll,
+                new RpcSignature<DamageType, float, float, bool>(target.Knock),
+                DamageType.Knifed, direction * 320f, 180f, true, false);
         }
 
         private static bool Scenery(MichaelBro owner, Vector2 origin, Vector2 center, bool heavy, HashSet<object> hits)

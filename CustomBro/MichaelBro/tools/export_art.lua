@@ -15,6 +15,19 @@ local function exportAtlas(items,png,mapping,maxColumns,limit,expected)
   local draws,byPixels,actions,mappings,used={},{},{},{},{}
   for _,item in ipairs(items) do
     local sprite=open(item,32,32,item.frameCount or #item.cells)
+    if item.layers then
+      for _,layer in ipairs(sprite.layers) do
+        layer.isVisible=false
+        for _,name in ipairs(item.layers) do
+          if layer.name==name then layer.isVisible=true end
+        end
+      end
+    end
+    for _,name in ipairs(item.hideLayers or {}) do
+      for _,layer in ipairs(sprite.layers) do
+        if layer.name==name then layer.isVisible=false end
+      end
+    end
     local action={index=#actions+1,draws={}}
     actions[#actions+1]=action
     for index,cell in ipairs(item.cells) do
@@ -22,6 +35,11 @@ local function exportAtlas(items,png,mapping,maxColumns,limit,expected)
       used[cell]=true
       local frame=Image(32,32,ColorMode.RGB)
       frame:drawSprite(sprite,item.frames and item.frames[index] or index)
+      if item.offset then
+        local shifted=Image(32,32,ColorMode.RGB)
+        shifted:drawImage(frame,Point(item.offset[1],item.offset[2]))
+        frame=shifted
+      end
       for y=0,31 do for x=0,31 do
         if app.pixelColor.rgbaA(frame:getPixel(x,y))==0 then frame:drawPixel(x,y,0) end
       end end
@@ -78,7 +96,7 @@ local function exportAtlas(items,png,mapping,maxColumns,limit,expected)
 end
 
 exportAtlas(plan.body,'sprite-patch.png','sprite-parts.txt',24,512,251)
-exportAtlas(plan.gun,'gun-patch.png','gun-parts.txt',8,128,16)
+exportAtlas(plan.gun,'gun-patch.png','gun-parts.txt',16,128,77)
 
 for _,item in ipairs(plan.textures) do
   local sprite=open(item,item.width,item.height,item.frames)
@@ -91,4 +109,4 @@ for _,item in ipairs(plan.textures) do
   sheet:saveAs(app.fs.joinPath(output,item.output))
   sprite:close()
 end
-print('Exported shared body/knife mappings and four UI textures.')
+print('Exported shared body/knife mappings and five UI/effect textures.')

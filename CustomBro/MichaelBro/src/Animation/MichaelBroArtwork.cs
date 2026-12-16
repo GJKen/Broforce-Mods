@@ -9,6 +9,7 @@ namespace MichaelBroMod
     {
         private Material[] artwork;
         private static Texture2D sharedBody, sharedArms;
+        private static byte[] sharedBodyMask, sharedArmsMask;
 
         private void ApplyArtwork()
         {
@@ -16,28 +17,30 @@ namespace MichaelBroMod
             {
                 if (sharedBody == null)
                 {
-                    sharedBody = LoadAtlas(Info.path, "sprite", 512);
-                    sharedArms = LoadAtlas(Info.path, "gun", 128);
+                    sharedBody = LoadAtlas(Info.path, "sprite", 512, out sharedBodyMask);
+                    sharedArms = LoadAtlas(Info.path, "gun", 128, out sharedArmsMask);
                 }
-                artwork = new Material[] { new Material(GetComponent<Renderer>().sharedMaterial),
-                    new Material(materialArmless), new Material(gunSprite.meshRender.sharedMaterial) };
+                Material bodyMaterial = new Material(GetComponent<Renderer>().sharedMaterial);
+                artwork = new Material[] { bodyMaterial, new Material(gunSprite.meshRender.sharedMaterial) };
                 for (int i = 0; i < artwork.Length; i++)
                 {
-                    artwork[i].mainTexture = i < 2 ? sharedBody : sharedArms;
+                    artwork[i].mainTexture = i == 0 ? sharedBody : sharedArms;
                     artwork[i].SetColor("_TintColor", Color.gray);
                 }
             }
             materialNormal = artwork[0];
-            materialArmless = artwork[1];
+            // The vanilla armless shader hides _TintColor changes. Keep one
+            // coloured body material so InvulnerabilityFlash retains its renderer instance.
+            materialArmless = materialNormal;
             material = defaultMaterial = materialNormal;
-            gunMaterial = artwork[2];
+            gunMaterial = artwork[1];
             GetComponent<Renderer>().sharedMaterial = materialNormal;
             gunSprite.meshRender.sharedMaterial = gunMaterial;
             RefreshTexture(sprite);
             RefreshTexture(gunSprite);
         }
 
-        private static Texture2D LoadAtlas(string path, string name, int height)
+        private static Texture2D LoadAtlas(string path, string name, int height, out byte[] mask)
         {
             Texture2D patch = ReadTexture(ResourcesController.GetTexture(path, name + "-patch.png"));
             Color32[] source = patch.GetPixels32();
@@ -53,6 +56,8 @@ namespace MichaelBroMod
                         pixels, (y + row) * 1024 + x, 32);
             }
             UnityEngine.Object.Destroy(patch);
+            mask = new byte[pixels.Length];
+            for (int i = 0; i < pixels.Length; i++) mask[i] = pixels[i].a >= 128 ? (byte)1 : (byte)0;
             Texture2D texture = new Texture2D(1024, height, TextureFormat.RGBA32, false);
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
