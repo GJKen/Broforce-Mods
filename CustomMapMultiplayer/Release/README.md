@@ -21,7 +21,7 @@ Play Steam Workshop maps with friends in Broforce using the game's existing Stea
 
 Usually, leave the campaign name empty and the scene set to `Test Evan2`. Change these only when the map requires different settings. Selecting a map in the browser changes its Workshop ID; it does not change the campaign or scene fields.
 
-The mod does not automatically subscribe to Workshop maps. Steam and Broforce handle map downloads. If a missing-subscription notice appears, subscribe, finish the download, restart the game, and rejoin.
+The mod does not automatically subscribe to Workshop maps. Steam and Broforce handle map downloads. A missing-subscription notice lasts 10 seconds. Click it to open the host map's Workshop page in the Steam overlay and subscribe. The mod detects the subscription and automatically rejoins the same room. No manual rejoin or game restart is needed. The Steam in-game overlay must be enabled.
 
 ## Features
 
@@ -64,7 +64,7 @@ See the [FRP setup guide on GitHub (Chinese)](https://github.com/GJKen/Broforce-
 
 ## Current Status and Limitations
 
-Version **0.5.17** uses world protocol **35** and fixes boss-laser ground-impact bursts, beam visual timing, and eye-to-beam references. On 2026-12-06, the user confirmed that the red boss laser and ground-impact bursts worked in gameplay. Recent flesh regeneration and destruction effects, bone worm, boss fire rain, and fireball timing fixes remain. See the [issue record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes. Both peers need matching versions. Coverage does not include every character, skill, map mechanism, or long-session scenario; compatibility with custom characters is not guaranteed.
+Version **0.5.18** uses world protocol **35** and adds Workshop missing-map subscription recovery, Steam auto-rejoin, native map-load retries, and improved room-member notices. Steam two-peer verification and its limits are recorded in the [issue record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md). Version 0.5.17's boss-laser impact, visual timing, and eye-reference fixes remain; on 2026-12-06, the user confirmed the red laser and ground impacts worked in gameplay. Recent flesh regeneration and destruction effects, bone worm, boss fire rain, and fireball timing fixes remain. See the [issue record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes. Both peers need matching versions. Coverage does not include every character, skill, map mechanism, or long-session scenario; compatibility with custom characters is not guaranteed.
 
 ## Troubleshooting and Support
 

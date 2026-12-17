@@ -822,13 +822,14 @@ namespace CustomMapMultiplayer
             _hasRemovedOnlineServerPid = false;
         }
 
-        private static void JoinedLobbyPostfix(object[] __args)
+        private static void JoinedLobbyPostfix(object __instance, object[] __args)
         {
             try
             {
                 var room = __args != null && __args.Length > 0
                     ? __args[0] as RoomInfo
                     : null;
+                BindWorkshopSubscriptionJoinLayer((ConnectionLayer)__instance, room);
                 _joinLobbyCleanupIgnoreUntilUtc = DateTime.MinValue;
                 ResetStalePauseStateForWorkshopSession("ConnectionLayer.OnJoinedLobby");
                 TrySynchronizeClientWorkshopIdentity(true, "joined lobby");
@@ -1426,6 +1427,10 @@ namespace CustomMapMultiplayer
 
         private static void ResetWorkshopStateForNewSession(string trigger)
         {
+            _roomNoticeMembers = null;
+            _roomNoticePendingJoins.Clear();
+            _roomNoticeLayer = null;
+            _roomNoticePollAtUtc = DateTime.MinValue;
             var shouldClearInjectedGameState =
                 HasInjectedWorkshopRuntimeState() || HasValidWorkshopInjectionConfiguration();
             ClearWorkshopIdentityState();

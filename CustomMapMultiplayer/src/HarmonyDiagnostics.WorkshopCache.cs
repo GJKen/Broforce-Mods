@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Steamworks;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,9 +12,15 @@ namespace CustomMapMultiplayer
     {
         private const int WorkshopCacheFolderBufferSize = 4096;
         private const long WorkshopCacheMaxFileBytes = 512L * 1024L * 1024L;
+        private const double WorkshopLoadTimeoutSeconds = 120;
+        private const double WorkshopLoadRetrySeconds = 3;
 
         private static bool _workshopLoadRequestPending;
         private static ulong _workshopLoadRequestId;
+        private static ulong _workshopLoadRequestHandle;
+        private static DateTime _workshopLoadNextAttemptUtc;
+        private static FieldInfo _workshopLoadDetailsResultField;
+        private static FieldInfo _workshopLoadDownloadResultField;
 
         private static void PatchWorkshopLoadCache()
         {
@@ -26,56 +33,40 @@ namespace CustomMapMultiplayer
 
             var loadLevel = FindStaticMethod(steamControllerType, "LoadLevel", 1);
             var loadPrefix = GetPatchMethod("WorkshopSteamLoadLevelPrefix");
-            if (loadLevel == null || loadPrefix == null)
-            {
-                DiagnosticLog.Warning("Workshop cache patch skipped: SteamController.LoadLevel target not found.");
-                return;
-            }
-
-            try
-            {
-                _harmony.Patch(loadLevel, new HarmonyMethod(loadPrefix), null, null, null);
-                DiagnosticLog.Info("Workshop cache and duplicate-load guard enabled.");
-            }
-            catch (Exception exception)
-            {
-                DiagnosticLog.Warning("Workshop cache LoadLevel patch failed: " + exception);
-                return;
-            }
-
             var detailsMethod = FindStaticMethod(
                 steamControllerType,
                 "Cloud_CloudGetPublishedFileDetailsResult",
                 2);
             var detailsPrefix = GetPatchMethod("WorkshopPublishedFileDetailsPrefix");
-            if (detailsMethod != null && detailsPrefix != null)
-            {
-                try
-                {
-                    _harmony.Patch(detailsMethod, new HarmonyMethod(detailsPrefix), null, null, null);
-                    DiagnosticLog.Info("Legacy Workshop UGC cache probe enabled.");
-                }
-                catch (Exception exception)
-                {
-                    DiagnosticLog.Warning("Legacy Workshop UGC cache patch failed: " + exception);
-                }
-            }
-
+            var downloadMethod = FindStaticMethod(steamControllerType, "Cloud_CloudDownloadUGCResult", 2);
+            var downloadPrefix = GetPatchMethod("WorkshopDownloadResultPrefix");
             var completionMethod = FindStaticMethod(
                 steamControllerType,
                 "OnLevelLoadComplete",
                 1);
-            var completionPostfix = GetPatchMethod("WorkshopLevelLoadCompletePostfix");
-            if (completionMethod != null && completionPostfix != null)
+            var completionPrefix = GetPatchMethod("WorkshopLevelLoadCompletePrefix");
+            _workshopLoadDetailsResultField = AccessTools.Field(steamControllerType, "getPublishedFileDetailsCallResult");
+            _workshopLoadDownloadResultField = AccessTools.Field(steamControllerType, "downloadPublishedFileResult");
+            if (loadLevel == null || loadPrefix == null || detailsMethod == null || detailsPrefix == null ||
+                downloadMethod == null || downloadPrefix == null || completionMethod == null || completionPrefix == null ||
+                _workshopLoadDetailsResultField == null || _workshopLoadDownloadResultField == null)
             {
-                try
-                {
-                    _harmony.Patch(completionMethod, null, new HarmonyMethod(completionPostfix), null, null);
-                }
-                catch (Exception exception)
-                {
-                    DiagnosticLog.Warning("Workshop load completion cleanup patch failed: " + exception);
-                }
+                DiagnosticLog.Warning("Workshop load guard skipped: native loading methods or call results not found.");
+                return;
+            }
+
+            try
+            {
+                // Install completion handling before suppressing repeated requests.
+                _harmony.Patch(completionMethod, new HarmonyMethod(completionPrefix), null, null, null);
+                _harmony.Patch(detailsMethod, new HarmonyMethod(detailsPrefix), null, null, null);
+                _harmony.Patch(downloadMethod, new HarmonyMethod(downloadPrefix), null, null, null);
+                _harmony.Patch(loadLevel, new HarmonyMethod(loadPrefix), null, null, null);
+                DiagnosticLog.Info("Workshop native loading and duplicate-request guard enabled.");
+            }
+            catch (Exception exception)
+            {
+                DiagnosticLog.Warning("Workshop load guard patch failed: " + exception);
             }
         }
 
@@ -111,26 +102,26 @@ namespace CustomMapMultiplayer
                     return false;
                 }
 
-                // 联机 Workshop 必须保留原生房间确认和地图加载阶段，不能直接完成加载。
-                if (IsWorkshopOnlineSession())
+                ulong workshopId;
+                if (!IsWorkshopOnlineSession() || !TryGetPublishedFileId(__0, out workshopId) || workshopId == 0)
                 {
-                    ulong workshopId;
-                    if (TryGetPublishedFileId(__0, out workshopId) && workshopId != 0)
-                    {
-                        _workshopLoadRequestPending = true;
-                        _workshopLoadRequestId = workshopId;
-                    }
-                    else
-                    {
-                        ClearWorkshopLoadRequest();
-                    }
-
-                    DiagnosticLog.InfoFileOnly(
-                        "Preserved native SteamController.LoadLevel for online Workshop session; " +
-                        "native player confirmation and loading animation remain active.");
+                    ClearWorkshopLoadRequest();
                     return true;
                 }
 
+                var now = DateTime.UtcNow;
+                // Fader retries every frame. Keep the native CallResult registrations alive
+                // until completion or timeout instead of replacing them on every retry.
+                if (_workshopLoadRequestId == workshopId && now < _workshopLoadNextAttemptUtc)
+                    return false;
+
+                if (_workshopLoadRequestPending && _workshopLoadRequestId == workshopId)
+                    DiagnosticLog.Warning("Workshop load request timed out; retrying map " + workshopId + ".");
+                ClearWorkshopLoadRequest();
+                _workshopLoadRequestPending = true;
+                _workshopLoadRequestId = workshopId;
+                _workshopLoadNextAttemptUtc = now.AddSeconds(WorkshopLoadTimeoutSeconds);
+                DiagnosticLog.InfoFileOnly("Started native Workshop load request for map " + workshopId + ".");
                 return true;
             }
             catch (Exception exception)
@@ -141,19 +132,31 @@ namespace CustomMapMultiplayer
             }
         }
 
-        private static bool WorkshopPublishedFileDetailsPrefix(object __0, bool __1)
+        private static bool WorkshopPublishedFileDetailsPrefix(RemoteStorageGetPublishedFileDetailsResult_t __0, bool __1)
         {
             try
             {
                 if (_nativeMainMenuExitPending)
                 {
-                    ClearWorkshopLoadRequest();
+                    ResetWorkshopLoadRequestState();
                     DiagnosticLog.InfoFileOnly(
                         "Blocked stale Workshop UGC details callback after online Host departure.");
                     return false;
                 }
 
-                // UGC details must remain on the native path; never substitute a cached campaign here.
+                if (!_workshopLoadRequestPending)
+                    return _workshopLoadRequestId == 0;
+                if (__1 || __0.m_eResult != EResult.k_EResultOK)
+                {
+                    RetryWorkshopLoadRequest("details failed; ioFailure=" + __1 + "; result=" + __0.m_eResult);
+                    return false;
+                }
+                if (__0.m_nPublishedFileId.m_PublishedFileId != _workshopLoadRequestId)
+                    return false;
+
+                _workshopLoadRequestHandle = __0.m_hFile.m_UGCHandle;
+                _workshopLoadNextAttemptUtc = DateTime.UtcNow.AddSeconds(WorkshopLoadTimeoutSeconds);
+                // Preserve the native UGC download, campaign parsing and loading screen.
                 return true;
             }
             catch (Exception exception)
@@ -163,16 +166,65 @@ namespace CustomMapMultiplayer
             }
         }
 
-        private static void WorkshopLevelLoadCompletePostfix()
+        private static bool WorkshopDownloadResultPrefix(RemoteStorageDownloadUGCResult_t __0, bool __1)
         {
-            var workshopId = _workshopLoadRequestPending
-                ? _workshopLoadRequestId
-                : 0;
-            ClearWorkshopLoadRequest();
-            if (workshopId != 0)
+            if (_nativeMainMenuExitPending)
             {
-                Plugin.RecordWorkshopMapUsage(workshopId);
+                ResetWorkshopLoadRequestState();
+                return false;
             }
+            if (!_workshopLoadRequestPending)
+                return _workshopLoadRequestId == 0;
+            if (__1 || __0.m_eResult != EResult.k_EResultOK)
+            {
+                RetryWorkshopLoadRequest("download failed; ioFailure=" + __1 + "; result=" + __0.m_eResult);
+                return false;
+            }
+            return __0.m_hFile.m_UGCHandle == _workshopLoadRequestHandle;
+        }
+
+        private static void WorkshopLevelLoadCompletePrefix(Campaign __0)
+        {
+            if (!_workshopLoadRequestPending)
+                return;
+            if (__0 == null)
+            {
+                RetryWorkshopLoadRequest("campaign parsing returned null");
+                return;
+            }
+            var workshopId = _workshopLoadRequestId;
+            // This runs inside SteamAPI_RunCallbacks. The installed Steamworks SDK
+            // releases its call handle after the delegate returns. Do not unregister
+            // the executing callback here. Release only our managed request state.
+            ResetWorkshopLoadRequestState();
+            Plugin.RecordWorkshopMapUsage(workshopId);
+        }
+
+        private static void RetryWorkshopLoadRequest(string reason)
+        {
+            var workshopId = _workshopLoadRequestId;
+            ResetWorkshopLoadRequestState();
+            _workshopLoadRequestId = workshopId;
+            _workshopLoadNextAttemptUtc = DateTime.UtcNow.AddSeconds(WorkshopLoadRetrySeconds);
+            SteamController.downloadProgress = SteamController.DownloadProgress.Idle;
+            DiagnosticLog.Warning("Workshop map " + workshopId + " " + reason + "; retry in " + WorkshopLoadRetrySeconds + "s.");
+        }
+
+        private static void UpdateWorkshopLoadRequest()
+        {
+            if (_workshopLoadRequestId == 0 || DateTime.UtcNow < _workshopLoadNextAttemptUtc)
+                return;
+            if (_nativeMainMenuExitPending || !IsWorkshopOnlineSession() ||
+                GameState.Instance.customLevelID != _workshopLoadRequestId.ToString() ||
+                LevelSelectionController.currentCampaign != null)
+            {
+                ClearWorkshopLoadRequest();
+                return;
+            }
+
+            // Late joins can request a campaign without a Fader retry loop.
+            // Run retries from Update, after the Steam callback has returned.
+            SteamController.LoadLevel(new PublishedFileId_t(_workshopLoadRequestId));
         }
 
         internal static WorkshopMapLocalState GetWorkshopMapLocalState(object publishedFileId)
@@ -303,8 +355,22 @@ namespace CustomMapMultiplayer
 
         private static void ClearWorkshopLoadRequest()
         {
+            if (_workshopLoadRequestPending)
+            {
+                var details = _workshopLoadDetailsResultField.GetValue(null) as CallResult<RemoteStorageGetPublishedFileDetailsResult_t>;
+                var download = _workshopLoadDownloadResultField.GetValue(null) as CallResult<RemoteStorageDownloadUGCResult_t>;
+                if (details != null) details.Cancel();
+                if (download != null) download.Cancel();
+            }
+            ResetWorkshopLoadRequestState();
+        }
+
+        private static void ResetWorkshopLoadRequestState()
+        {
             _workshopLoadRequestPending = false;
             _workshopLoadRequestId = 0;
+            _workshopLoadRequestHandle = 0;
+            _workshopLoadNextAttemptUtc = DateTime.MinValue;
         }
     }
 }

@@ -182,7 +182,7 @@ namespace CustomMapMultiplayer
             }
 
             TrySynchronizeClientWorkshopIdentity(true, "late workshop join detection");
-            if (_workshopSubscriptionMissing)
+            if (_workshopJoinBlockedForMissingSubscription)
             {
                 return;
             }

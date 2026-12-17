@@ -71,6 +71,7 @@
 
   <ItemGroup>
     <Compile Include="src\Plugin.cs" />
+    <Compile Include="src\Plugin.Notices.cs" />
     <Compile Include="src\Plugin.Leaderboard.cs" />
     <Compile Include="src\WorkshopLeaderboard.cs" />
     <Compile Include="src\HarmonyDiagnostics.Leaderboard.cs" />
@@ -89,6 +90,8 @@
     <Compile Include="src\HarmonyDiagnostics.WorkshopSpawn.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorkshopLobby.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorkshopIdentity.cs" />
+    <Compile Include="src\HarmonyDiagnostics.WorkshopSync.cs" />
+    <Compile Include="src\HarmonyDiagnostics.WorkshopSteamRejoin.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorkshopCache.cs" />
     <Compile Include="src\WorkshopMapDirectory.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorkshopPickup.cs" />

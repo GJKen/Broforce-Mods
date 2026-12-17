@@ -335,6 +335,9 @@ namespace CustomMapMultiplayer
             PatchSwitchLevelTranspiler();
             PatchWorldMapEnterMissionTranspiler();
             PatchGameStateLoadLevelPrefix();
+            PatchMissingWorkshopObjectSynchronization();
+            PatchWorkshopSubscriptionRejoinCleanup();
+            PatchWorkshopSteamRejoin();
             WorkshopMapDirectory.PatchNativeWorkshopCampaignEntries(_harmony);
             PatchWorkshopLoadCache();
             PatchLateHeroResponseGuard();
@@ -536,6 +539,8 @@ namespace CustomMapMultiplayer
                         TraceCache.Clear();
                     }
                     ResetWorkshopStateForNewSession(__originalMethod.Name);
+                    if (__originalMethod.Name == "JoinLobby")
+                        RememberWorkshopSubscriptionJoin((ConnectionLayer)__instance, __args);
                 }
 
                 if (__originalMethod.DeclaringType != null &&
@@ -617,7 +622,10 @@ namespace CustomMapMultiplayer
         {
             ObserveOnlineHostRole();
             TrySynchronizeClientWorkshopIdentity(false, "periodic room check");
+            if (TryRejoinAfterWorkshopSubscription())
+                return;
             UpdateWorkshopMapSwitch();
+            UpdateWorkshopLoadRequest();
             UpdateRoomMemberNotices();
             var acidAuthorityStartedAt = PerformanceTelemetry.Begin();
             TryApplyWorkshopRemoteHeroAcid();

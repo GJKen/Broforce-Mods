@@ -19,6 +19,18 @@
 
 加入方采用地图身份后枚举 Steam 本机订阅列表。确认未订阅时按 UMM 语言显示带 Workshop ID 的提示，清除待执行的晚加入状态，并在早于 `GameModeController.LoadNextScene` 的 `LevelSelectionController.GotoNextCampaignScene` 入口阻止指向该房主地图的切换，同时保留 `GameState.LoadLevel` 后置保护；该前置拦截已通过双端实测确认不会进入 Workshop 加载动画。订阅状态无法读取时保持原生下载流程，不误报缺图。订阅或下载不会由 Mod 自动执行。
 
+晚加入直接收到房主场景状态时，缺图保护也覆盖 `GameModeController.LoadNextScene`、`LoadNextSceneFade` 和 `LoadSceneCore`，在应用状态前阻止该缺失地图的切换。缺图加入端同时暂停原生对象握手并拒绝预制体实例化 RPC，避免角色、直升机和 HUD 在菜单场景生成。房间连接保留。此补修已通过定向模拟，实机范围见[缺图问题记录](../issues/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md)。
+
+缺图通知单独显示 10 秒，按三行列出房主地图 ID、“点此订阅”和“订阅后自动重试，无需重启”。点击通知正文通过 `SteamFriends.ActivateGameOverlayToWebPage` 打开该房主地图的完整创意工坊 URL，不使用加入方保存的地图 ID。订阅操作由用户在 Steam 浮层中完成，关闭按钮只关闭通知。浮层未启用时显示说明，不改用外部浏览器。
+
+缺图期间每 5 秒重查本机 Steam 订阅列表，检测到订阅后在 `Update` 中自动重新加入原房间，不在订阅检测调用栈或收到的 RPC 中直接重入网络层。重入沿用原控制器、连接参数和失败回调，使用当前房间信息。Steam 复用原生 `JoinLobby` 清理，FRP 先正常离房以清理旧 PID 和收到的 RPC，再保留原传输连接重新加入。Steam 原生清理会替换连接实例，因此在 `ConnectionLayer.OnJoinedLobby` 成功回调中核对请求与返回的 `SteamGameInfo.Match`，将重入上下文绑定到实际接入该 Lobby 的实例。每次缺图恢复只消费一次重入请求，用户主动离房、换房、房主切图或本端成为房主时取消旧请求。
+
+订阅被检测到不代表文件已下载完成，新会话沿原生 Steam 下载和加载流程继续。旧会话的场景、握手和对象回放保持拦截到新加入流程清理状态，避免旧消息继续落到主菜单，无需用户手动重入或重启游戏。房间关闭、满员和连接失败仍使用原有处理，不持续重复发起重入。普通通知仍使用原来的 5 秒或 8 秒时长。最终构建的 Steam 双端定向实测通过：加入方恢复订阅后自动重入一次，双方进入同一战役、关卡和房间并各有本地角色。测试调用通知 `OnClick` 回调并用 Steam 接口恢复订阅，没有实际点击浮层网页中的订阅按钮；FRP 和长期反复加入仍未验，完整边界见[缺图问题记录](../issues/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md)。
+
+自动重入的同步调用期间，仅抑制被主动清理的旧连接实例发出的 `ConnectionLayer.OnGameDestroyed`。原生 `JoinScreen` 会用该事件安排返回主菜单的淡出，若事件发生在重入清理中，淡出可能在新房间加入成功后才完成，随后主菜单初始化又断开新连接。抑制范围由 `try/finally` 限定到本次同步清理，不延长到等待加入回调的阶段。普通退房、其它连接实例的事件及异常后的事件处理保持原生行为。
+
+Steam 快速重入时，房主可能保留尚未同步的旧成员登记，而加入方已清空自己的 PID。原生首次接触会跳过已登记账号，导致加入方一直等待 ID。房主收到当前 Lobby 的成员进入事件后，仅对仍在房间且双向对象握手均未完成的旧成员，调用原生 `GeneratePlayerID` 重发其原 PID、其它成员映射和房主 PID。已开始握手、已发送对象状态、其它 Lobby、离线及非 Workshop 路径保持原有处理。提取原生方法的定向回归和最新 Steam 双端订阅恢复样本均通过；FRP、更多加入方及长期边界未验，细节见[缺图问题记录](../issues/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md)。
+
 关闭注入时必须清理 `_injectedForSession`、`GameState.loadCustomCampaign`、`customLevelID`、`sceneToLoad`、Workshop Lobby 元数据及暂停/切关状态。统一入口为 `ClearInjectedWorkshopRuntimeState`，覆盖 UMM 关闭开关、停用/卸载 Mod 和 Steam `LeaveMatch`。热关闭不会主动切换当前场景；退出并重新创建官方房间后恢复原生选图。
 
 ## 联机加入提示
@@ -37,11 +49,11 @@ UMM 左侧的 `Workshop 地图配置` 页面同时支持手工 ID 和已订阅�
 
 Mod 不会替用户订阅或搜索社区。实际地图下载由 Broforce/Steam 原生接口处理；同房切图预检会请求读取已订阅地图的内容。`最近联机地图`只在 Workshop 地图完成加载后记录，不限制数量；旧版本按点击选择保存的历史会在设置迁移时清空一次。
 
-## Workshop 加载缓存
+## Workshop 原生地图加载
 
-`SteamController.LoadLevel` 在有效 Workshop 线上会话中会先检查 Steam 已安装的 Workshop 目录，并尝试读取目录内的本地战役文件；读取失败或内容不可用时，才继续原生 Steam UGC 下载流程。旧版 UGC 回调中的可读缓存也可以直接完成当前地图加载。
+有效 Workshop 线上会话通过原生 `SteamController.LoadLevel` 查询地图详情、下载 UGC 内容并解析战役，保留房间确认和加载画面。CMM 管理重复请求与失败状态，Steam 和 FRP Direct 共用这条内容加载路径。
 
-同一张地图已有加载请求时，后续重复请求会被抑制，直到加载完成或请求超时；离开房间、切换会话和关闭注入时会清理该请求状态，避免旧地图的加载回调影响后续官方地图流程。
+同一张地图已有请求时，加载画面的后续帧继续等待，保持当前原生回调注册。详情查询和下载各等待最多 120 秒，超时后取消旧回调再重试；详情、下载明确失败或战役解析为空时，记录阶段、Steam 错误码或 I/O 失败标记，间隔 3 秒后由 CMM 的 `Update` 再发起请求，无淡出重试循环的晚加入也能恢复。完成和失败回调只释放 CMM 的等待状态，正在执行的 Steam 回调由 SDK 在委托返回后释放，不在其内部调用 `CallResult.Cancel`。离开房间、切换会话、换图及关闭注入时清理请求和重试状态，取消尚未完成的旧回调。只有实际取得非空战役才记录最近地图。原有缺图订阅检测和自动重入保持不变，Steam CDN 超时仍可能增加下载耗时。
 
 ## 房主退出与 Host migration
 

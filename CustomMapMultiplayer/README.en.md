@@ -6,7 +6,7 @@ Makes it easier to play Workshop maps together in the Steam version of Broforce,
 
 <a id="current-status"></a>
 
-Version **0.5.17**, world protocol **35**. This release fixes boss-laser ground-impact bursts, beam visual timing, and eye-to-beam references. On 2026-12-06, the user confirmed that the red boss laser and ground-impact bursts worked in gameplay. Recent flesh regeneration and destruction effects, bone worm, boss fire rain, and fireball timing fixes remain; see the [issue record (Chinese)](issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes. Both peers need matching versions.
+Version **0.5.18**, world protocol **35**. This release adds Workshop missing-map subscription recovery, Steam auto-rejoin, native map-load retries, and improved room-member notices. Steam two-peer verification and its limits are recorded in the [missing Workshop map issue (Chinese)](issues/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md). Version 0.5.17's boss-laser impact, visual timing, and eye-reference fixes remain; on 2026-12-06, the user confirmed the red laser and ground impacts worked in gameplay. Recent flesh regeneration and destruction effects, bone worm, boss fire rain, and fireball timing fixes remain; see the [issue record (Chinese)](issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes. Both peers need matching versions.
 
 ## Main Features
 
@@ -30,7 +30,7 @@ Version **0.5.17**, world protocol **35**. This release fixes boss-laser ground-
    - The host can enter a numeric Workshop ID or click the subscribed-map selection button. The campaign name may be left blank; the default scene is `Test Evan2`. Change it when using another scene.
    - The map selection page supports title/ID search, all maps, recent multiplayer maps, starred maps, refresh, and favorites. In the starred filter, an `×` appears beside the tab when starred maps exist; it clears all stars without unsubscribing from Steam. Selecting a map changes only the Workshop ID, leaving campaign and scene names unchanged. Use the upper-right `X` to return to configuration.
    - Joining players do not need to enter the Workshop ID. The host's published map ID is adopted when joining, even if a different ID is saved locally.
-   - If a joining player has not subscribed to the host's map, a message appears at the top of the screen. Follow it to complete the subscription.
+   - If a joining player has not subscribed to the host's map, a clickable notice appears in the upper-right corner for 10 seconds. Click it to open the host map's page in the Steam overlay and subscribe. The mod detects the subscription and automatically rejoins the same room. No manual rejoin or game restart is needed. The Steam in-game overlay must be enabled.
    - The Mod does not subscribe or search the community. Broforce and Steam APIs handle downloads; switching maps in a room first reads the subscribed map's content. To return to official maps, disable Workshop injection and FRP Direct, leave the current room, and create a new official Arcade online lobby.
    - Configuration illustration:
 

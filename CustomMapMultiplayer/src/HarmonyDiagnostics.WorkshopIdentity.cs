@@ -18,12 +18,19 @@ namespace CustomMapMultiplayer
         private static string _sessionWorkshopId = string.Empty;
         private static string _sessionWorkshopScene = string.Empty;
         private static string _sessionWorkshopCampaign = string.Empty;
-        private static bool _workshopSubscriptionMissing;
+        // A rejected join stays blocked until rejoining, including after subscribing.
+        private static bool _workshopJoinBlockedForMissingSubscription;
         private static string _lastMissingWorkshopNotice;
         private static bool _missingWorkshopLoadBlockLogged;
         private static WorkshopSubscriptionStatus _workshopSubscriptionStatus;
         private static DateTime _workshopIdentityPollAtUtc;
         private static DateTime _workshopSubscriptionRetryAtUtc;
+        private static ConnectionLayer _workshopSubscriptionJoinLayer;
+        private static object[] _workshopSubscriptionJoinArguments;
+        private static bool _workshopSubscriptionRejoinPending;
+        // Synchronous cleanup survives the session reset inside JoinLobby and is
+        // always cleared by the caller's finally block.
+        private static ConnectionLayer _workshopSubscriptionCleanupLayer;
 
         private enum WorkshopSubscriptionStatus
         {
@@ -179,7 +186,8 @@ namespace CustomMapMultiplayer
                 _sessionWorkshopScene = scene;
                 _sessionWorkshopCampaign = campaign;
                 _workshopSubscriptionStatus = WorkshopSubscriptionStatus.Unknown;
-                _workshopSubscriptionMissing = false;
+                _workshopJoinBlockedForMissingSubscription = false;
+                _workshopSubscriptionRejoinPending = false;
                 _lastMissingWorkshopNotice = null;
                 _missingWorkshopLoadBlockLogged = false;
                 _workshopSubscriptionRetryAtUtc = DateTime.MinValue;
@@ -198,17 +206,22 @@ namespace CustomMapMultiplayer
                 }
             }
 
-            if (_workshopSubscriptionStatus != WorkshopSubscriptionStatus.Unknown ||
+            if (_workshopSubscriptionStatus == WorkshopSubscriptionStatus.Subscribed ||
                 now < _workshopSubscriptionRetryAtUtc)
             {
                 return;
             }
 
             _workshopSubscriptionRetryAtUtc = now.AddSeconds(WorkshopSubscriptionRetrySeconds);
-            _workshopSubscriptionStatus = GetWorkshopSubscriptionStatus(numericWorkshopId);
+            var subscriptionStatus = GetWorkshopSubscriptionStatus(numericWorkshopId);
+            if (subscriptionStatus == _workshopSubscriptionStatus)
+            {
+                return;
+            }
+            _workshopSubscriptionStatus = subscriptionStatus;
             if (_workshopSubscriptionStatus == WorkshopSubscriptionStatus.Missing)
             {
-                _workshopSubscriptionMissing = true;
+                _workshopJoinBlockedForMissingSubscription = true;
                 ClearLateJoinState();
                 ShowMissingWorkshopSubscriptionNotice(workshopId);
                 DiagnosticLog.Warning(
@@ -218,9 +231,83 @@ namespace CustomMapMultiplayer
             else if (_workshopSubscriptionStatus == WorkshopSubscriptionStatus.Subscribed)
             {
                 _lastMissingWorkshopNotice = null;
+                if (_workshopJoinBlockedForMissingSubscription)
+                {
+                    // Queue a fresh join for Update, outside Steam callbacks and RPCs.
+                    // Keep old object replay blocked until the join resets the session.
+                    _workshopSubscriptionRejoinPending = true;
+                    ShowMissingWorkshopSubscriptionNotice(workshopId);
+                }
                 DiagnosticLog.Info(
                     "Verified local Steam Workshop subscription for host map: id=" + workshopId + ".");
             }
+        }
+
+        private static void RememberWorkshopSubscriptionJoin(ConnectionLayer layer, object[] arguments)
+        {
+            _workshopSubscriptionJoinLayer = layer;
+            _workshopSubscriptionJoinArguments = (object[])arguments.Clone();
+        }
+
+        private static void PatchWorkshopSubscriptionRejoinCleanup()
+        {
+            var prefix = new HarmonyMethod(GetPatchMethod("WorkshopSubscriptionRejoinGameDestroyedPrefix"));
+            prefix.priority = Priority.First;
+            _harmony.Patch(AccessTools.Method(typeof(ConnectionLayer), "OnGameDestroyed", null, null),
+                prefix, null, null, null);
+        }
+
+        private static bool WorkshopSubscriptionRejoinGameDestroyedPrefix(ConnectionLayer __instance)
+        {
+            // JoinScreen handles this event by scheduling a fade to MainMenu.
+            // Only our deliberate departure from this layer is part of rejoining.
+            return !object.ReferenceEquals(__instance, _workshopSubscriptionCleanupLayer);
+        }
+
+        private static void BindWorkshopSubscriptionJoinLayer(ConnectionLayer layer, RoomInfo room)
+        {
+            var requested = _workshopSubscriptionJoinArguments == null ? null :
+                _workshopSubscriptionJoinArguments[0] as SteamLayer.SteamGameInfo;
+            var joined = room as SteamLayer.SteamGameInfo;
+            if (requested == null || joined == null || requested.Match != joined.Match)
+                return;
+
+            // Native JoinLobby disconnects the previous layer. Its Steam callback
+            // completes on a new SteamLayer.Instance for the same lobby.
+            _workshopSubscriptionJoinLayer = layer;
+        }
+
+        private static bool TryRejoinAfterWorkshopSubscription()
+        {
+            if (!_workshopSubscriptionRejoinPending)
+                return false;
+
+            _workshopSubscriptionRejoinPending = false;
+            var layer = _workshopSubscriptionJoinLayer;
+            if (!IsMissingWorkshopClientSession() ||
+                _workshopSubscriptionStatus != WorkshopSubscriptionStatus.Subscribed ||
+                !object.ReferenceEquals(layer, Connect.Layer) || layer.Room == null)
+                return false;
+
+            var room = layer.Room;
+            var arguments = _workshopSubscriptionJoinArguments;
+            var controllerId = (int)arguments[1];
+            DiagnosticLog.Info("Automatically rejoining the current room after Workshop subscription recovery.");
+
+            _workshopSubscriptionCleanupLayer = layer;
+            try
+            {
+                // Steam JoinLobby performs its native departure itself. FRP JoinLobby
+                // retains the transport, so explicitly leave to clear old PIDs and RPCs.
+                if (layer is FrpDirectLayer)
+                    layer.LeaveMatch(controllerId);
+                layer.JoinLobby(room, controllerId, arguments[2] as string, arguments[3] as Action);
+            }
+            finally
+            {
+                _workshopSubscriptionCleanupLayer = null;
+            }
+            return true;
         }
 
         private static WorkshopSubscriptionStatus GetWorkshopSubscriptionStatus(ulong workshopId)
@@ -358,7 +445,7 @@ namespace CustomMapMultiplayer
 
         private static bool IsMissingWorkshopClientSession()
         {
-            return _workshopSubscriptionMissing && !_sessionIsHost && IsOnline();
+            return _workshopJoinBlockedForMissingSubscription && !_sessionIsHost && IsOnline();
         }
 
         private static bool IsWorkshopMapTransitionEntry(MethodBase method)
@@ -404,13 +491,18 @@ namespace CustomMapMultiplayer
         private static void ShowMissingWorkshopSubscriptionNotice(string workshopId)
         {
             var preference = Plugin.Settings == null ? null : Plugin.Settings.SettingsLanguage;
-            var message = SettingsUiLocalization.Get(preference).WorkshopSubscriptionMissingNotice.Replace(
+            var text = SettingsUiLocalization.Get(preference);
+            var subscribed = _workshopSubscriptionStatus == WorkshopSubscriptionStatus.Subscribed;
+            var message = (subscribed ? text.WorkshopSubscriptionRecoveredNotice :
+                text.WorkshopSubscriptionMissingNotice).Replace(
                 "{id}",
                 workshopId ?? string.Empty);
             if (message == _lastMissingWorkshopNotice)
                 return;
             _lastMissingWorkshopNotice = message;
-            Plugin.ShowNotice(message, RocketLib.UI.NotificationSeverity.Error);
+            Plugin.ShowNotice(message, subscribed ? RocketLib.UI.NotificationSeverity.Info :
+                RocketLib.UI.NotificationSeverity.Error, subscribed ? 5f : 10f,
+                delegate { Plugin.OpenWorkshopMapPage(workshopId); });
         }
 
         private static void LogMissingWorkshopLoadBlocked(string source, string nextScene)
@@ -422,7 +514,9 @@ namespace CustomMapMultiplayer
 
             _missingWorkshopLoadBlockLogged = true;
             DiagnosticLog.Warning(
-                "Blocked Workshop map load because the host map is not subscribed locally: " +
+                (_workshopSubscriptionStatus == WorkshopSubscriptionStatus.Subscribed
+                    ? "Blocked stale Workshop synchronization until rejoining after subscription recovery: "
+                    : "Blocked Workshop map load because the host map is not subscribed locally: ") +
                 "id=" + GetConfiguredWorkshopId() + "; source=" + source +
                 "; nextScene=" + (nextScene ?? string.Empty) + ".");
         }
@@ -437,12 +531,15 @@ namespace CustomMapMultiplayer
             _sessionWorkshopId = string.Empty;
             _sessionWorkshopScene = string.Empty;
             _sessionWorkshopCampaign = string.Empty;
-            _workshopSubscriptionMissing = false;
+            _workshopJoinBlockedForMissingSubscription = false;
             _missingWorkshopLoadBlockLogged = false;
             _workshopSubscriptionStatus = WorkshopSubscriptionStatus.Unknown;
             _workshopIdentityPollAtUtc = DateTime.MinValue;
             _workshopSubscriptionRetryAtUtc = DateTime.MinValue;
             _lastMissingWorkshopNotice = null;
+            _workshopSubscriptionJoinLayer = null;
+            _workshopSubscriptionJoinArguments = null;
+            _workshopSubscriptionRejoinPending = false;
         }
     }
 }

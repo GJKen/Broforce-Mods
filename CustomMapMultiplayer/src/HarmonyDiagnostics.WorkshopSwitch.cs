@@ -352,7 +352,7 @@ namespace CustomMapMultiplayer
             _workshopMapSwitchLoading = true;
             _workshopMapSwitchIdentity = state.customLevelID;
             RememberWorkshopMapIdentity(state.customLevelID, state.sceneToLoad, state.campaignName);
-            _workshopSubscriptionMissing = false;
+            _workshopJoinBlockedForMissingSubscription = false;
             _workshopSubscriptionStatus = WorkshopSubscriptionStatus.Subscribed;
             ClearLateJoinState();
             ClearLifecycleState();

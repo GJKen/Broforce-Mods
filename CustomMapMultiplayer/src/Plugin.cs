@@ -115,16 +115,6 @@ namespace CustomMapMultiplayer
             return _behaviour != null && _behaviour.ShouldSkipLateHeroResponse(playerNum);
         }
 
-        internal static void ShowNotice(string message, NotificationSeverity severity)
-        {
-            if (severity == NotificationSeverity.Error)
-            {
-                message = "<color=#FF4D4D><b>" + message + "</b></color>";
-            }
-            Notification.Show(message, severity, severity == NotificationSeverity.Info ? 5f : 8f,
-                _modEntry.Info.DisplayName, null);
-        }
-
         internal static bool DrawSettingsToggle(bool value, string label, GUIStyle style)
         {
             var previousColor = GUI.color;
