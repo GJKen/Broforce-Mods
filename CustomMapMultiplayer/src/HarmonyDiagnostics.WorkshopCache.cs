@@ -21,6 +21,9 @@ namespace CustomMapMultiplayer
         private static DateTime _workshopLoadNextAttemptUtc;
         private static FieldInfo _workshopLoadDetailsResultField;
         private static FieldInfo _workshopLoadDownloadResultField;
+        private static MethodInfo _workshopLoadCompleteMethod;
+        private static MethodInfo _workshopSteamEnabledMethod;
+        private static byte[] _workshopLoadContent;
 
         private static void PatchWorkshopLoadCache()
         {
@@ -40,16 +43,20 @@ namespace CustomMapMultiplayer
             var detailsPrefix = GetPatchMethod("WorkshopPublishedFileDetailsPrefix");
             var downloadMethod = FindStaticMethod(steamControllerType, "Cloud_CloudDownloadUGCResult", 2);
             var downloadPrefix = GetPatchMethod("WorkshopDownloadResultPrefix");
+            var downloadTranspiler = GetPatchMethod("WorkshopDownloadReadTranspiler");
             var completionMethod = FindStaticMethod(
                 steamControllerType,
                 "OnLevelLoadComplete",
                 1);
             var completionPrefix = GetPatchMethod("WorkshopLevelLoadCompletePrefix");
+            _workshopLoadCompleteMethod = completionMethod;
+            _workshopSteamEnabledMethod = FindStaticMethod(steamControllerType, "IsSteamEnabled", 0);
             _workshopLoadDetailsResultField = AccessTools.Field(steamControllerType, "getPublishedFileDetailsCallResult");
             _workshopLoadDownloadResultField = AccessTools.Field(steamControllerType, "downloadPublishedFileResult");
             if (loadLevel == null || loadPrefix == null || detailsMethod == null || detailsPrefix == null ||
                 downloadMethod == null || downloadPrefix == null || completionMethod == null || completionPrefix == null ||
-                _workshopLoadDetailsResultField == null || _workshopLoadDownloadResultField == null)
+                _workshopLoadDetailsResultField == null || _workshopLoadDownloadResultField == null ||
+                downloadTranspiler == null || _workshopSteamEnabledMethod == null)
             {
                 DiagnosticLog.Warning("Workshop load guard skipped: native loading methods or call results not found.");
                 return;
@@ -60,7 +67,7 @@ namespace CustomMapMultiplayer
                 // Install completion handling before suppressing repeated requests.
                 _harmony.Patch(completionMethod, new HarmonyMethod(completionPrefix), null, null, null);
                 _harmony.Patch(detailsMethod, new HarmonyMethod(detailsPrefix), null, null, null);
-                _harmony.Patch(downloadMethod, new HarmonyMethod(downloadPrefix), null, null, null);
+                _harmony.Patch(downloadMethod, new HarmonyMethod(downloadPrefix), null, new HarmonyMethod(downloadTranspiler), null);
                 _harmony.Patch(loadLevel, new HarmonyMethod(loadPrefix), null, null, null);
                 DiagnosticLog.Info("Workshop native loading and duplicate-request guard enabled.");
             }
@@ -92,6 +99,7 @@ namespace CustomMapMultiplayer
 
         private static bool WorkshopSteamLoadLevelPrefix(object __0)
         {
+            var offline = false;
             try
             {
                 if (_nativeMainMenuExitPending)
@@ -121,11 +129,33 @@ namespace CustomMapMultiplayer
                 _workshopLoadRequestPending = true;
                 _workshopLoadRequestId = workshopId;
                 _workshopLoadNextAttemptUtc = now.AddSeconds(WorkshopLoadTimeoutSeconds);
+                offline = UseOfflineWorkshopContent();
+                if (offline)
+                {
+                    GameState.Instance.customLevelID = workshopId.ToString();
+                    Campaign campaign;
+                    if (!TryLoadOfflineWorkshopCampaign(workshopId, out campaign))
+                    {
+                        RetryWorkshopLoadRequest("offline content is missing or unreadable");
+                        return false;
+                    }
+
+                    SteamController.downloadProgress = SteamController.DownloadProgress.Idle;
+                    DiagnosticLog.Info("Loaded offline Workshop map " + workshopId +
+                        "; campaign=" + campaign.name + "; levels=" + campaign.Length + ".");
+                    _workshopLoadCompleteMethod.Invoke(null, new object[] { campaign });
+                    return false;
+                }
                 DiagnosticLog.InfoFileOnly("Started native Workshop load request for map " + workshopId + ".");
                 return true;
             }
             catch (Exception exception)
             {
+                if (offline)
+                {
+                    RetryWorkshopLoadRequest("offline completion failed: " + exception);
+                    return false;
+                }
                 DiagnosticLog.Warning("Workshop cache LoadLevel prefix failed; using original load: " + exception);
                 ClearWorkshopLoadRequest();
                 return true;
@@ -183,6 +213,100 @@ namespace CustomMapMultiplayer
             return __0.m_hFile.m_UGCHandle == _workshopLoadRequestHandle;
         }
 
+        private static IEnumerable<CodeInstruction> WorkshopDownloadReadTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var nativeRead = AccessTools.Method(typeof(SteamRemoteStorage), "UGCRead", new[]
+            {
+                typeof(UGCHandle_t), typeof(byte[]), typeof(int), typeof(uint), typeof(EUGCReadAction)
+            }, null);
+            var captureRead = GetPatchMethod("ReadWorkshopContent");
+            var result = new List<CodeInstruction>(instructions);
+            var replaced = 0;
+            foreach (var instruction in result)
+            {
+                if (!Equals(instruction.operand, nativeRead)) continue;
+                instruction.operand = captureRead;
+                replaced++;
+            }
+            if (replaced != 1) throw new InvalidOperationException("Expected one native Workshop UGCRead call.");
+            return result;
+        }
+
+        private static int ReadWorkshopContent(UGCHandle_t handle, byte[] content, int size, uint offset, EUGCReadAction action)
+        {
+            // Copy the original bytes before the native parser can mutate its input.
+            // Persist only after successful parsing; never serialize Campaign back.
+            var read = SteamRemoteStorage.UGCRead(handle, content, size, offset, action);
+            if (_workshopLoadRequestPending && handle.m_UGCHandle == _workshopLoadRequestHandle &&
+                offset == 0 && read == size && size == content.Length && size > 0 && size <= WorkshopCacheMaxFileBytes)
+                _workshopLoadContent = (byte[])content.Clone();
+            return read;
+        }
+
+        private static bool UseOfflineWorkshopContent()
+        {
+            if (!(Connect.Layer is FrpDirectLayer)) return false;
+            return !Convert.ToBoolean(_workshopSteamEnabledMethod.Invoke(null, null));
+        }
+
+        private static string GetOfflineWorkshopPath(ulong workshopId)
+        {
+            return Path.Combine(Path.Combine(Path.GetFullPath(FileIO.GetLevelsPath(false)),
+                "CustomMapMultiplayer"), workshopId.ToString() + ".bfg");
+        }
+
+        private static bool TryLoadOfflineWorkshopCampaign(ulong workshopId, out Campaign campaign)
+        {
+            campaign = null;
+            try
+            {
+                var path = GetOfflineWorkshopPath(workshopId);
+                var info = new FileInfo(path);
+                if (!info.Exists || info.Length <= 0 || info.Length > WorkshopCacheMaxFileBytes) return false;
+                campaign = FileIO.LoadCampaignBytes(File.ReadAllBytes(path), true, true);
+                return campaign != null && campaign.Length > 0;
+            }
+            catch (Exception exception)
+            {
+                DiagnosticLog.Warning("Offline Workshop map " + workshopId + " could not be read: " + exception.Message);
+                return false;
+            }
+        }
+
+        private static void SaveWorkshopContent(ulong workshopId, byte[] content)
+        {
+            if (content == null) return;
+            string pending = null;
+            try
+            {
+                var path = GetOfflineWorkshopPath(workshopId);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                // Keep a previously completed copy intact if writing is interrupted.
+                pending = path + ".tmp";
+                File.WriteAllBytes(pending, content);
+                if (File.Exists(path)) File.Replace(pending, path, null);
+                else File.Move(pending, path);
+                DiagnosticLog.Info("Saved native Workshop content for offline use: id=" + workshopId +
+                    "; bytes=" + content.Length + "; path=" + path + ".");
+            }
+            catch (Exception exception)
+            {
+                // A disk failure must not turn a successful native download into a failed load.
+                DiagnosticLog.Warning("Workshop content could not be saved for offline use: " + exception.Message);
+            }
+            finally
+            {
+                try
+                {
+                    if (pending != null && File.Exists(pending)) File.Delete(pending);
+                }
+                catch (Exception exception)
+                {
+                    DiagnosticLog.Warning("Workshop temporary content cleanup failed: " + exception.Message);
+                }
+            }
+        }
+
         private static void WorkshopLevelLoadCompletePrefix(Campaign __0)
         {
             if (!_workshopLoadRequestPending)
@@ -193,6 +317,7 @@ namespace CustomMapMultiplayer
                 return;
             }
             var workshopId = _workshopLoadRequestId;
+            if (__0.Length > 0) SaveWorkshopContent(workshopId, _workshopLoadContent);
             // This runs inside SteamAPI_RunCallbacks. The installed Steamworks SDK
             // releases its call handle after the delegate returns. Do not unregister
             // the executing callback here. Release only our managed request state.
@@ -229,6 +354,15 @@ namespace CustomMapMultiplayer
 
         internal static WorkshopMapLocalState GetWorkshopMapLocalState(object publishedFileId)
         {
+            ulong workshopId;
+            if (UseOfflineWorkshopContent() && TryGetPublishedFileId(publishedFileId, out workshopId) && workshopId != 0)
+            {
+                Campaign localCampaign;
+                return TryLoadOfflineWorkshopCampaign(workshopId, out localCampaign)
+                    ? WorkshopMapLocalState.InstalledReadable
+                    : (File.Exists(GetOfflineWorkshopPath(workshopId))
+                        ? WorkshopMapLocalState.CampaignUnreadable : WorkshopMapLocalState.NotInstalled);
+            }
             string folder;
             if (!TryGetInstalledWorkshopFolder(publishedFileId, out folder))
             {
@@ -370,6 +504,7 @@ namespace CustomMapMultiplayer
             _workshopLoadRequestPending = false;
             _workshopLoadRequestId = 0;
             _workshopLoadRequestHandle = 0;
+            _workshopLoadContent = null;
             _workshopLoadNextAttemptUtc = DateTime.MinValue;
         }
     }

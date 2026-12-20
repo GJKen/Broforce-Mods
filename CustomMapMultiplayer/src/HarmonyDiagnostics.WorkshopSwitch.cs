@@ -142,6 +142,12 @@ namespace CustomMapMultiplayer
                 ReportWorkshopMapSwitchReady(sequence, WorkshopMapSwitchResult.DetailsFailed);
                 return;
             }
+            if (UseOfflineWorkshopContent())
+            {
+                ReportWorkshopMapSwitchReady(sequence, TryLoadOfflineWorkshopCampaign(numericId, out _workshopMapSwitchCampaign)
+                    ? WorkshopMapSwitchResult.Ready : WorkshopMapSwitchResult.ReadFailed);
+                return;
+            }
             if (GetWorkshopSubscriptionStatus(numericId) == WorkshopSubscriptionStatus.Missing)
             {
                 ReportWorkshopMapSwitchReady(sequence, WorkshopMapSwitchResult.MissingSubscription);
