@@ -16,7 +16,7 @@
 - Host 以挑战、密码、协议版本、双方 `buildHash` 和机器 ID 完成 HMAC-SHA256 握手。协议 v4 提供房间、加入/离开、机器路由 `GameData` 和 RTT 快照；协议不匹配或认证失败会拒绝连接。
 - Host 使用原生 PID 分配与定向映射同步；客户端数据经 Host 中继，目标非 Host 的 RPC 不在 Host 重复执行。房间层按 `capacity - 1` 拒绝新加入，降额不移除既有成员或 PID。
 - Client 离开或断线只清理该机器的 PID；Host 离开会结束房间，不支持主机迁移。用户对照测试确认 FRP 房主退出后加入方直接返回主菜单，本 issue 的 Steam 黑屏不适用于 FRP。RTT 为各机器至 Host 的往返时间。
-- Workshop 内容仍从 Steam 下载，房间和 RPC 走 FRP；密码只保护握手，不加密后续 UDP。Client 每 5 秒心跳，正常情况下 60 秒无有效心跳才断开。
+- Steam 可用时 Workshop 内容由原生接口下载；Steam 不可用时，FRP Direct 可读取双方已准备好的同 ID 原始地图文件，详见 [离线内容前提](WORKSHOP.md#离线-frp-direct-地图内容)。房间和 RPC 走 FRP，不负责传输地图。密码只保护握手，不加密后续 UDP。Client 每 5 秒心跳，正常情况下 60 秒无有效心跳才断开。
 
 三机基础联机与静态 `1` 人房满员提示已实测；四机、`2` 至 `4` 人边界和动态容量仍待验收。FRP 不支持主机迁移。完整历史证据见 [FRP Direct 实施与验收记录](../issues/ISSUES-2026-08-24-FRP内网穿透联机方案.md)。
 

@@ -77,7 +77,11 @@ See [AFK behavior](docs/AFK.md).
 
 When official multiplayer has very high latency, FRP Direct is an alternative to consider.
 
-The host selects **Host** and joining players select **Client**. A working server-side UDP forward and the correct address, ports, and room password are required. Maps must still be subscribed to and downloaded through Steam.
+The host selects **Host** and joining players select **Client**, using a reachable host address, UDP port, and matching room password. LAN players can connect directly; public forwarding requires separate configuration.
+
+FRP Direct can load a prepared Workshop map with the Steam client closed. With Steam logged in, successfully load the target map once using this build. The mod saves its original content to `Levels/CustomMapMultiplayer/<WorkshopID>.bfg` under the game directory. Every machine needs the same readable file, obtained by loading it online or copying the same legitimately acquired map cache. Then launch through an offline entry that retains UMM and use FRP Direct. A subscription alone does not supply this file, and rooms do not transfer maps. Restore missing or damaged content before retrying. See [offline map loading (Chinese)](docs/WORKSHOP.md#离线-frp-direct-地图内容).
+
+Two-peer LAN testing covered hosting, late joining, matching maps and world epochs, and brief movement replication with Steam closed. Steam rooms, invitations, catalog queries, and leaderboards still require Steam. Public forwarding, offline map switching, and long sessions were not covered by this test.
 
 Joining players do not automatically connect to the saved server address on game startup. Open or refresh the room list, or click `↻` beside the address, to start connecting. After three consecutive failed attempts, an error notification appears and retries stop; refresh manually once the host is online. The `↻` button uses the address and password currently entered. For LAN play, the address can be left blank to discover the host through the room list.
 

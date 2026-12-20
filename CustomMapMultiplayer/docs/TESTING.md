@@ -44,6 +44,14 @@
 
 现场复用、退出、部署及清理遵循当前任务与适用的 `AGENTS.md`；确需重启时，确认游戏完全退出后至少等待 4 秒。
 
+## Steam 关闭时的 Workshop 直连验证
+
+先在 Steam 登录正常的游戏主菜单确认 `SteamUser.BLoggedOn()=true`，再实际加载一次目标图，确认原始内容已经保存到 `Levels/CustomMapMultiplayer/<WorkshopID>.bfg`。仅订阅或下载回调提交成功不算内容就绪；双方必须持有相同、可读的文件。缓存缺少或不可解析时停止该样本，不重复失败 UGC 请求。
+
+关闭游戏与 Steam，确认进程退出并至少等待 4 秒，再用保留 UMM 的离线入口启动。两端分别确认 `SteamAPI.IsSteamRunning()=false`、`SteamController.IsSteamEnabled()=false`，使用 FRP Direct 建房及加入。最终核对实际地图、关卡、同一 Host、相同非零世界 epoch、两端人数相同且至少为 2、各有本地玩家，并做一次有限移动同步观察。不要用房间 ready、单机入图或旧成功记录替代这些条件。
+
+本次定向结果及异常边界见 [Workshop 内容加载](WORKSHOP.md#离线-frp-direct-地图内容)。加载期反复重开导致的超时样本仍记为失败；场景加载计数异常的人工操作样本作废。不能直接修改加载、同步完成或 epoch 标记来满足验收。受控无敌、复活或角色切换须单独记录并在结束时恢复；默认关闭测试游戏。
+
 ## MCP 受控观测
 
 `Broforce_src/unity-inspector-mcp` 用于单次检查和持续复现观测。默认同时连接本次参与会话的房主与加入方；端点不可用时只报告实际错误，不扩展成端口或配置扫描。`Game process died` 需用同一端点 `ping`，必要时用 `game_state` 复核，不能单独作为退出或崩溃结论。

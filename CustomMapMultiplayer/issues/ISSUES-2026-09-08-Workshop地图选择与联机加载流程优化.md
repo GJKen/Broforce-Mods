@@ -65,7 +65,9 @@ UMM 的 `UI.DrawTab` 会在主窗口的 `GUILayout.BeginScrollView` 内调用 Mo
 
 ### 联机流程保护
 
-地图目录和选择页只能改变本地设置展示与 `WorkshopId`。不得用本地缓存战役替换原生 `SteamController.LoadLevel`，也不得提前调用 `OnLevelLoadComplete` 绕过原生加载阶段；Workshop 身份同步、Steam 下载、房主/加入方身份、房间创建/加入、主机迁移和其它联机 RPC 流程仍由原生或既有联机逻辑处理。加入方始终采用房主发布的 Workshop ID，本地保存的 ID 不能覆盖房主配置。
+地图目录和选择页只能改变本地设置展示与 `WorkshopId`。Steam 可用时，不得用缓存战役替换原生 `SteamController.LoadLevel`，也不得提前调用 `OnLevelLoadComplete` 绕过原生加载阶段；Workshop 身份同步、Steam 下载、房主/加入方身份、房间创建/加入、主机迁移和其它联机 RPC 流程仍由原生或既有联机逻辑处理。加入方始终采用房主发布的 Workshop ID，本地保存的 ID 不能覆盖房主配置。
+
+后续离线 FRP Direct 支持在 Steam 不可用时读取明确 ID 的已保存原始内容，再进入既有完成链；这项范围和真实双端验证见 [Workshop 指南](../docs/WORKSHOP.md#离线-frp-direct-地图内容)。下文 2026-09-09 的缓存精简保留为当时在线流程的历史结论，不能据此删除离线内容路径，也不能扩大为在线缓存替代下载。
 
 ### 本轮联机加载精简（2026-09-09）
 
