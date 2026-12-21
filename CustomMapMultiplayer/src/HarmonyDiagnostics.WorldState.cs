@@ -24,6 +24,7 @@ namespace CustomMapMultiplayer
         private static readonly List<WorldEntry> WorldUnits = new List<WorldEntry>();
         private static readonly List<WorldSnapshot> WorldMotionBatch = new List<WorldSnapshot>();
         private static readonly List<WorldSnapshot> WorldCriticalBatch = new List<WorldSnapshot>();
+        private static WorldSnapshot _worldCaptureScratch;
         private static readonly List<NID> WorldPendingApplied = new List<NID>();
         private static readonly HashSet<NID> WorldRemovedObjects = new HashSet<NID>();
         private static readonly FieldInfo WorldReviveSource = AccessTools.Field(typeof(TestVanDammeAnim), "reviveSource");
@@ -115,6 +116,46 @@ namespace CustomMapMultiplayer
             // Local clock anchors only; protocol 36 carries the full timer values.
             internal double CRUpdateClock, CRDownClock;
             internal bool CRClockReady;
+
+            internal void Reset()
+            {
+                Id = Parent = Pilot = ReviveSource = default(NID);
+                Type = null;
+                Revision = Life = Owner = Health = MaxHealth = Action = Facing = Turn = Unfold = Player = 0;
+                Input = 0;
+                X = Y = VX = VY = Scale = Rotation = LifeTime = GroundHeight = SentAt = 0f;
+                PacketTime = ProjectileRateX = ProjectileRateY = 0f;
+                Row = Column = PoseFrame = 0;
+                Flags = WorldFlags.None;
+                PoseBlastX = PoseBlastY = PoseScaleY = GibX = GibY = 0f;
+                GibType = default(DamageType);
+                PosePixel = DoodadPixel = default(Vector2);
+                PoseOffset = FleshSize = FleshCentre = default(Vector3);
+                Electrified = PoseGunActive = ParachuteActive = false;
+                BlindTime = ScaredTime = 0f;
+                BlindClock = ScaredClock = CRUpdateClock = CRDownClock = 0d;
+                BlindClockReady = ScaredClockReady = CRClockReady = false;
+                Mental = PickupType = ArmourDamage = FireDamage = ArmourKnocks = BurnDamage = 0;
+                PickupDelay = ShieldTime = BurnTime = BurnExplosion = 0f;
+                Invulnerable = BossDamaged = GunnerEjected = Oily = false;
+                DoodadVisual = DoodadColliders = DoodadMaterial = 0;
+                DoodadChildren = null;
+                StatusTime = StunTime = FrozenTime = PlasmaTime = ShockTime = AcidTime = InseminatedTime = InseminationTime = 0f;
+                PlasmaDamage = InseminationFrame = 0;
+                Acid = TearGas = false;
+                Inseminator = NID.NoID;
+                StatusMaterial = "";
+                StatusReceivedAt = 0f;
+                WormSetup = WormActive = RainingFire = FleshRegenerating = CRGetUpQuick = false;
+                WormProgress = WormCenterX = WormCurveY = WormRadius = WormMinimum = WormDisappear = 0f;
+                WormDirection = RainColumn = RainCentre = RainDirection = 0;
+                RainHeight = RainCounter = FleshDelay = FleshSideDelay = 0f;
+                FleshFrame = FleshDirection = FleshRow = FleshHidden = FleshGrowing = 0;
+                FleshEdges = 0;
+                FleshVisual = FleshRenderers = 0;
+                CRDeathCount = CRReviveCount = CRReviveHealth = 0;
+                CRReviveTime = CRDownTime = CRBonusHealth = 0f;
+            }
         }
 
         private struct WorldProjectileSample
@@ -640,16 +681,20 @@ namespace CustomMapMultiplayer
 
         private static WorldSnapshot CaptureWorldState(WorldEntry entry)
         {
+            return CaptureWorldState(entry, null);
+        }
+
+        private static WorldSnapshot CaptureWorldState(WorldEntry entry, WorldSnapshot state)
+        {
             var obj = entry.Object;
-            var state = new WorldSnapshot
-            {
-                Id = entry.Id, Type = obj.GetType().Name, Owner = obj.Owner.AsInt, Life = entry.Life,
-                SentAt = Time.unscaledTime,
-                X = obj.X, Y = obj.Y, VX = obj.xI, VY = obj.yI,
-                Scale = obj.transform.localScale.x, Rotation = obj.transform.eulerAngles.z,
-                Health = obj.health, MaxHealth = obj.maxHealth,
-                Parent = NID.NoID, Pilot = NID.NoID, ReviveSource = NID.NoID
-            };
+            if (state == null) state = new WorldSnapshot();
+            else state.Reset();
+            state.Id = entry.Id; state.Type = obj.GetType().Name; state.Owner = obj.Owner.AsInt; state.Life = entry.Life;
+            state.SentAt = Time.unscaledTime;
+            state.X = obj.X; state.Y = obj.Y; state.VX = obj.xI; state.VY = obj.yI;
+            state.Scale = obj.transform.localScale.x; state.Rotation = obj.transform.eulerAngles.z;
+            state.Health = obj.health; state.MaxHealth = obj.maxHealth;
+            state.Parent = state.Pilot = state.ReviveSource = NID.NoID;
             if (obj.destroyed) state.Flags |= WorldFlags.Destroyed;
             if (entry.Exploded) state.Flags |= WorldFlags.Exploded;
             if (obj.collapsed) state.Flags |= WorldFlags.Collapsed;
@@ -867,7 +912,9 @@ namespace CustomMapMultiplayer
                 var moving = obj is Unit || obj is BossSatanFloatingHead || obj is AlienFleshBlock || entry.Transient || obj is FallingBlock && ((Block)obj).disturbed ||
                     obj is Pickupable && obj.gameObject.activeInHierarchy;
                 entry.CheckAt = now + (moving ? WorldSendInterval : 0.5f);
-                var state = CaptureWorldState(entry);
+                var state = _worldCaptureScratch;
+                _worldCaptureScratch = null;
+                state = CaptureWorldState(entry, state);
                 var important = WorldCriticalChanged(entry.Last, state);
                 if (important || WorldMotionChanged(entry.Last, state) || moving && now - entry.SentAt >= 1f)
                 {
@@ -876,6 +923,7 @@ namespace CustomMapMultiplayer
                     entry.SentAt = now;
                     (important ? critical : motion).Add(state);
                 }
+                else _worldCaptureScratch = state;
                 entry.Dirty = false;
             }
             // Compact once instead of shifting the remaining list for every removed object.
@@ -1588,6 +1636,7 @@ namespace CustomMapMultiplayer
             WorldRegistrations.Clear(); WorldRetiredObjects.Clear();
             ClearWorldPersistentEffects();
             WorldMotionBatch.Clear(); WorldCriticalBatch.Clear();
+            _worldCaptureScratch = null;
             WorldRemovedObjects.Clear(); WorldPendingApplied.Clear(); WorldProjectileSpawns.Clear(); WorldPendingProjectiles.Clear();
             WorldWarlockEvents.Clear();
             WorldProjectileVisualRandomStates.Clear(); _worldProjectileEffectsDepth = 0;
