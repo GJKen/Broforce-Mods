@@ -97,6 +97,7 @@ namespace CustomMapMultiplayer
         {
             var tvd = unit as TestVanDammeAnim;
             age = Mathf.Max(age, WorldStatusAge(state));
+            ApplyWorldCR666(unit as DolphLundrenSoldier, state, age);
             if (tvd != null) ApplyWorldPersistentStatus(tvd, state, age);
             var mook = unit as Mook;
             if (mook == null) return;

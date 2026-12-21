@@ -16,7 +16,7 @@ namespace CustomMapMultiplayer
         private const float WorldRemoteCarSendInterval = 1f / 30f;
         private const float WorldRemoteCarBufferDelay = .1f;
         private const float WorldSpearSyncInterval = 1f / 60f;
-        private const int WorldProtocol = 35;
+        private const int WorldProtocol = 36;
         private const BindingFlags WorldFields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Dictionary<NID, WorldEntry> WorldEntries = new Dictionary<NID, WorldEntry>();
         private static readonly Dictionary<NID, WorldSnapshot> WorldPending = new Dictionary<NID, WorldSnapshot>();
@@ -107,6 +107,12 @@ namespace CustomMapMultiplayer
             internal ushort FleshVisual, FleshRenderers;
             internal float FleshDelay, FleshSideDelay;
             internal Vector3 FleshSize, FleshCentre;
+            internal int CRDeathCount, CRReviveCount, CRReviveHealth;
+            internal float CRReviveTime, CRDownTime, CRBonusHealth;
+            internal bool CRGetUpQuick;
+            // Local clock anchors only; protocol 36 carries the full timer values.
+            internal double CRUpdateClock, CRDownClock;
+            internal bool CRClockReady;
         }
 
         private struct WorldProjectileSample
@@ -132,6 +138,7 @@ namespace CustomMapMultiplayer
             internal Dictionary<int, int> DirectReceived;
             internal int DeathLife = -1;
             internal float SentAt, ReceivedAt, CheckAt;
+            internal double CRUpdateClock, CRDownClock;
             internal Vector2 LerpFrom;
             internal List<WorldRemoteCarSample> RemoteCarMotion;
             internal float RemoteCarClockOffset;
@@ -287,6 +294,14 @@ namespace CustomMapMultiplayer
             _harmony.CreateReversePatcher(typeof(TestVanDammeAnim).GetMethod("CreateGibEffects", WorldFields | BindingFlags.DeclaredOnly),
                 new HarmonyMethod(GetPatchMethod("WorldBaseGibEffects")))
                 .Patch(HarmonyReversePatchType.Original);
+            _harmony.CreateReversePatcher(typeof(Mook).GetMethod("Update", WorldFields | BindingFlags.DeclaredOnly),
+                new HarmonyMethod(GetPatchMethod("WorldBaseCR666Update")))
+                .Patch(HarmonyReversePatchType.Original);
+            // Respect a preceding zero-step/pause prefix before advancing native clocks.
+            var crUpdate = WorldPatch("WorldCR666UpdatePrefix");
+            crUpdate.priority = Priority.Last;
+            _harmony.Patch(typeof(DolphLundrenSoldier).GetMethod("Update", WorldFields | BindingFlags.DeclaredOnly),
+                crUpdate, WorldPatch("WorldCR666UpdatePostfix"), null, null);
             PatchWorldMethod(typeof(DogAI).GetMethod("IsAtActionGridpoint", WorldFields | BindingFlags.DeclaredOnly), null, "WorldDogArrivalPostfix");
             PatchWorldMethod(typeof(Registry).GetMethod("RegisterObject", BindingFlags.Public | BindingFlags.Static), null, "WorldRegisterPostfix");
             PatchWorldMethod(typeof(Registry).GetMethod("GetObject", BindingFlags.Public | BindingFlags.Static),
@@ -649,6 +664,7 @@ namespace CustomMapMultiplayer
             var tvd = obj as TestVanDammeAnim;
             if (tvd != null)
             {
+                CaptureWorldCR666(obj as DolphLundrenSoldier, entry, state);
                 state.Input = tvd.InputBits;
                 state.ParachuteActive = tvd.IsParachuteActive;
                 state.GroundHeight = tvd.groundHeight;
@@ -657,7 +673,7 @@ namespace CustomMapMultiplayer
                 state.ReviveSource = Registry.GetNID(WorldReviveSource.GetValue(tvd));
                 state.Electrified = HasWorldElectrifiedPose(tvd);
                 CaptureWorldPersistentStatus(tvd, state);
-                if ((state.Flags & WorldFlags.Dead) != 0 || state.Electrified || state.FrozenTime > 0f || state.Acid ||
+                if ((state.Flags & WorldFlags.Dead) != 0 || state.CRReviveTime > 0f || state.Electrified || state.FrozenTime > 0f || state.Acid ||
                     state.Inseminator != NID.NoID || entry.Last != null && entry.Last.Electrified)
                 {
                     if (entry.Sprite == null) entry.Sprite = (SpriteSM)WorldUnitSprite.GetValue(tvd);
@@ -727,6 +743,7 @@ namespace CustomMapMultiplayer
         {
             return a == null || a.Owner != b.Owner || a.Flags != b.Flags || a.Life != b.Life ||
                 a.Health != b.Health || a.MaxHealth != b.MaxHealth || a.Facing != b.Facing ||
+                WorldCR666Changed(a, b) ||
                 a.ArmourDamage != b.ArmourDamage || a.FireDamage != b.FireDamage || a.Invulnerable != b.Invulnerable || a.BossDamaged != b.BossDamaged ||
                 a.GunnerEjected != b.GunnerEjected || WorldDoodadChanged(a, b) || WorldHellCriticalChanged(a, b) || WorldFleshChanged(a, b) ||
                 WorldPersistentStatusChanged(a, b) ||
@@ -975,6 +992,11 @@ namespace CustomMapMultiplayer
                 w.Write(s.RainHeight); w.Write(s.RainCounter);
             }
             if (s.Type == "FireBall") { w.Write(s.ProjectileRateX); w.Write(s.ProjectileRateY); }
+            if (s.Type == "DolphLundrenSoldier")
+            {
+                w.Write(s.CRDeathCount); w.Write(s.CRReviveCount); w.Write(s.CRReviveHealth);
+                w.Write(s.CRReviveTime); w.Write(s.CRDownTime); w.Write(s.CRBonusHealth); w.Write(s.CRGetUpQuick);
+            }
             if (s.Type == "AlienFleshBlock")
             {
                 w.Write(s.FleshRegenerating); w.Write(s.FleshFrame); w.Write(s.FleshDirection); w.Write(s.FleshRow);
@@ -1035,6 +1057,11 @@ namespace CustomMapMultiplayer
                 s.RainHeight = r.ReadSingle(); s.RainCounter = r.ReadSingle();
             }
             if (s.Type == "FireBall") { s.ProjectileRateX = r.ReadSingle(); s.ProjectileRateY = r.ReadSingle(); }
+            if (s.Type == "DolphLundrenSoldier")
+            {
+                s.CRDeathCount = r.ReadInt32(); s.CRReviveCount = r.ReadInt32(); s.CRReviveHealth = r.ReadInt32();
+                s.CRReviveTime = r.ReadSingle(); s.CRDownTime = r.ReadSingle(); s.CRBonusHealth = r.ReadSingle(); s.CRGetUpQuick = r.ReadBoolean();
+            }
             if (s.Type == "AlienFleshBlock")
             {
                 s.FleshRegenerating = r.ReadBoolean(); s.FleshFrame = r.ReadByte(); s.FleshDirection = r.ReadByte(); s.FleshRow = r.ReadByte();
@@ -1298,9 +1325,14 @@ namespace CustomMapMultiplayer
                 }
                 else if ((state.Flags & WorldFlags.Dead) == 0 && unit.actionState == ActionState.Dead && tvd != null)
                 {
-                    var source = Registry.GetObject(state.ReviveSource) as TestVanDammeAnim;
-                    if (source == null) return false;
-                    tvd.Revive(state.Player, false, source);
+                    // GR666 gets up in its own Update, without a necromancer ReviveSource.
+                    // Its phase is restored by ApplyWorldStatus below.
+                    if (!(unit is DolphLundrenSoldier))
+                    {
+                        var source = Registry.GetObject(state.ReviveSource) as TestVanDammeAnim;
+                        if (source == null) return false;
+                        tvd.Revive(state.Player, false, source);
+                    }
                     entry.DeathLife = -1;
                 }
                 unit.actionState = (ActionState)state.Action;

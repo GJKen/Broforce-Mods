@@ -115,7 +115,19 @@ static class Fixture {
     Check(b.Revision==42&&stream.Position==stream.Length,"flesh extension preserves the following terminal state");
    }
   }
-  Console.WriteLine("PASS: 14 production state codec and reentrant RPC checks");
+  var cr666=new WorldSnapshot {Type="DolphLundrenSoldier",CRDeathCount=2,CRReviveCount=1,CRReviveHealth=150,
+   CRReviveTime=1.25f,CRDownTime=.5f,CRBonusHealth=75,CRGetUpQuick=true,Flags=WorldFlags.SpritePose,PoseFrame=3};
+  using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream)){
+   WriteWorldState(writer,cr666);WriteWorldState(writer,removed);writer.Flush();stream.Position=0;
+   using(var reader=new BinaryReader(stream)){
+    var a=ReadWorldState(reader);var b=ReadWorldState(reader);
+    Check(a.CRDeathCount==2&&a.CRReviveCount==1&&a.CRReviveHealth==150,"GR666 authoritative revive counters round-trip");
+    Check(a.CRReviveTime==1.25f&&a.CRDownTime==.5f&&a.CRBonusHealth==75&&a.CRGetUpQuick&&a.PoseFrame==3,
+     "GR666 timers, health buffer and get-up pose round-trip");
+    Check(b.Revision==42&&stream.Position==stream.Length,"GR666 extension preserves the following terminal state");
+   }
+  }
+  Console.WriteLine("PASS: 17 production state codec and reentrant RPC checks");
  }
 }
 '@

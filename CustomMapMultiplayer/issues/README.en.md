@@ -15,7 +15,7 @@ This directory contains issue Markdown files and bilingual indexes, with no subd
 
 | Document | Status | Reading notes |
 | --- | --- | --- |
-| [Online world object state alignment (Chinese)](ISSUES-2026-11-12-联机世界对象状态对齐.md) | Historic sync work remains in the original record; destroyed-NID lookup index restored and offline Harmony fixture passed | Full object-type and joining-player damage coverage remains unverified; no gameplay or FPS/GC validation was performed for this change. |
+| [Online world object state alignment (Chinese)](ISSUES-2026-11-12-联机世界对象状态对齐.md) | Destroyed-NID lookup and protocol 36 GR666 state restored; offline Harmony/codec fixtures passed | Full object-type and joining-player damage coverage remains unverified; protocol 36 is not deployed, with no gameplay or FPS/GC validation. |
 | [Projectile spawn messages flushed at frame end](ISSUES-2026-11-30-弹体生成消息帧末刷新.md) | Restored; 22 checks and two-peer sender-side comparison passed | Batch flush reduces extra queuing; this does not verify end-to-end display latency. |
 | [Muzzle flash follows actual firing (Chinese)](ISSUES-2026-11-30-枪口闪光与实际发射对应.md) | Fixed; controlled two-peer checks and user testing passed | Native hero projectiles, muzzle flashes, and Puffs; extra muzzle RPC removed, other world projectile synchronization retained. |
 | [Projectile spawn-to-motion continuity (Chinese)](ISSUES-2026-11-30-弹体出生与运动衔接.md) | Fixed; 126 checks and eight seconds of sustained fire in each direction passed; accepted after user testing | Shared spawn/state timeline and measured velocity; removed the lifetime clamp that caused terminal pauses. Other rendering modules excluded. |

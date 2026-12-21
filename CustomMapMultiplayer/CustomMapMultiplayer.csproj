@@ -113,6 +113,7 @@
     <Compile Include="src\HarmonyDiagnostics.WorldDoodads.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldRegistration.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldRegistry.cs" />
+    <Compile Include="src\HarmonyDiagnostics.WorldCR666.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldPersistentStatus.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldPersistentEffects.cs" />
     <Compile Include="src\HarmonyDiagnostics.WorldGrenadeEffects.cs" />
