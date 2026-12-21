@@ -18,7 +18,9 @@
 powershell -ExecutionPolicy Bypass -File .\BuildAndDeploy.ps1
 ```
 
-普通运行会在构建成功后自动查询本机及可达的 UNC 测试部署端，终止 `Broforce.exe` 和 `Broforce_beta.exe`，确认两端进程退出后再复制 DLL 和 `Info.json`，无需 AI、MCP 或手动关游戏。游戏未运行时直接部署；部署后保持关闭，不自动重启。远端机器名从 `TestDeployModPath` 的 UNC 路径读取，进程控制使用 Windows PowerShell 的 WMI 和当前 Windows 账户，要求该账户具备远端 WMI 查询及终止进程权限。查询失败、终止失败或十秒内未退出时，脚本报错并停止部署。
+普通运行会在构建成功后自动查询本机及可达的 UNC 测试部署端，终止 `Broforce.exe` 和 `Broforce_beta.exe`，确认两端进程退出并等待至少 4 秒后再复制 DLL 和 `Info.json`，无需 AI、MCP 或手动关游戏；部署后保持关闭，不自动重启。本机使用 `Get-Process` / `Stop-Process`，远端使用 Windows 自带的 `tasklist` / `taskkill`，不依赖 WMI PowerShell 接口。远端机器名从 `TestDeployModPath` 的 UNC 路径读取，默认使用当前 Windows 账户；需要指定远端进程控制凭据时，可传入 `-TestDeployCredential $credential`。查询失败、响应为空或格式无效、终止失败或十秒内未退出时，脚本报错并停止部署，不能把失败查询当作零进程。
+
+已有匹配当前源码、引用、配置和版本的 DLL 且只需部署时，可使用 `-Configuration Release -DeployOnly`。此模式重新计算构建标识并与 DLL 中的标识及程序集版本核对，不重新编译或打包；任一项不匹配时停止。ZIP 沿用先前构建产物，发布前仍须确认其中 DLL 与待部署 DLL 一致。远端可达性、进程退出复核、等待和复制检查均保留。
 
 仅生成项目安装包而不复制到本机或内网 UMM 目录时，使用：
 

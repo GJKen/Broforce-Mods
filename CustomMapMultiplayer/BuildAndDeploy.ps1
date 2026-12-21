@@ -1,7 +1,9 @@
 param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
-    [switch]$SkipDeploy
+    [switch]$SkipDeploy,
+    [switch]$DeployOnly,
+    [System.Management.Automation.PSCredential]$TestDeployCredential
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,6 +76,9 @@ $requiredPaths = @(
     (Join-Path $broforceManagedPath 'Assembly-CSharp-firstpass.dll')
 )
 foreach ($requiredPath in $requiredPaths) {
+    if ($DeployOnly -and $requiredPath -eq $compiler) {
+        continue
+    }
     if ([string]::IsNullOrWhiteSpace([string]$requiredPath) -or
         -not (Test-Path -LiteralPath $requiredPath)) {
         throw "Required build path does not exist: $requiredPath"
@@ -126,39 +131,93 @@ function Test-RemoteDeploymentTarget([string]$path) {
     return $true
 }
 
-function Stop-BroforceForDeployment([string]$path) {
-    $processQuery = @{
-        Class = 'Win32_Process'
-        Filter = "Name='Broforce_beta.exe' OR Name='Broforce.exe'"
+function Invoke-DeploymentTask([string]$command, [string]$computerName, [string[]]$taskArguments) {
+    $arguments = @()
+    if ($computerName) {
+        $arguments += @('/S', $computerName)
+        if ($TestDeployCredential) {
+            $arguments += @('/U', $TestDeployCredential.UserName,
+                '/P', $TestDeployCredential.GetNetworkCredential().Password)
+        }
     }
-    $computerName = $env:COMPUTERNAME
+    $arguments += $taskArguments
+    # ProcessStartInfo preserves an empty password argument on Windows PowerShell.
+    $quoted = foreach ($argument in $arguments) {
+        '"' + ([string]$argument -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
+    }
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = Join-Path $env:windir "System32\$command.exe"
+    $start.Arguments = $quoted -join ' '
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.WindowStyle = 'Hidden'
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $output = $process.StandardOutput.ReadToEnd()
+        $null = $process.StandardError.ReadToEnd()
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) {
+            # Do not echo arguments: they may contain configured credentials.
+            throw "$command failed on $($computerName) (exit $($process.ExitCode)); deployment stopped."
+        }
+        return $output
+    }
+    finally { $process.Dispose() }
+}
+
+function Get-DeploymentGameProcesses([string]$computerName) {
+    if (-not $computerName) {
+        return @(Get-Process | Where-Object { $_.ProcessName -in @('Broforce', 'Broforce_beta') } |
+            Select-Object @{Name='Name'; Expression={$_.ProcessName + '.exe'}},
+                @{Name='ProcessId'; Expression={$_.Id}})
+    }
+    $output = Invoke-DeploymentTask 'tasklist' $computerName @('/FO', 'CSV', '/NH')
+    if ([string]::IsNullOrWhiteSpace($output)) {
+        throw "Invalid tasklist response on $($computerName); deployment stopped."
+    }
+    if ($output.Trim() -eq 'INFO: No tasks are running which match the specified criteria.') {
+        return @()
+    }
+    $rows = @($output | ConvertFrom-Csv -Header Image, ProcessId, Session, SessionNumber, Memory)
+    if ($rows.Count -eq 0 -or @($rows | Where-Object {
+        $_.ProcessId -notmatch '^\d+$' -or [string]::IsNullOrWhiteSpace($_.Image)
+    }).Count -gt 0) {
+        throw "Invalid tasklist response on $($computerName); deployment stopped."
+    }
+    return @($rows | Where-Object { $_.Image -in @('Broforce.exe', 'Broforce_beta.exe') } |
+        Select-Object @{Name='Name'; Expression={$_.Image}}, ProcessId)
+}
+
+function Stop-BroforceForDeployment([string]$path) {
+    $computerName = $null
     if ($path -match '^\\\\(?<computerName>[^\\]+)\\') {
         $computerName = $Matches['computerName']
-        $processQuery.ComputerName = $computerName
     }
-
-    $gameProcesses = @(Get-WmiObject @processQuery)
+    $displayName = if ($computerName) { $computerName } else { $env:COMPUTERNAME }
+    $gameProcesses = @(Get-DeploymentGameProcesses $computerName)
     if ($gameProcesses.Count -eq 0) {
-        Write-Host "No Broforce process is running on $computerName."
+        Write-Host "No Broforce process is running on $displayName."
         return
     }
 
     foreach ($gameProcess in $gameProcesses) {
-        Write-Host "Stopping $($gameProcess.Name) (PID $($gameProcess.ProcessId)) on $computerName."
-        $termination = $gameProcess.Terminate()
-        if ($termination.ReturnValue -ne 0) {
-            throw "Failed to stop Broforce on ${computerName}: WMI returned $($termination.ReturnValue)."
+        Write-Host "Stopping $($gameProcess.Name) (PID $($gameProcess.ProcessId)) on $displayName."
+        if ($computerName) {
+            $null = Invoke-DeploymentTask 'taskkill' $computerName @('/PID', [string]$gameProcess.ProcessId, '/F', '/T')
         }
+        else { Stop-Process -Id $gameProcess.ProcessId -Force }
     }
 
     $exitDeadline = [DateTime]::UtcNow.AddSeconds(10)
-    while (@(Get-WmiObject @processQuery).Count -gt 0) {
+    while (@(Get-DeploymentGameProcesses $computerName).Count -gt 0) {
         if ([DateTime]::UtcNow -ge $exitDeadline) {
-            throw "Broforce is still running on $computerName; deployment stopped."
+            throw "Broforce is still running on $displayName; deployment stopped."
         }
         Start-Sleep -Milliseconds 200
     }
-    Write-Host "Broforce has exited on $computerName."
+    Write-Host "Broforce has exited on $displayName."
 }
 
 $manifestLines = New-Object System.Collections.Generic.List[string]
@@ -187,6 +246,17 @@ try {
         ForEach-Object { $_.ToString('x2') })
     Write-Host "Build hash: $buildHash"
 
+if ($DeployOnly) {
+    $existingAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($outputPath))
+    $existingBuildHash = $existingAssembly.GetType('CustomMapMultiplayer.BuildMetadata', $true).
+        GetProperty('BuildHash', [Reflection.BindingFlags]'Static,NonPublic').GetValue($null, $null)
+    if ($existingBuildHash -ne $buildHash -or
+        $existingAssembly.GetName().Version.ToString() -ne $assemblyVersion) {
+        throw 'Existing DLL does not match the current sources, references, configuration or version; build it first.'
+    }
+    Write-Host 'Reusing the existing DLL and package; compilation and packaging were skipped.'
+}
+else {
 $metadataSource = @"
 [assembly: System.Reflection.AssemblyVersion("$assemblyVersion")]
 [assembly: System.Reflection.AssemblyFileVersion("$assemblyVersion")]
@@ -249,6 +319,7 @@ $packageZipTempPath = Join-Path $releasePath (
 Compress-Archive -Path $archivePaths -DestinationPath $packageZipTempPath
 Move-Item -LiteralPath $packageZipTempPath -Destination $packageZipPath -Force
 Write-Host "Created package $packageZipPath"
+}
 
 $localModPath = Join-Path (Split-Path -Parent $unityModManagerPath) 'Mods\GJKen-CustomMapMultiplayer'
 Write-Host "Updated copyable package $outputPath"
@@ -266,6 +337,8 @@ else {
     foreach ($deploymentPath in $deploymentPaths) {
         Stop-BroforceForDeployment $deploymentPath
     }
+
+    Start-Sleep -Seconds 4
 
     foreach ($deploymentPath in $deploymentPaths) {
         New-Item -ItemType Directory -Force -Path $deploymentPath | Out-Null
