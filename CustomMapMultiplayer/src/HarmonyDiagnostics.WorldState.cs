@@ -1617,7 +1617,9 @@ namespace CustomMapMultiplayer
                 unit.health = state.Health;
                 unit.actionState = (ActionState)state.Action;
                 ApplyWorldStatus(unit, state, (now - entry.ReceivedAt) * Time.timeScale);
-                unit.transform.localScale = new Vector3(state.Scale, unit.transform.localScale.y, unit.transform.localScale.z);
+                var unitTransform = unit.transform;
+                var localScale = unitTransform.localScale;
+                unitTransform.localScale = new Vector3(state.Scale, localScale.y, localScale.z);
                 var tvd = unit as TestVanDammeAnim;
                 if (tvd != null) tvd.groundHeight = state.GroundHeight;
                 var tank = unit as Tank;
