@@ -77,6 +77,8 @@ namespace CustomMapMultiplayer
             internal Vector3 PoseOffset;
             internal bool Electrified, PoseGunActive, ParachuteActive;
             internal float BlindTime, ScaredTime;
+            internal double BlindClock, ScaredClock;
+            internal bool BlindClockReady, ScaredClockReady;
             internal int Mental;
             internal float PickupDelay;
             internal int PickupType;
@@ -140,6 +142,7 @@ namespace CustomMapMultiplayer
             internal float SentAt, ReceivedAt, CheckAt;
             internal double CRUpdateClock, CRDownClock;
             internal Vector2 LerpFrom;
+            internal double BlindClock, ScaredClock;
             internal List<WorldRemoteCarSample> RemoteCarMotion;
             internal float RemoteCarClockOffset;
             internal double RemoteCarPlaybackTime;
@@ -294,9 +297,12 @@ namespace CustomMapMultiplayer
             _harmony.CreateReversePatcher(typeof(TestVanDammeAnim).GetMethod("CreateGibEffects", WorldFields | BindingFlags.DeclaredOnly),
                 new HarmonyMethod(GetPatchMethod("WorldBaseGibEffects")))
                 .Patch(HarmonyReversePatchType.Original);
-            _harmony.CreateReversePatcher(typeof(Mook).GetMethod("Update", WorldFields | BindingFlags.DeclaredOnly),
-                new HarmonyMethod(GetPatchMethod("WorldBaseCR666Update")))
-                .Patch(HarmonyReversePatchType.Original);
+            var mookUpdate = typeof(Mook).GetMethod("Update", WorldFields | BindingFlags.DeclaredOnly);
+            PatchWorldMethod(mookUpdate, null, null, "WorldBlindCountdownTranspiler", null);
+            PatchWorldMethod(mookUpdate, null, null, "WorldScaredCountdownTranspiler", null);
+            // Keep the native Mook body for GR666 replicas, instrumenting its scared countdown too.
+            Harmony.ReversePatch(mookUpdate, new HarmonyMethod(GetPatchMethod("WorldBaseCR666Update")),
+                GetPatchMethod("WorldScaredCountdownTranspiler"));
             // Respect a preceding zero-step/pause prefix before advancing native clocks.
             var crUpdate = WorldPatch("WorldCR666UpdatePrefix");
             crUpdate.priority = Priority.Last;
@@ -695,7 +701,11 @@ namespace CustomMapMultiplayer
             if (mook != null)
             {
                 state.BlindTime = Mathf.Max(0f, mook.blindTime);
+                state.BlindClock = entry.BlindClock;
+                state.BlindClockReady = true;
                 state.ScaredTime = Mathf.Max(0f, (float)WorldScaredTime.GetValue(mook));
+                state.ScaredClock = entry.ScaredClock;
+                state.ScaredClockReady = true;
                 state.Mental = mook.enemyAI == null ? 0 : (int)mook.enemyAI.mentalState;
             }
             if (dog != null && dog.isMegaDog) state.Flags |= WorldFlags.Mega;
@@ -739,6 +749,22 @@ namespace CustomMapMultiplayer
             return state;
         }
 
+        private static bool WorldBlindChanged(WorldSnapshot a, WorldSnapshot b)
+        {
+            if ((a.BlindTime > 0f) != (b.BlindTime > 0f)) return true;
+            if (!a.BlindClockReady && !b.BlindClockReady) return false;
+            var expected = Mathf.Max(0f, a.BlindTime - (float)(b.BlindClock - a.BlindClock));
+            return Mathf.Abs(b.BlindTime - expected) > .002f;
+        }
+
+        private static bool WorldScaredChanged(WorldSnapshot a, WorldSnapshot b)
+        {
+            if ((a.ScaredTime > 0f) != (b.ScaredTime > 0f)) return true;
+            if (!a.ScaredClockReady && !b.ScaredClockReady) return false;
+            var expected = Mathf.Max(0f, a.ScaredTime - (float)(b.ScaredClock - a.ScaredClock));
+            return Mathf.Abs(b.ScaredTime - expected) > .002f;
+        }
+
         private static bool WorldCriticalChanged(WorldSnapshot a, WorldSnapshot b)
         {
             return a == null || a.Owner != b.Owner || a.Flags != b.Flags || a.Life != b.Life ||
@@ -750,7 +776,7 @@ namespace CustomMapMultiplayer
                 a.Electrified != b.Electrified || a.ParachuteActive != b.ParachuteActive ||
                 a.BurnDamage != b.BurnDamage || a.Oily != b.Oily || (a.BurnTime > 0f) != (b.BurnTime > 0f) ||
                 (a.BurnExplosion > 0f) != (b.BurnExplosion > 0f) ||
-                a.Mental != b.Mental || (a.BlindTime > 0f) != (b.BlindTime > 0f) || (a.ScaredTime > 0f) != (b.ScaredTime > 0f) ||
+                a.Mental != b.Mental || WorldBlindChanged(a, b) || WorldScaredChanged(a, b) ||
                 a.Parent != b.Parent || a.Pilot != b.Pilot || a.ReviveSource != b.ReviveSource || a.PickupType != b.PickupType;
         }
 
@@ -760,7 +786,7 @@ namespace CustomMapMultiplayer
                 a.VX != b.VX || a.VY != b.VY || a.Scale != b.Scale || a.Action != b.Action ||
                 a.Input != b.Input || a.Turn != b.Turn || a.Unfold != b.Unfold ||
                 a.Row != b.Row || a.Column != b.Column || Mathf.Abs(a.Rotation - b.Rotation) > 0.1f ||
-                a.GroundHeight != b.GroundHeight || a.BlindTime != b.BlindTime || a.ScaredTime != b.ScaredTime ||
+                a.GroundHeight != b.GroundHeight ||
                 a.BurnTime != b.BurnTime || a.BurnExplosion != b.BurnExplosion ||
                 a.PoseBlastX != b.PoseBlastX || a.PoseBlastY != b.PoseBlastY ||
                 a.PoseScaleY != b.PoseScaleY || a.PosePixel != b.PosePixel || a.PoseOffset != b.PoseOffset ||

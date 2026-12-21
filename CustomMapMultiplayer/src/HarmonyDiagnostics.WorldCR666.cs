@@ -85,7 +85,10 @@ namespace CustomMapMultiplayer
             }
             if (!IsWorldReplica(__instance)) return true;
             // Keep base animation/status updates; derived Update owns revival and AI decisions.
+            var blind = __instance.blindTime;
             WorldBaseCR666Update(__instance);
+            // The reverse patch bypasses Mook.Update's blind countdown transpiler.
+            __state.BlindClock += blind - __instance.blindTime;
             return false;
         }
 

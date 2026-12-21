@@ -14,7 +14,7 @@ static class AccessTools { public static FieldInfo Field(Type t,string n){return
 static class Mathf { public static float Max(float a,float b){return Math.Max(a,b);} public static float Abs(float a){return Math.Abs(a);} }
 static class Time { public static float deltaTime; }
 class Unit { public float t; public int health=150; public int Nid; public bool replica,world=true; }
-class Mook:Unit {}
+class Mook:Unit { public float blindTime; }
 class DolfLundgrenAI { public int reviveCount; }
 class DolphLundrenSoldier:Mook {
  public int deathCount,healthReviveAmount=150;public float deathDownTime,reviveTime,bonusHealth;public bool getUpQuick;
@@ -26,14 +26,14 @@ public static class CRFixture {
   public float CRDownTime,CRReviveTime,CRBonusHealth;public bool CRGetUpQuick,CRClockReady;
   public double CRUpdateClock,CRDownClock;
  }
- class WorldEntry { public double CRUpdateClock,CRDownClock; }
+ class WorldEntry { public double CRUpdateClock,CRDownClock,BlindClock; }
  static Dictionary<int,WorldEntry> WorldEntries=new Dictionary<int,WorldEntry>();
  static long _worldEpoch=1;static bool session=true;static int checks,baseCalls;
  static bool IsWorldSession(){return session;}
  static bool IsWorldObject(Unit b){return b.world;}
  static bool IsWorldReplica(Unit b){return _worldEpoch!=0&&session&&b.world&&b.replica;}
  static WorldEntry RegisterWorldObject(Unit b){WorldEntry e;if(!WorldEntries.TryGetValue(b.Nid,out e)){e=new WorldEntry();WorldEntries.Add(b.Nid,e);}return e;}
- static void WorldBaseCR666Update(Mook b){baseCalls++;b.t=Time.deltaTime;}
+ static void WorldBaseCR666Update(Mook b){baseCalls++;b.t=Time.deltaTime;if(b.health>0&&b.blindTime>0f)b.blindTime-=b.t;}
  __PRODUCTION__
  static void Check(bool v,string message){checks++;if(!v)throw new Exception(message);}
  static WorldSnapshot Capture(DolphLundrenSoldier b){var s=new WorldSnapshot{Health=b.health};CaptureWorldCR666(b,RegisterWorldObject(b),s);return s;}
@@ -80,6 +80,9 @@ public static class CRFixture {
   Check(Math.Abs(replica.bonusHealth-paused+.005f*150*.25f)<.001f,"resume/time scale integrates new steps only");
   received=new WorldSnapshot{Health=150,CRReviveTime=0,CRReviveHealth=150,CRBonusHealth=40};ApplyWorldCR666(replica,received,0);
   Check(replica.reviveTime==0&&replica.bonusHealth==40,"fresh baseline/recovery replaces anchors");
+  var blindReplica=new DolphLundrenSoldier{Nid=++id,replica=true,t=.01f,blindTime=1f};var blindEntry=RegisterWorldObject(blindReplica);
+  Time.deltaTime=.02f;WorldEntry blindState;Check(!WorldCR666UpdatePrefix(blindReplica,blindReplica.t,out blindState),"GR666 replica takes reverse Mook update");
+  Check(Math.Abs(blindReplica.blindTime-.98f)<.0001f&&Math.Abs(blindEntry.BlindClock-.02)<.0001,"reverse Mook update accounts the native blind step once");
   var untouched=entry.CRUpdateClock;session=false;WorldEntry ignored;Check(WorldCR666UpdatePrefix(replica,.1f,out ignored)&&ignored==null&&entry.CRUpdateClock==untouched,"offline path unchanged");session=true;
   Check(baseCalls>0,"replica base presentation retained");
   Console.WriteLine("PASS: "+checks+" GR666 native-clock, mutation and replica checks");

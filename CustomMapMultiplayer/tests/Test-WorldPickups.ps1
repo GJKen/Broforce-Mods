@@ -35,6 +35,8 @@ $declarations = @(
     Read-Declaration $worldSource 'private static bool IsWorldRpcObject('
     Read-Declaration $worldSource 'private enum WorldFlags'
     Read-Declaration $worldSource 'private sealed class WorldSnapshot'
+    Read-Declaration $worldSource 'private static bool WorldBlindChanged('
+    Read-Declaration $worldSource 'private static bool WorldScaredChanged('
     Read-Declaration $worldSource 'private static bool WorldCriticalChanged('
     Read-Declaration $doodadSource 'private static bool WorldDoodadChanged('
     Read-Declaration $registrationSource 'private static bool MatchesWorldTombstone('
@@ -104,6 +106,7 @@ namespace UnityEngine {
  public static class Time { public static float timeScale=1f, deltaTime=.02f, unscaledTime,time; }
  public static class Mathf {
   public static float Max(float a,float b) { return Math.Max(a,b); }
+  public static float Abs(float a) { return Math.Abs(a); }
   public static float Sign(float a) { return a<0?-1:1; }
   public static float Clamp(float v,float a,float b) { return Math.Max(a,Math.Min(b,v)); }
   public static float Clamp01(float v) { return Clamp(v,0,1); }
@@ -199,6 +202,7 @@ public static class AreaFactory {
  public static void DamageProjectile(int newPlayerNum) { CustomMapMultiplayer.HarmonyDiagnostics.ObserveArea(); }
 }
 public class Mook:TestVanDammeAnim { }
+public class HellLostSoul:Unit { public bool HasBeenCoveredInAcid() { return false; } }
 public class MookTrooper:Mook { }
 public class MookBigGuy:Mook { }
 public class MookDog:Mook { }
@@ -249,6 +253,7 @@ public class Block:BroforceObject {
  public void Damage() { }
  public int Ignitions; public void SetAlight_Local() { Ignitions++; }
 }
+public class AlienFleshBlock:Block { }
 public class DirtBlock:Block { public void ShowBrokenBackground() { backgroundMesh=new BlockPiece(); } }
 public class Projectile:BroforceObject { public int Hits,NewPlayer; public float Delay; public void Damage(int d,DamageType t,float vx,float vy,float delay,int player) { Hits++;Delay=delay;NewPlayer=player; } }
 public class Grenade:BroforceObject { }
@@ -963,6 +968,10 @@ namespace CustomMapMultiplayer {
    h.UnpatchAll(h.Id);RPCController.CurrentRPC=null;
   }
   private static BroforceObject ObservedArea;
+ private static bool WorldCR666Changed(WorldSnapshot a,WorldSnapshot b) { return false; }
+ private static bool WorldHellCriticalChanged(WorldSnapshot a,WorldSnapshot b) { return false; }
+ private static bool WorldFleshChanged(WorldSnapshot a,WorldSnapshot b) { return false; }
+ private static void WorldBaseFleshHitEffects(AlienFleshBlock block,float vx,float vy,float force) { }
   public static void ObserveArea() { ObservedArea=_worldDirectSource; }
   __PRODUCTION_DECLARATIONS__
  }

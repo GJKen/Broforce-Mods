@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using Networking;
 using UnityEngine;
@@ -101,10 +102,91 @@ namespace CustomMapMultiplayer
             if (tvd != null) ApplyWorldPersistentStatus(tvd, state, age);
             var mook = unit as Mook;
             if (mook == null) return;
-            mook.blindTime = Mathf.Max(0f, state.BlindTime - age);
-            if (age == 0f || state.ScaredTime > 0f)
-                WorldScaredTime.SetValue(mook, Mathf.Max(0f, state.ScaredTime - age));
+            ApplyWorldBlind(mook, state, age);
+            ApplyWorldScared(mook, state, age);
             if (mook.enemyAI != null) mook.enemyAI.mentalState = (MentalState)state.Mental;
+        }
+
+        private static IEnumerable<CodeInstruction> WorldBlindCountdownTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var codes = new List<CodeInstruction>(instructions);
+            var timer = AccessTools.Field(typeof(Mook), "blindTime");
+            var step = AccessTools.Field(typeof(Unit), "t");
+            var replaced = 0;
+            for (var i = 4; i < codes.Count; i++)
+            {
+                if (codes[i].opcode != OpCodes.Stfld || !timer.Equals(codes[i].operand) ||
+                    codes[i - 1].opcode != OpCodes.Sub || codes[i - 2].opcode != OpCodes.Ldfld ||
+                    !step.Equals(codes[i - 2].operand) || codes[i - 4].opcode != OpCodes.Ldfld ||
+                    !timer.Equals(codes[i - 4].operand)) continue;
+                codes[i].opcode = OpCodes.Call;
+                codes[i].operand = GetPatchMethod("SetWorldBlindCountdown");
+                replaced++;
+            }
+            if (replaced != 1) throw new InvalidOperationException("Mook native blind countdown pattern changed.");
+            return codes;
+        }
+
+        private static void SetWorldBlindCountdown(Mook mook, float remaining)
+        {
+            WorldEntry entry;
+            if (_worldEpoch != 0 && WorldEntries.TryGetValue(mook.Nid, out entry))
+                entry.BlindClock += mook.blindTime - remaining;
+            mook.blindTime = remaining;
+        }
+
+        private static void ApplyWorldBlind(Mook mook, WorldSnapshot state, float age)
+        {
+            var entry = WorldEntries[mook.Nid];
+            if (!state.BlindClockReady)
+            {
+                var transit = age * (Time.deltaTime > 0f ? (float)WorldCRStep.GetValue(mook) / Time.deltaTime : 0f);
+                state.BlindClock = entry.BlindClock - transit;
+                state.BlindClockReady = true;
+            }
+            mook.blindTime = Mathf.Max(0f, state.BlindTime -
+                (float)Math.Max(0d, entry.BlindClock - state.BlindClock));
+        }
+
+        private static IEnumerable<CodeInstruction> WorldScaredCountdownTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var codes = new List<CodeInstruction>(instructions);
+            var timer = AccessTools.Field(typeof(Mook), "scaredTime");
+            var step = AccessTools.Field(typeof(Unit), "t");
+            var replaced = 0;
+            for (var i = 4; i < codes.Count; i++)
+            {
+                if (codes[i].opcode != OpCodes.Stfld || !timer.Equals(codes[i].operand) ||
+                    codes[i - 1].opcode != OpCodes.Sub || codes[i - 2].opcode != OpCodes.Ldfld ||
+                    !step.Equals(codes[i - 2].operand) || codes[i - 4].opcode != OpCodes.Ldfld ||
+                    !timer.Equals(codes[i - 4].operand)) continue;
+                codes[i].opcode = OpCodes.Call;
+                codes[i].operand = GetPatchMethod("SetWorldScaredCountdown");
+                replaced++;
+            }
+            if (replaced != 1) throw new InvalidOperationException("Mook native scared countdown pattern changed.");
+            return codes;
+        }
+
+        private static void SetWorldScaredCountdown(Mook mook, float remaining)
+        {
+            WorldEntry entry;
+            if (_worldEpoch != 0 && WorldEntries.TryGetValue(mook.Nid, out entry))
+                entry.ScaredClock += (float)WorldScaredTime.GetValue(mook) - remaining;
+            WorldScaredTime.SetValue(mook, remaining);
+        }
+
+        private static void ApplyWorldScared(Mook mook, WorldSnapshot state, float age)
+        {
+            var entry = WorldEntries[mook.Nid];
+            if (!state.ScaredClockReady)
+            {
+                var transit = age * (Time.deltaTime > 0f ? (float)WorldCRStep.GetValue(mook) / Time.deltaTime : 0f);
+                state.ScaredClock = entry.ScaredClock - transit;
+                state.ScaredClockReady = true;
+            }
+            WorldScaredTime.SetValue(mook, Mathf.Max(0f, state.ScaredTime -
+                (float)Math.Max(0d, entry.ScaredClock - state.ScaredClock)));
         }
 
         private static bool WorldSuicideEffectsPrefix(BroforceObject __instance, out WorldDamageContext __state)
