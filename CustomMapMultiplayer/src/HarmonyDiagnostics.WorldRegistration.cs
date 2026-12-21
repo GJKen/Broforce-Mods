@@ -79,7 +79,7 @@ namespace CustomMapMultiplayer
                 if (net != null)
                 {
                     net.SyncDestroy = false; WorldRetiredObjects.Add(net);
-                    if (id != NID.NoID && !Registry.DestroyedMapObjects.Contains(id)) Registry.DestroyedMapObjects.Add(id);
+                    if (id != NID.NoID) RecordWorldDestroyedId(id);
                 }
                 if (id != NID.NoID)
                 {

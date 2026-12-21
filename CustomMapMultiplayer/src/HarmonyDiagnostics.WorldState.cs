@@ -289,6 +289,8 @@ namespace CustomMapMultiplayer
                 .Patch(HarmonyReversePatchType.Original);
             PatchWorldMethod(typeof(DogAI).GetMethod("IsAtActionGridpoint", WorldFields | BindingFlags.DeclaredOnly), null, "WorldDogArrivalPostfix");
             PatchWorldMethod(typeof(Registry).GetMethod("RegisterObject", BindingFlags.Public | BindingFlags.Static), null, "WorldRegisterPostfix");
+            PatchWorldMethod(typeof(Registry).GetMethod("GetObject", BindingFlags.Public | BindingFlags.Static),
+                null, null, "WorldRegistryLookupTranspiler", null);
             PatchWorldMethod(typeof(Registry).GetMethod("Reset", BindingFlags.Public | BindingFlags.Static), null, "ClearEntityFinalStateSynchronizationState");
             PatchWorldMethod(typeof(NetworkObject).GetMethod("OnDestroy", WorldFields), "WorldNetworkDestroyPrefix", null);
             PatchWorldMethod(typeof(NetworkObject).GetMethod("RunSync", WorldFields), "WorldNativeSyncPrefix", null);
@@ -1522,6 +1524,7 @@ namespace CustomMapMultiplayer
 
         private static void ClearEntityFinalStateSynchronizationState()
         {
+            ClearWorldRegistryLookup();
             WorldEntries.Clear(); WorldCandidates.Clear(); WorldUnits.Clear(); WorldPending.Clear();
             DemolitionHeldBombs.Clear(); _replayingDemolition = null;
             WorldRegistrations.Clear(); WorldRetiredObjects.Clear();
