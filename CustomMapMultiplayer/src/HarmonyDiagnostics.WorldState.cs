@@ -1157,7 +1157,8 @@ namespace CustomMapMultiplayer
                 {
                     WriteWorldState(writer, states[i]);
                     if (stream.Length < 1000 && i + 1 < states.Count) continue;
-                    var bytes = CompressWorldStates(stream.ToArray());
+                    // Compression consumes the valid buffer synchronously before this stream is reset.
+                    var bytes = CompressWorldStates(stream.GetBuffer(), (int)stream.Length);
                     if (reliable)
                         global::Networking.Networking.RPC<long, byte[]>(target,
                             new RpcSignature<long, byte[]>(ReceiveCompressedWorldStatesRPC), _worldEpoch, bytes, true);
@@ -1169,12 +1170,12 @@ namespace CustomMapMultiplayer
             }
         }
 
-        private static byte[] CompressWorldStates(byte[] bytes)
+        private static byte[] CompressWorldStates(byte[] bytes, int count)
         {
             using (var output = new MemoryStream())
             {
                 using (var compressor = new DeflateStream(output, CompressionMode.Compress, true))
-                    compressor.Write(bytes, 0, bytes.Length);
+                    compressor.Write(bytes, 0, count);
                 return output.ToArray();
             }
         }
