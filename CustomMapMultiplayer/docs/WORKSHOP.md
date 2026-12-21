@@ -53,6 +53,8 @@ Mod 不会替用户订阅或搜索社区。实际地图下载由 Broforce/Steam 
 
 有效 Workshop 线上会话通过原生 `SteamController.LoadLevel` 查询地图详情、下载 UGC 内容并解析战役，保留房间确认和加载画面。CMM 管理重复请求与失败状态，Steam 和 FRP Direct 共用这条内容加载路径。
 
+成功读取的原生 UGC 字节会按 Workshop ID 缓存于 `FileIO.GetLevelsPath(false)\CustomMapMultiplayer\<id>.bfg`。FRP Direct 且 Steam 不可用时，地图状态检查、房间加载和地图切换预检使用这份本地内容；首次缺少缓存时仍等待重试，不会伪装成已安装或已加载。缓存只在原生完整读取且战役加载成功后写入。
+
 同一张地图已有请求时，加载画面的后续帧继续等待，保持当前原生回调注册。详情查询和下载各等待最多 120 秒，超时后取消旧回调再重试；详情、下载明确失败或战役解析为空时，记录阶段、Steam 错误码或 I/O 失败标记，间隔 3 秒后由 CMM 的 `Update` 再发起请求，无淡出重试循环的晚加入也能恢复。完成和失败回调只释放 CMM 的等待状态，正在执行的 Steam 回调由 SDK 在委托返回后释放，不在其内部调用 `CallResult.Cancel`。离开房间、切换会话、换图及关闭注入时清理请求和重试状态，取消尚未完成的旧回调。只有实际取得非空战役才记录最近地图。原有缺图订阅检测和自动重入保持不变，Steam CDN 超时仍可能增加下载耗时。
 
 ## 房主退出与 Host migration

@@ -5,6 +5,9 @@ $sourceRoot = Join-Path (Split-Path -Parent $projectRoot) 'Broforce_src\Broforce
 [xml]$props = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $projectRoot 'LocalBroforcePath.props')
 $harmonyPath = Join-Path $props.Project.PropertyGroup.UnityModManagerPath '0Harmony.dll'
 $outputDirectory = Join-Path $projectRoot 'materials\workshop-subscription\test-load-requests'
+$cacheRoot = Join-Path $outputDirectory 'offline-cache'
+$previousCacheRoot = $env:CMM_WORKSHOP_CACHE_ROOT
+$env:CMM_WORKSHOP_CACHE_ROOT = $cacheRoot
 
 function Get-SteamLoadMethodText([string]$signature) {
     $source = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $sourceRoot 'SteamController.cs')
@@ -31,6 +34,7 @@ $nativeMethods = @(
 $fixture = @'
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -60,13 +64,27 @@ namespace Steamworks {
  }
  public static class SteamRemoteStorage {
   public static int DetailsRequests,DownloadRequests,Reads,NextCall;
+  public static byte[] ReadBytes=new byte[]{1,2,3,4};
   public static int GetPublishedFileDetails(PublishedFileId_t id,uint age) { DetailsRequests++;return ++NextCall; }
   public static int UGCDownload(UGCHandle_t file,uint priority) { DownloadRequests++;return ++NextCall; }
-  public static int UGCRead(UGCHandle_t file,byte[] bytes,int length,uint offset,EUGCReadAction action) { Reads++;return length; }
+  public static int UGCRead(UGCHandle_t file,byte[] bytes,int length,uint offset,EUGCReadAction action) {
+   Reads++;for(int i=0;i<length&&i<ReadBytes.Length;i++)bytes[i]=ReadBytes[i];return length;
+  }
  }
 }
-public class Campaign {}
-public static class FileIO { public static Campaign NextCampaign=new Campaign(); public static Campaign LoadCampaignBytes(byte[] bytes,bool a,bool b) { return NextCampaign; } }
+public class Campaign { public int Length=1; public string name="fixture"; }
+public class FrpDirectLayer {}
+public static class Connect { public static object Layer; }
+public static class FileIO {
+ public static Campaign NextCampaign=new Campaign();
+ public static bool MutateOnLoad;
+ public static string CacheRoot=Environment.GetEnvironmentVariable("CMM_WORKSHOP_CACHE_ROOT");
+ public static string GetLevelsPath(bool binary) { return CacheRoot; }
+ public static Campaign LoadCampaignBytes(byte[] bytes,bool a,bool b) {
+  if(MutateOnLoad && bytes.Length>0)bytes[0]=0;
+  return NextCampaign;
+ }
+}
 public class GameState { public static GameState Instance=new GameState(); public string customLevelID; }
 public static class LevelSelectionController { public static Campaign currentCampaign; public static void DmRotationLevelLoadComplete(Campaign campaign) {} }
 public static class SteamController {
@@ -76,6 +94,8 @@ public static class SteamController {
  public enum DownloadProgress { Idle,RetrieveDetails,Downloading }
  public static DownloadProgress downloadProgress;
  public static event Action<Campaign> LevelLoadCompleteEvent;
+ public static bool SteamEnabled=true;
+ public static bool IsSteamEnabled() { return SteamEnabled; }
  private static void Init() {
   if(getPublishedFileDetailsCallResult!=null)return;
   getPublishedFileDetailsCallResult=new CallResult<RemoteStorageGetPublishedFileDetailsResult_t>(Cloud_CloudGetPublishedFileDetailsResult);
@@ -105,6 +125,8 @@ namespace CustomMapMultiplayer {
   private static void Load(ulong id,int frames) { for(int i=0;i<frames;i++)SteamController.LoadLevel(new PublishedFileId_t(id)); }
   private static void Reset() {
    ClearWorkshopLoadRequest();SteamController.Reset();Online=true;_nativeMainMenuExitPending=false;
+   Connect.Layer=null;SteamController.SteamEnabled=true;
+   FileIO.MutateOnLoad=false;SteamRemoteStorage.ReadBytes=new byte[]{1,2,3,4};
    SteamRemoteStorage.DetailsRequests=SteamRemoteStorage.DownloadRequests=SteamRemoteStorage.Reads=0;
    FileIO.NextCampaign=new Campaign();LevelSelectionController.currentCampaign=null;Plugin.Used.Clear();DiagnosticLog.Warnings.Clear();
   }
@@ -123,6 +145,7 @@ namespace CustomMapMultiplayer {
    Reset();PatchWorkshopLoadCache();
    Check(Harmony.GetPatchInfo(AccessTools.Method(typeof(SteamController),"LoadLevel",null,null)).Prefixes.Count==1,"actual Harmony load prefix is installed");
    Check(Harmony.GetPatchInfo(AccessTools.Method(typeof(SteamController),"Cloud_CloudDownloadUGCResult",null,null)).Prefixes.Count==1,"actual Harmony download prefix is installed");
+   Check(Harmony.GetPatchInfo(AccessTools.Method(typeof(SteamController),"Cloud_CloudDownloadUGCResult",null,null)).Transpilers.Count==1,"actual UGCRead capture transpiler is installed");
    Load(10,5411);
    Check(SteamRemoteStorage.DetailsRequests==1 && SteamController.Details.Cancelled==0,"5411 repeated loading frames preserve one details request");
    Check(_workshopLoadNextAttemptUtc>DateTime.UtcNow.AddSeconds(119),"details request receives the 120 second timeout");
@@ -200,6 +223,32 @@ namespace CustomMapMultiplayer {
    Check(_workshopLoadRequestId==0 && SteamRemoteStorage.DetailsRequests==1,"Update never restarts a load after leaving the Workshop session");
    Reset();Load(10,1);Details(10,EResult.k_EResultTimeout,false);LevelSelectionController.currentCampaign=new Campaign();Expire();UpdateWorkshopLoadRequest();
    Check(_workshopLoadRequestId==0 && SteamRemoteStorage.DetailsRequests==1,"Update cancels a retry when the campaign is already available");
+   Reset();
+   var original=new byte[]{9,8,7,6};SteamRemoteStorage.ReadBytes=(byte[])original.Clone();FileIO.MutateOnLoad=true;
+   Load(700,1);Details(700,EResult.k_EResultOK,false);Download(700,EResult.k_EResultOK,false);
+   Check(!_workshopLoadRequestPending && Plugin.Used.Count==1 && Plugin.Used[0]==700,"native UGC download and successful campaign completion reach the cache hook");
+   var saved=File.ReadAllBytes(GetOfflineWorkshopPath(700));
+   Check(saved.Length==original.Length && saved[0]==9 && saved[1]==8 && saved[2]==7 && saved[3]==6,"cache retains original UGC bytes before parser mutation");
+   FileIO.NextCampaign=new Campaign();
+   Campaign parsed;
+   Check(TryLoadOfflineWorkshopCampaign(700,out parsed) && object.ReferenceEquals(parsed,FileIO.NextCampaign),"offline cache parses the saved campaign bytes");
+   Connect.Layer=new FrpDirectLayer();SteamController.SteamEnabled=false;
+   Check(GetWorkshopMapLocalState(new PublishedFileId_t(700))==WorkshopMapLocalState.InstalledReadable,"offline cache reports a readable local map");
+   FileIO.NextCampaign=null;
+   Check(GetWorkshopMapLocalState(new PublishedFileId_t(700))==WorkshopMapLocalState.CampaignUnreadable,"unreadable cached bytes retain an unreadable state");
+   FileIO.NextCampaign=new Campaign();Reset();Connect.Layer=new FrpDirectLayer();SteamController.SteamEnabled=false;
+   SteamController.LevelLoadCompleteEvent+=delegate(Campaign campaign) { LevelSelectionController.currentCampaign=campaign; };
+   Check(!WorkshopSteamLoadLevelPrefix(new PublishedFileId_t(700)) && !_workshopLoadRequestPending &&
+    LevelSelectionController.currentCampaign!=null && Plugin.Used.Count==1 && Plugin.Used[0]==700 &&
+    SteamRemoteStorage.DetailsRequests==0,"offline map load completes from cache without a Steam request");
+   Reset();SteamRemoteStorage.ReadBytes=new byte[]{5,4,3,2};FileIO.NextCampaign=null;
+   Load(702,1);Details(702,EResult.k_EResultOK,false);Download(702,EResult.k_EResultOK,false);
+   Check(!File.Exists(GetOfflineWorkshopPath(702)) && !_workshopLoadRequestPending &&
+    _workshopLoadRequestId==702,"failed native campaign parsing does not create a cache and retains its retry cooldown");
+   Reset();Connect.Layer=new FrpDirectLayer();SteamController.SteamEnabled=false;
+   Check(!WorkshopSteamLoadLevelPrefix(new PublishedFileId_t(701)) && !_workshopLoadRequestPending &&
+    _workshopLoadRequestId==701 && _workshopLoadNextAttemptUtc>DateTime.UtcNow.AddSeconds(2) &&
+    SteamRemoteStorage.DetailsRequests==0,"missing offline cache retries locally without entering the native download path");
    Reset();Console.WriteLine("Passed "+Checks+" Workshop load request checks.");
   }
  }
@@ -218,9 +267,24 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Workshop load fixture compilation failed.' }
     & $outputPath
     if ($LASTEXITCODE -ne 0) { throw 'Workshop load request regression failed.' }
+    $switchSource = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $projectRoot 'src\\HarmonyDiagnostics.WorkshopSwitch.cs')
+    $switchMethod = $switchSource.Substring($switchSource.IndexOf('private static void BeginWorkshopMapSwitchProbe('))
+    if ($switchMethod.IndexOf('UseOfflineWorkshopContent()', [StringComparison]::Ordinal) -lt 0 -or
+        $switchMethod.IndexOf('UseOfflineWorkshopContent()', [StringComparison]::Ordinal) -gt
+        $switchMethod.IndexOf('GetWorkshopSubscriptionStatus(numericId)', [StringComparison]::Ordinal)) {
+        throw 'Offline Workshop switch preflight does not bypass Steam subscription lookup.'
+    }
 }
 finally {
     Remove-Item -LiteralPath $fixturePath, $outputPath, $harmonyCopy -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $cacheRoot) {
+        $cacheFullPath = [IO.Path]::GetFullPath($cacheRoot)
+        $outputFullPath = [IO.Path]::GetFullPath($outputDirectory)
+        if ($cacheFullPath.StartsWith($outputFullPath, [StringComparison]::OrdinalIgnoreCase)) {
+            Remove-Item -LiteralPath $cacheFullPath -Recurse -Force
+        }
+    }
+    $env:CMM_WORKSHOP_CACHE_ROOT = $previousCacheRoot
     if (@(Get-ChildItem -Force -LiteralPath $outputDirectory).Count -eq 0) {
         Remove-Item -LiteralPath $outputDirectory
     }
