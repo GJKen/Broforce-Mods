@@ -145,7 +145,7 @@ namespace CustomMapMultiplayer
                 state.BlindClockReady = true;
             }
             mook.blindTime = Mathf.Max(0f, state.BlindTime -
-                (float)Math.Max(0d, entry.BlindClock - state.BlindClock));
+                (float)System.Math.Max(0d, entry.BlindClock - state.BlindClock));
         }
 
         private static IEnumerable<CodeInstruction> WorldScaredCountdownTranspiler(IEnumerable<CodeInstruction> instructions)
@@ -186,7 +186,7 @@ namespace CustomMapMultiplayer
                 state.ScaredClockReady = true;
             }
             WorldScaredTime.SetValue(mook, Mathf.Max(0f, state.ScaredTime -
-                (float)Math.Max(0d, entry.ScaredClock - state.ScaredClock)));
+                (float)System.Math.Max(0d, entry.ScaredClock - state.ScaredClock)));
         }
 
         private static bool WorldSuicideEffectsPrefix(BroforceObject __instance, out WorldDamageContext __state)

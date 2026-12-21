@@ -62,10 +62,10 @@ namespace CustomMapMultiplayer
                 state.CRDownClock = entry.CRDownClock - (state.Health <= 0 ? transit : 0f);
                 state.CRClockReady = true;
             }
-            var elapsed = (float)Math.Max(0d, entry.CRUpdateClock - state.CRUpdateClock);
+            var elapsed = (float)System.Math.Max(0d, entry.CRUpdateClock - state.CRUpdateClock);
             // Replica Update must never complete a local revive or choose another escape queue.
             WorldCRDeathCount.SetValue(body, state.CRDeathCount);
-            WorldCRDownTime.SetValue(body, state.CRDownTime + (float)Math.Max(0d, entry.CRDownClock - state.CRDownClock));
+            WorldCRDownTime.SetValue(body, state.CRDownTime + (float)System.Math.Max(0d, entry.CRDownClock - state.CRDownClock));
             WorldCRReviveTime.SetValue(body, state.CRReviveTime > 0f ?
                 Mathf.Max(.001f, state.CRReviveTime - elapsed * (state.CRGetUpQuick ? 2.5f : 1f)) : state.CRReviveTime);
             WorldCRBonusHealth.SetValue(body, state.CRBonusHealth - elapsed * state.CRReviveHealth * .25f);
