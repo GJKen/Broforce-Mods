@@ -44,6 +44,8 @@ namespace CustomMapMultiplayer
 
         private static bool WorldStatusPrefix(Unit __instance, MethodBase __originalMethod, object[] __args)
         {
+            if (_worldEpoch != 0 && IsWorldSession() && _worldApplying == 0 &&
+                __originalMethod.Name == "Blind" && __instance is Mook && __instance.health <= 0) return false;
             if (_worldEpoch == 0 || !IsWorldSession() || !IsWorldObject(__instance) || _worldApplying != 0) return true;
             if (__instance.IsMine) return true;
             // Native replica AI also calls Panic. Only an owning hero may initiate a new remote status.
