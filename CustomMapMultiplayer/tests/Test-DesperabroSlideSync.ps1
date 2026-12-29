@@ -49,11 +49,11 @@ namespace Networking {
  public struct PID {public int AsInt;public PID(int v){AsInt=v;}public static PID TargetServer=new PID(0),ServerID=new PID(6),MyID=new PID(7),TargetOthers=new PID(-1);public static bool operator==(PID a,PID b){return a.AsInt==b.AsInt;}public static bool operator!=(PID a,PID b){return !(a==b);}public override bool Equals(object o){return o is PID&&this==(PID)o;}public override int GetHashCode(){return AsInt;}}
  public struct NID {public SID Sid;public PID OwnerID;public uint GameObjectID;public ushort ComponentID;public static NID NoID;public NID(SID s,PID p,uint g,ushort c){Sid=s;OwnerID=p;GameObjectID=g;ComponentID=c;}public static bool operator==(NID a,NID b){return a.Sid==b.Sid&&a.OwnerID==b.OwnerID&&a.GameObjectID==b.GameObjectID&&a.ComponentID==b.ComponentID;}public static bool operator!=(NID a,NID b){return !(a==b);}public override bool Equals(object o){return o is NID&&this==(NID)o;}public override int GetHashCode(){return (int)GameObjectID;}}
  public class RpcSignature<A,B> {public Action<A,B> Method;public RpcSignature(Action<A,B> method){Method=method;}}
- public class Packet {public string Method;public byte[] Bytes;public bool Reliable;public long Epoch;}
+ public class Packet {public string Method;public byte[] Bytes;public bool Reliable,Immediate;public long Epoch;}
  public static class Networking {
   public static List<Packet> Packets=new List<Packet>();
-  public static void RPC<A,B>(PID target,RpcSignature<A,B> signature,A a,B b,bool immediate){Packets.Add(new Packet{Method=signature.Method.Method.Name,Epoch=(long)(object)a,Bytes=(byte[])(object)b,Reliable=true});}
-  public static void UnreliableRPC<A,B>(PID target,bool a,bool b,RpcSignature<A,B> signature,A c,B d){Packets.Add(new Packet{Method=signature.Method.Method.Name,Epoch=(long)(object)c,Bytes=(byte[])(object)d,Reliable=false});}
+  public static void RPC<A,B>(PID target,RpcSignature<A,B> signature,A a,B b,bool immediate){Packets.Add(new Packet{Method=signature.Method.Method.Name,Epoch=(long)(object)a,Bytes=(byte[])(object)b,Reliable=true,Immediate=immediate});}
+  public static void UnreliableRPC<A,B>(PID target,bool a,bool b,RpcSignature<A,B> signature,A c,B d){Packets.Add(new Packet{Method=signature.Method.Method.Name,Epoch=(long)(object)c,Bytes=(byte[])(object)d,Reliable=false,Immediate=a});}
  }
 }
 public class AllowedRPC:Attribute {}
@@ -142,13 +142,13 @@ namespace CustomMapMultiplayer {
    Reset();h=Hero(true);var replica=Bullet(false,-400);bool result=true;
    DesperabroDeflectPrefix(h,1,8,106,110,200,true,ref result);
    Check(!result&&replica.xI==-400&&replica.playerNum==-1&&EffectsController.Calls==1,"client predicts one visual effect without mutating a non-owned bullet");
-   var pulse=Last("ReceiveDesperabroDeflectionRPC");Check(!pulse.Reliable,"bounded active scan uses existing unreliable transport");
+   var pulse=Last("ReceiveDesperabroDeflectionRPC");Check(!pulse.Reliable&&pulse.Immediate,"bounded active scan uses immediate unreliable transport");Check(_worldHitMessagesPending,"deflection request flushes with same-frame world messages");
    h.IsMine=false;replica.IsMine=true;Sender(7);ReceiveDesperabroDeflectionRPC(100,pulse.Bytes);
    Check(replica.xI==400&&replica.playerNum==1&&replica.firedBy==h,"projectile authority reverses registered bullet with empty Map.projectiles");
    Check(replica.damage==5&&replica.damageInternal==5&&replica.life==1&&replica.giveDeflectAchievementOnMookKill,"native damage, life and achievement changes retained");
    Check(SentStates.Count==1&&SentStates[0].ProjectileRedirected&&SentStates[0].ProjectileFiredBy==h.Nid,"confirmed redirect is captured for state and late-join baselines");
    Check(EffectsController.Calls==2,"authority creates its own effect while the client prediction remains local");
-   var effect=Last("ReceiveDesperabroDeflectEffectRPC");Check(effect.Reliable,"large effect delivered reliably");
+   var effect=Last("ReceiveDesperabroDeflectEffectRPC");Check(effect.Reliable&&effect.Immediate,"large effect delivered reliably and immediately");
    ReceiveDesperabroDeflectionRPC(100,pulse.Bytes);Check(EffectsController.Calls==2&&replica.life==1,"duplicate scan cannot reflect or extend twice");
    var snapshot=SentStates[0];var remoteBullet=new Projectile();var remoteEntry=new WorldEntry{Object=remoteBullet};ApplyWorldProjectileRedirect(remoteBullet,remoteEntry,snapshot);
    Check(remoteBullet.playerNum==1&&remoteBullet.firedBy==h&&remoteBullet.damage==5&&remoteBullet.damageInternal==5&&remoteBullet.giveDeflectAchievementOnMookKill,"redirect apply restores faction, actor and both damage fields");

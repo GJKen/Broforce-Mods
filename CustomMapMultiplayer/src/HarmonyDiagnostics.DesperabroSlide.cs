@@ -173,6 +173,9 @@ namespace CustomMapMultiplayer
                 }
                 global::Networking.Networking.UnreliableRPC<long, byte[]>(PID.TargetOthers, true, false,
                     new RpcSignature<long, byte[]>(ReceiveDesperabroDeflectionRPC), _worldEpoch, stream.ToArray());
+                // Flush the request with the same-frame world messages instead of
+                // waiting for RPCBatcher's normal 50 ms timer.
+                _worldHitMessagesPending = true;
             }
             // Replicas never mutate projectile gameplay. A non-owner client may
             // predict only the visual; the owner remains authoritative.
@@ -334,7 +337,7 @@ namespace CustomMapMultiplayer
                 writer.Write(requester); writer.Write(requestSequence);
             }
             global::Networking.Networking.RPC<long, byte[]>(PID.TargetOthers,
-                new RpcSignature<long, byte[]>(ReceiveDesperabroDeflectEffectRPC), _worldEpoch, stream.ToArray(), false);
+                new RpcSignature<long, byte[]>(ReceiveDesperabroDeflectEffectRPC), _worldEpoch, stream.ToArray(), true);
             _worldHitMessagesPending = true;
         }
 
