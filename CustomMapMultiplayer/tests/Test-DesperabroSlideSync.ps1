@@ -61,6 +61,7 @@ public class MessageInfo {public PID Sender;public double TimeStamp;}
 public class RPCObject {public MessageInfo messageInfo=new MessageInfo();}
 public static class RPCController {public static RPCObject CurrentRPC;}
 public static class Connect {public static SID SessionID=new SID(1);public static float Timef;public static bool IsHost;}
+public static class PingController {public static float GetLocalTime(PID sender){return Connect.Timef;}}
 public static class Registry {
  public static Dictionary<NID,object> Objects=new Dictionary<NID,object>();
  public static object GetObject(NID id){object o;return Objects.TryGetValue(id,out o)?o:null;}

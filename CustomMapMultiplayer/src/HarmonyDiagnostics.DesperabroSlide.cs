@@ -193,8 +193,14 @@ namespace CustomMapMultiplayer
                 var hero = Registry.GetObject(id) as Desperabro;
                 if (!IsWorldRpcObject(id, id.OwnerID.AsInt) || !IsDesperabroSlideHero(hero) || hero.IsMine ||
                     !IsWorldRpcOwner(hero.Owner.AsInt) || hero.health <= 0 ||
-                    float.IsNaN(x) || float.IsInfinity(x) || float.IsNaN(y) || float.IsInfinity(y) || Mathf.Abs(vx) != 200f ||
-                    Connect.Timef - (float)RPCController.CurrentRPC.messageInfo.TimeStamp > .25f) return;
+                    float.IsNaN(x) || float.IsInfinity(x) || float.IsNaN(y) || float.IsInfinity(y) || Mathf.Abs(vx) != 200f) return;
+                // messageInfo.TimeStamp is the sender's local realtime. Compare it
+                // with the sender time already synchronized by PingController;
+                // Connect.Timef is this process's uptime and cannot be compared
+                // directly across the two game processes.
+                var sender = RPCController.CurrentRPC.messageInfo.Sender;
+                var senderTime = PingController.GetLocalTime(sender);
+                if (senderTime > 0f && senderTime - (float)RPCController.CurrentRPC.messageInfo.TimeStamp > .25f) return;
                 var state = GetDesperabroSlide(hero);
                 if (sequence <= state.DeflectRevision) return;
                 state.DeflectRevision = sequence;
