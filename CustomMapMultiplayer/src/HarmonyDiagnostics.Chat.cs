@@ -1477,6 +1477,17 @@ namespace CustomMapMultiplayer
 
         private static bool KeyboardInputChatBoundaryPrefix()
         {
+            // Menus own Enter, including the frame that closes them. Leaving a room
+            // must also close the persistent keyboard chat without submitting it.
+            if (Connect.IsOffline || Menu.IsOpen() || Time.time <= Menu.LastInputTime)
+            {
+                KeyboardInput.open = false;
+                MessageController.message = string.Empty;
+                DisableChatIme();
+                ClearChatInputRepeatState();
+                return false;
+            }
+
             _chatImeSuppressNativeLetters = false;
             _chatImeCompositionActiveThisFrame = false;
             _chatVerticalKeyConsumedThisFrame = false;

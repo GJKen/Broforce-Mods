@@ -111,6 +111,7 @@ namespace CustomMapMultiplayer
             new TraceTarget("NewCustomCampaignMenu", "LaunchWorkShopLevel"),
             new TraceTarget("NewCustomCampaignMenu", "LevelLoadCompleteEvent"),
             new TraceTarget("NewCustomCampaignMenu", "LaunchOfflineCampaign"),
+            new TraceTarget("CustomCampaignVictoryMenu", "ReturnToMenu"),
             new TraceTarget("WorkshopCustomCampaignBrowser", "LaunchLevel"),
             new TraceTarget("OnlineCustomCampaignBrowser", "LaunchLevel"),
             new TraceTarget("CustomCampaignMenu", "StartCampaign"),
@@ -186,6 +187,7 @@ namespace CustomMapMultiplayer
         private static bool _networkSessionActive;
         private static bool _nativeMainMenuExitPending;
         private static bool _nativeMainMenuLoadStarted;
+        private static bool _frpDirectWorkshopVictoryMenuReturnPending;
         private static byte _lastKnownOnlineServerPidByte;
         private static bool _hasLastKnownOnlineServerPid;
         private static byte _removedOnlineServerPidByte;
@@ -210,6 +212,7 @@ namespace CustomMapMultiplayer
             _networkSessionActive = false;
             _nativeMainMenuExitPending = false;
             _nativeMainMenuLoadStarted = false;
+            _frpDirectWorkshopVictoryMenuReturnPending = false;
             _joinLobbyCleanupIgnoreUntilUtc = DateTime.MinValue;
             ClearWorkshopOnlineLobbyReturnState();
             _restoreMainMenuAfterLobbyReturnPending = false;
@@ -438,6 +441,10 @@ namespace CustomMapMultiplayer
             {
                 return joinedLobbyPostfix;
             }
+            if (target.TypeName == "CustomCampaignVictoryMenu" && target.MethodName == "ReturnToMenu")
+            {
+                return new HarmonyMethod(GetPatchMethod("WorkshopVictoryMenuReturnToMenuPostfix"));
+            }
             if ((target.TypeName == "SteamLayer" ||
                  target.TypeName == "CustomMapMultiplayer.FrpDirectLayer") &&
                 target.MethodName == "LeaveMatch")
@@ -477,6 +484,7 @@ namespace CustomMapMultiplayer
                 {
                     return false;
                 }
+                PrepareFrpDirectWorkshopVictoryMenuReturn(__originalMethod);
                 ShowFullFrpRoomNoticeIfNeeded(__originalMethod, __args);
                 if (ShouldBlockNativeMainMenuExitTransition(__originalMethod, __args))
                 {

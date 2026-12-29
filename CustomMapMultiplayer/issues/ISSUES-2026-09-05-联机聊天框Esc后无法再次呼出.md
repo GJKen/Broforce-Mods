@@ -13,6 +13,7 @@
 - 在联机且处于 `UnPaused` 时，聊天边界显式调用原生 `KeyboardInput.Toggle()`，保证打开和发送的 `Enter` 都能进入原生路径。
 - `PauseController.TogglePause` 返回 `UnPaused` 后清理残留的 `PauseMenu.MenuActive`。
 - 暂停、关闭聊天或发送完成后清理聊天输入重复状态。
+- 在离线流程或菜单已经打开时，关闭聊天输入、清空残留消息、停用 IME 并重置输入重复状态，避免离房或返回菜单后旧输入状态阻塞下一次聊天。
 - 未修改 `ChatTextBox.target`、网络协议或 `Assembly-CSharp.dll`。
 
 ## 关键验证

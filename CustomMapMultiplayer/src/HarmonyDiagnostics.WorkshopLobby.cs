@@ -812,6 +812,69 @@ namespace CustomMapMultiplayer
                 "the completion-time and rating screens will be skipped.");
         }
 
+        private static void PrepareFrpDirectWorkshopVictoryMenuReturn(MethodBase method)
+        {
+            if (method == null || method.DeclaringType == null ||
+                method.DeclaringType.Name != "CustomCampaignVictoryMenu" ||
+                method.Name != "ReturnToMenu" || !IsWorkshopOnlineSession())
+            {
+                return;
+            }
+
+            var frpLayer = Connect.Layer as FrpDirectLayer;
+            if (frpLayer == null || frpLayer.Room == null)
+            {
+                return;
+            }
+
+            _frpDirectWorkshopVictoryMenuReturnPending = true;
+            DiagnosticLog.Info(
+                "FRP Direct Workshop victory menu is leaving its room before returning to MainMenu.");
+            try
+            {
+                frpLayer.LeaveMatch(-1);
+            }
+            catch (Exception exception)
+            {
+                DiagnosticLog.Warning(
+                    "FRP Direct Workshop victory-menu room exit failed: " + exception);
+            }
+        }
+
+        private static void WorkshopVictoryMenuReturnToMenuPostfix()
+        {
+            if (!_frpDirectWorkshopVictoryMenuReturnPending)
+            {
+                return;
+            }
+
+            _frpDirectWorkshopVictoryMenuReturnPending = false;
+            try
+            {
+                var state = GetGameStateInstance(AccessTools.TypeByName("GameState"));
+                if (state != null)
+                {
+                    SetFieldOrProperty(state, "loadCustomCampaign", false);
+                    SetFieldOrProperty(state, "immediatelyGoToCustomCampaign", false);
+                    SetFieldOrProperty(state, "customLevelID", string.Empty);
+                    SetFieldOrProperty(state, "campaignName", string.Empty);
+                    SetFieldOrProperty(state, "sceneToLoad", LevelSelectionController.MainMenuScene);
+                }
+
+                ResetStalePauseStateForWorkshopSession(
+                    "FRP Direct Workshop victory menu return",
+                    true);
+                global::Networking.Networking.PauseStream = false;
+                DiagnosticLog.Info(
+                    "FRP Direct Workshop victory-menu return cleared custom-campaign redirection and stale pause state.");
+            }
+            catch (Exception exception)
+            {
+                DiagnosticLog.Warning(
+                    "FRP Direct Workshop victory-menu return cleanup failed: " + exception);
+            }
+        }
+
         private static bool IsWorkshopVictoryGameState(object[] arguments)
         {
             if (arguments == null || arguments.Length == 0 || arguments[0] == null)
