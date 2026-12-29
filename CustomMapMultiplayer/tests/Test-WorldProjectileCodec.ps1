@@ -127,7 +127,22 @@ static class Fixture {
     Check(b.Revision==42&&stream.Position==stream.Length,"GR666 extension preserves the following terminal state");
    }
   }
-  Console.WriteLine("PASS: 17 production state codec and reentrant RPC checks");
+  var redirected=new WorldSnapshot {Type="BulletMook",ProjectileRedirected=true,Player=1,
+   ProjectileFiredBy=new NID(new SID(1),new PID(7),70002,2),ProjectileDamage=5,ProjectileDamageInternal=4,
+   ProjectileDeflectAchievement=true,LifeTime=.95f,VX=400,VY=-18};
+  using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream)){
+   WriteWorldState(writer,redirected);WriteWorldState(writer,removed);writer.Flush();stream.Position=0;
+   using(var reader=new BinaryReader(stream)){
+    var a=ReadWorldState(reader);var b=ReadWorldState(reader);
+    Check(a.ProjectileRedirected&&a.Player==1&&a.ProjectileFiredBy.OwnerID.AsInt==7&&a.ProjectileFiredBy.GameObjectID==70002,
+     "redirected projectile faction and firing hero round-trip");
+    Check(a.ProjectileDamage==5&&a.ProjectileDamageInternal==4&&a.ProjectileDeflectAchievement&&a.LifeTime==.95f&&a.VX==400&&a.VY==-18,
+     "redirected projectile damage, achievement, lifetime and velocity round-trip");
+    Check(!b.ProjectileRedirected&&b.Revision==42&&stream.Position==stream.Length,
+     "optional redirect state preserves adjacent terminal packet alignment");
+   }
+  }
+  Console.WriteLine("PASS: 20 production state codec and reentrant RPC checks");
  }
 }
 '@

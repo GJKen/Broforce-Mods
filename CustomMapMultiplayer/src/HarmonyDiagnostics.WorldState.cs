@@ -16,7 +16,7 @@ namespace CustomMapMultiplayer
         private const float WorldRemoteCarSendInterval = 1f / 30f;
         private const float WorldRemoteCarBufferDelay = .1f;
         private const float WorldSpearSyncInterval = 1f / 60f;
-        private const int WorldProtocol = 36;
+        private const int WorldProtocol = 40;
         private const BindingFlags WorldFields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Dictionary<NID, WorldEntry> WorldEntries = new Dictionary<NID, WorldEntry>();
         private static readonly Dictionary<NID, WorldSnapshot> WorldPending = new Dictionary<NID, WorldSnapshot>();
@@ -64,6 +64,9 @@ namespace CustomMapMultiplayer
             internal NID Id;
             internal string Type;
             internal int Revision, Life, Owner, Health, MaxHealth, Action, Facing, Turn, Unfold, Player;
+            internal bool ProjectileRedirected, ProjectileDeflectAchievement;
+            internal NID ProjectileFiredBy;
+            internal int ProjectileDamage, ProjectileDamageInternal;
             internal short Input;
             internal float X, Y, VX, VY, Scale, Rotation, LifeTime, GroundHeight, SentAt;
             internal float PacketTime;
@@ -81,6 +84,10 @@ namespace CustomMapMultiplayer
             internal double BlindClock, ScaredClock;
             internal bool BlindClockReady, ScaredClockReady;
             internal int Mental;
+            internal float DancingTime;
+            internal int DancingFrameColumn, DancingFrameRow;
+            internal bool HasDogState, DogHowling, DogSpecial, DogUsingSpecial, LostSoulFlying;
+            internal int DogCorpseEatingCount;
             internal float PickupDelay;
             internal int PickupType;
             internal int ArmourDamage, FireDamage, ArmourKnocks;
@@ -113,13 +120,16 @@ namespace CustomMapMultiplayer
             internal int CRDeathCount, CRReviveCount, CRReviveHealth;
             internal float CRReviveTime, CRDownTime, CRBonusHealth;
             internal bool CRGetUpQuick;
-            // Local clock anchors only; protocol 36 carries the full timer values.
+            // Local clock anchors only; protocol 37 carries the full timer values.
             internal double CRUpdateClock, CRDownClock;
             internal bool CRClockReady;
 
             internal void Reset()
             {
                 Id = Parent = Pilot = ReviveSource = default(NID);
+                ProjectileFiredBy = default(NID);
+                ProjectileRedirected = ProjectileDeflectAchievement = false;
+                ProjectileDamage = ProjectileDamageInternal = 0;
                 Type = null;
                 Revision = Life = Owner = Health = MaxHealth = Action = Facing = Turn = Unfold = Player = 0;
                 Input = 0;
@@ -135,6 +145,9 @@ namespace CustomMapMultiplayer
                 BlindTime = ScaredTime = 0f;
                 BlindClock = ScaredClock = CRUpdateClock = CRDownClock = 0d;
                 BlindClockReady = ScaredClockReady = CRClockReady = false;
+                DancingTime = 0f; DancingFrameColumn = DancingFrameRow = 0;
+                HasDogState = DogHowling = DogSpecial = DogUsingSpecial = LostSoulFlying = false;
+                DogCorpseEatingCount = 0;
                 Mental = PickupType = ArmourDamage = FireDamage = ArmourKnocks = BurnDamage = 0;
                 PickupDelay = ShieldTime = BurnTime = BurnExplosion = 0f;
                 Invulnerable = BossDamaged = GunnerEjected = Oily = false;
@@ -200,6 +213,7 @@ namespace CustomMapMultiplayer
             internal float ProjectileClockOffset;
             internal bool HasProjectileClockOffset;
             internal bool HasProjectileSpawnClock;
+            internal bool ProjectileRedirected;
             internal int ProjectileEarlyMotionSamples;
             internal float ProjectileCapturedAt;
             internal Vector2 ProjectileCapturedPosition, ProjectileRate;
@@ -658,6 +672,7 @@ namespace CustomMapMultiplayer
         private static void WorldDestroyPrefix(NetworkObject __instance)
         {
             var obj = __instance as BroforceObject;
+            if (obj is Desperabro) DesperabroSlides.Remove(obj.Nid);
             if (_worldApplying != 0 || _worldEpoch == 0 || !IsWorldSession() || !IsWorldObject(obj) || !obj.IsMine) return;
             var entry = RegisterWorldObject(obj);
             // Overrides which do call base can pass through several patched OnDestroy methods.
@@ -724,6 +739,8 @@ namespace CustomMapMultiplayer
                 state.ReviveSource = Registry.GetNID(WorldReviveSource.GetValue(tvd));
                 state.Electrified = HasWorldElectrifiedPose(tvd);
                 CaptureWorldPersistentStatus(tvd, state);
+                var lostSoul = obj as HellLostSoul;
+                if (lostSoul != null) state.LostSoulFlying = (bool)WorldLostSoulFlying.GetValue(lostSoul);
                 if ((state.Flags & WorldFlags.Dead) != 0 || state.CRReviveTime > 0f || state.Electrified || state.FrozenTime > 0f || state.Acid ||
                     state.Inseminator != NID.NoID || entry.Last != null && entry.Last.Electrified)
                 {
@@ -775,6 +792,7 @@ namespace CustomMapMultiplayer
             if (projectile != null)
             {
                 state.LifeTime = projectile.life;
+                CaptureWorldProjectileRedirect(projectile, entry, state);
                 // A scan before projectile.Update still sees the previous update's position.
                 if (entry.ProjectileCapturedAt > 0f) state.SentAt = entry.ProjectileCapturedAt;
                 state.ProjectileRateX = entry.ProjectileRate.x;
@@ -813,12 +831,17 @@ namespace CustomMapMultiplayer
         private static bool WorldCriticalChanged(WorldSnapshot a, WorldSnapshot b)
         {
             return a == null || a.Owner != b.Owner || a.Flags != b.Flags || a.Life != b.Life ||
+                a.ProjectileRedirected != b.ProjectileRedirected || b.ProjectileRedirected &&
+                (a.Player != b.Player || a.ProjectileFiredBy != b.ProjectileFiredBy ||
+                 a.ProjectileDamage != b.ProjectileDamage || a.ProjectileDamageInternal != b.ProjectileDamageInternal ||
+                 a.ProjectileDeflectAchievement != b.ProjectileDeflectAchievement) ||
                 a.Health != b.Health || a.MaxHealth != b.MaxHealth || a.Facing != b.Facing ||
                 WorldCR666Changed(a, b) ||
                 a.ArmourDamage != b.ArmourDamage || a.FireDamage != b.FireDamage || a.Invulnerable != b.Invulnerable || a.BossDamaged != b.BossDamaged ||
                 a.GunnerEjected != b.GunnerEjected || WorldDoodadChanged(a, b) || WorldHellCriticalChanged(a, b) || WorldFleshChanged(a, b) ||
                 WorldPersistentStatusChanged(a, b) ||
                 a.Electrified != b.Electrified || a.ParachuteActive != b.ParachuteActive ||
+                a.LostSoulFlying != b.LostSoulFlying ||
                 a.BurnDamage != b.BurnDamage || a.Oily != b.Oily || (a.BurnTime > 0f) != (b.BurnTime > 0f) ||
                 (a.BurnExplosion > 0f) != (b.BurnExplosion > 0f) ||
                 a.Mental != b.Mental || WorldBlindChanged(a, b) || WorldScaredChanged(a, b) ||
@@ -830,6 +853,10 @@ namespace CustomMapMultiplayer
             return a == null || Mathf.Abs(a.X - b.X) > 0.05f || Mathf.Abs(a.Y - b.Y) > 0.05f ||
                 a.VX != b.VX || a.VY != b.VY || a.Scale != b.Scale || a.Action != b.Action ||
                 a.Input != b.Input || a.Turn != b.Turn || a.Unfold != b.Unfold ||
+                // A renewed 0.2s dance may equal the previous sample exactly.
+                // Refresh it at the existing send tick so replicas do not expire
+                // a continuing performance while the owner keeps renewing it.
+                b.DancingTime > 0f || a.DancingTime != b.DancingTime ||
                 a.Row != b.Row || a.Column != b.Column || Mathf.Abs(a.Rotation - b.Rotation) > 0.1f ||
                 a.GroundHeight != b.GroundHeight ||
                 a.BurnTime != b.BurnTime || a.BurnExplosion != b.BurnExplosion ||
@@ -847,6 +874,7 @@ namespace CustomMapMultiplayer
                 _worldServer = PID.ServerID.AsInt;
                 _worldEpoch = 0;
                 DemolitionHeldBombs.Clear();
+                ClearDesperabroSlides();
                 ClearWorldPersistentEffects();
                 _worldRequestAt = 0f;
                 _worldSpearSyncAt = 0f;
@@ -967,6 +995,7 @@ namespace CustomMapMultiplayer
             ClearWorldPersistentEffects();
             _worldEpoch = epoch;
             DemolitionHeldBombs.Clear();
+            ClearDesperabroSlides();
             _worldServer = PID.ServerID.AsInt;
             _worldSpearSyncAt = 0f;
             _worldSpearLoggedFirstSend = false;
@@ -1005,6 +1034,7 @@ namespace CustomMapMultiplayer
             SendWorldStates(states, target, true);
             SendWorldPersistentEffects(target);
             SendDemolitionPoseBaseline(target);
+            SendDesperabroSlideBaseline(target);
         }
 
         private static void WriteWorldId(BinaryWriter writer, NID id)
@@ -1025,11 +1055,18 @@ namespace CustomMapMultiplayer
             w.Write(s.Scale); w.Write(s.Rotation); w.Write(s.Health); w.Write(s.MaxHealth);
             w.Write(s.Action); w.Write(s.Facing); w.Write(s.Input); w.Write(s.Turn); w.Write(s.Unfold); w.Write(s.Player);
             w.Write(s.LifeTime); w.Write(s.Row); w.Write(s.Column); w.Write(s.GroundHeight);
+            w.Write(s.ProjectileRedirected);
+            if (s.ProjectileRedirected)
+            {
+                WriteWorldId(w, s.ProjectileFiredBy); w.Write(s.ProjectileDamage); w.Write(s.ProjectileDamageInternal);
+                w.Write(s.ProjectileDeflectAchievement);
+            }
             w.Write(s.BlindTime); w.Write(s.ScaredTime); w.Write(s.Mental);
             WriteWorldPersistentStatus(w, s);
             w.Write(s.ArmourDamage); w.Write(s.FireDamage); w.Write(s.ArmourKnocks); w.Write(s.ShieldTime); w.Write(s.Invulnerable); w.Write(s.BossDamaged);
             w.Write(s.GunnerEjected); w.Write(s.Electrified); w.Write(s.ParachuteActive);
             w.Write(s.BurnTime); w.Write(s.BurnDamage); w.Write(s.Oily); w.Write(s.BurnExplosion);
+            if (s.Type == "HellLostSoul") w.Write(s.LostSoulFlying);
             w.Write(s.DoodadVisual);
             if (s.DoodadVisual != 0)
             {
@@ -1090,11 +1127,18 @@ namespace CustomMapMultiplayer
             s.Scale = r.ReadSingle(); s.Rotation = r.ReadSingle(); s.Health = r.ReadInt32(); s.MaxHealth = r.ReadInt32();
             s.Action = r.ReadInt32(); s.Facing = r.ReadInt32(); s.Input = r.ReadInt16(); s.Turn = r.ReadInt32(); s.Unfold = r.ReadInt32(); s.Player = r.ReadInt32();
             s.LifeTime = r.ReadSingle(); s.Row = r.ReadInt32(); s.Column = r.ReadInt32(); s.GroundHeight = r.ReadSingle();
+            s.ProjectileRedirected = r.ReadBoolean();
+            if (s.ProjectileRedirected)
+            {
+                s.ProjectileFiredBy = ReadWorldId(r); s.ProjectileDamage = r.ReadInt32(); s.ProjectileDamageInternal = r.ReadInt32();
+                s.ProjectileDeflectAchievement = r.ReadBoolean();
+            }
             s.BlindTime = r.ReadSingle(); s.ScaredTime = r.ReadSingle(); s.Mental = r.ReadInt32();
             ReadWorldPersistentStatus(r, s);
             s.ArmourDamage = r.ReadInt32(); s.FireDamage = r.ReadInt32(); s.ArmourKnocks = r.ReadInt32(); s.ShieldTime = r.ReadSingle(); s.Invulnerable = r.ReadBoolean(); s.BossDamaged = r.ReadBoolean();
             s.GunnerEjected = r.ReadBoolean(); s.Electrified = r.ReadBoolean(); s.ParachuteActive = r.ReadBoolean();
             s.BurnTime = r.ReadSingle(); s.BurnDamage = r.ReadInt32(); s.Oily = r.ReadBoolean(); s.BurnExplosion = r.ReadSingle();
+            if (s.Type == "HellLostSoul") s.LostSoulFlying = r.ReadBoolean();
             s.DoodadVisual = r.ReadByte();
             if (s.DoodadVisual != 0)
             {
@@ -1468,7 +1512,11 @@ namespace CustomMapMultiplayer
             obj.xI = state.VX; obj.yI = state.VY;
             obj.transform.localScale = new Vector3(state.Scale, obj.transform.localScale.y, obj.transform.localScale.z);
             var projectile = obj as Projectile;
-            if (projectile != null) projectile.life = state.LifeTime;
+            if (projectile != null)
+            {
+                projectile.life = state.LifeTime;
+                ApplyWorldProjectileRedirect(projectile, entry, state);
+            }
             var grenade = obj as Grenade;
             if (grenade != null) grenade.life = state.LifeTime;
             if (pickup != null) ApplyWorldPickupState(pickup, state);
@@ -1633,6 +1681,7 @@ namespace CustomMapMultiplayer
 
         private static void ClearEntityFinalStateSynchronizationState()
         {
+            ClearDesperabroSlides();
             ClearWorldRegistryLookup();
             WorldEntries.Clear(); WorldCandidates.Clear(); WorldUnits.Clear(); WorldPending.Clear();
             DemolitionHeldBombs.Clear(); _replayingDemolition = null;

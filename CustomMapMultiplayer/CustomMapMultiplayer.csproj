@@ -126,6 +126,7 @@
     <Compile Include="src\HarmonyDiagnostics.DemolitionBro.cs" />
     <Compile Include="src\HarmonyDiagnostics.DemolitionPose.cs" />
     <Compile Include="src\HarmonyDiagnostics.Desperabro.cs" />
+    <Compile Include="src\HarmonyDiagnostics.DesperabroSlide.cs" />
     <Compile Include="src\HarmonyDiagnostics.BroveHeart.cs" />
     <Compile Include="src\HarmonyDiagnostics.McBrover.cs" />
     <Compile Include="src\HarmonyDiagnostics.NativeMapSafety.cs" />

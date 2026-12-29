@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using HarmonyLib;
 using Networking;
@@ -13,15 +16,27 @@ namespace CustomMapMultiplayer
         private static readonly MethodInfo MariachiStart = AccessTools.Method(typeof(Desperabro), "StartSerenading", null, null);
         private static readonly MethodInfo MariachiStop = AccessTools.Method(typeof(Desperabro), "StopSerenading", null, null);
         private static readonly MethodInfo MariachiFinishAudio = AccessTools.Method(typeof(Desperabro), "FinishSerenadingAudio", null, null);
+        private static readonly HashSet<NID> MariachiFinishing = new HashSet<NID>();
+        private static Desperabro _mariachiUpdateSource;
+
+        private struct MariachiFinishState
+        {
+            public bool IsOwner;
+            public Unit PreviousStatusSource;
+        }
 
         private static void PatchMariachiSynchronization()
         {
+            PatchDesperabroSlide();
             PatchWorldMethod(AccessTools.Method(typeof(Desperabro), "SetupMariachiBro", null, null), null, "MariachiSetupPostfix");
             PatchWorldMethod(AccessTools.Method(typeof(Desperabro), "Start", null, null), null, "MariachiInitializedPostfix");
+            PatchWorldMethod(AccessTools.Method(typeof(Desperabro), "Update", null, null), "MariachiUpdatePrefix", null, null, "MariachiUpdateFinalizer");
+            PatchWorldMethod(AccessTools.Method(typeof(Map), "MakeMooksDance", null, null), "MariachiDancePrefix", null);
             PatchWorldMethod(MariachiStart, null, "MariachiStartPostfix");
             PatchWorldMethod(MariachiStop, "MariachiStopPrefix", "MariachiStopPostfix");
             PatchWorldMethod(AccessTools.Method(typeof(Desperabro), "UseSpecial", null, null), "MariachiOwnerPrefix", null);
-            PatchWorldMethod(AccessTools.Method(typeof(Desperabro), "FinishSerenadingAndUnleashHell", null, null), "MariachiOwnerPrefix", null);
+            PatchWorldMethod(AccessTools.Method(typeof(Desperabro), "FinishSerenadingAndUnleashHell", null, null),
+                "MariachiFinishPrefix", "MariachiFinishPostfix", null, "MariachiFinishFinalizer");
         }
 
         private static bool IsMariachiSession()
@@ -34,6 +49,74 @@ namespace CustomMapMultiplayer
             // Replicas receive reliable transitions, rather than replaying special
             // animation/input and independently producing the ending shock wave.
             return !IsMariachiSession() || __instance.IsMine;
+        }
+
+        private static void MariachiUpdatePrefix(Desperabro __instance, out Desperabro __state)
+        {
+            __state = _mariachiUpdateSource;
+            if (IsMariachiSession())
+                _mariachiUpdateSource = __instance;
+        }
+
+        private static Exception MariachiUpdateFinalizer(Desperabro __instance, Desperabro __state, Exception __exception)
+        {
+            _mariachiUpdateSource = __state;
+            return __exception;
+        }
+
+        private static bool MariachiDancePrefix(float x, float y, float xRange, float yRange, float time)
+        {
+            var hero = _mariachiUpdateSource;
+            if (!IsMariachiSession() || hero == null) return true;
+            var idle = xRange == 112f && yRange == 28f && time == 0.666f;
+            if (!idle && (xRange != 200f || yRange != 64f || time != 0.2f)) return true;
+            // Idle animation runs inside the same Update context as the special scan.
+            if ((bool)MariachiSerenading.GetValue(hero) == idle) return true;
+            // Band members also run this native scan in their own Update. Their
+            // duplicate scans must not renew dancingTime on non-owned targets
+            // while the status authority guard rejects the matching Stun call.
+            if (hero.mariachiBroType != Desperabro.MariachiBroType.Desperabro || !hero.IsMine) return false;
+
+            // One source-owned pulse replaces the per-replica map scan. Each target
+            // owner's copy applies the native virtual Dance call for its own units.
+            ApplyMariachiDance(x, y, xRange, yRange, time);
+            var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream))
+            {
+                WriteWorldId(writer, hero.Nid); writer.Write(x); writer.Write(y); writer.Write(idle);
+            }
+            global::Networking.Networking.UnreliableRPC<long, byte[]>(PID.TargetOthers, true, false,
+                new RpcSignature<long, byte[]>(ReceiveMariachiDanceRPC), _worldEpoch, stream.ToArray());
+            return false;
+        }
+
+        private static void ApplyMariachiDance(float x, float y, float xRange, float yRange, float time)
+        {
+            if (Map.units == null) return;
+            for (var i = Map.units.Count - 1; i >= 0; i--)
+            {
+                var unit = Map.units[i];
+                if (unit == null || unit.playerNum >= 0 || unit.invulnerable || !unit.IsMine || !IsWorldObject(unit)) continue;
+                var dx = unit.X - x;
+                if (System.Math.Abs(dx) - xRange >= unit.width || unit.Y == y && dx == 0f) continue;
+                var dy = unit.Y + unit.height / 2f + 3f - y;
+                if (System.Math.Abs(dy) - yRange < unit.height) unit.Dance(time);
+            }
+        }
+
+        [AllowedRPC]
+        private static void ReceiveMariachiDanceRPC(long epoch, byte[] bytes)
+        {
+            if (!IsMariachiSession() || epoch != _worldEpoch || RPCController.CurrentRPC == null) return;
+            NID id; float x, y; bool idle;
+            using (var reader = new BinaryReader(new MemoryStream(bytes)))
+            { id = ReadWorldId(reader); x = reader.ReadSingle(); y = reader.ReadSingle(); idle = reader.ReadBoolean(); }
+            if (id.Sid != Connect.SessionID) return;
+            var hero = Registry.GetObject(id) as Desperabro;
+            if (hero == null || hero.IsMine || hero.mariachiBroType != Desperabro.MariachiBroType.Desperabro ||
+                (bool)MariachiSerenading.GetValue(hero) == idle ||
+                RPCController.CurrentRPC.messageInfo.Sender != (hero.Owner == PID.TargetServer ? PID.ServerID : hero.Owner)) return;
+            ApplyMariachiDance(x, y, idle ? 112f : 200f, idle ? 28f : 64f, idle ? 0.666f : 0.2f);
         }
 
         private static void MariachiSetupPostfix(Desperabro __instance, int __1, int __3)
@@ -62,7 +145,7 @@ namespace CustomMapMultiplayer
         {
             if (IsMariachiSession() && __instance.IsMine &&
                 __instance.mariachiBroType == Desperabro.MariachiBroType.Desperabro)
-                SendMariachiTransition(__instance, true);
+                SendMariachiTransition(__instance, true, false);
         }
 
         private static void MariachiStopPrefix(Desperabro __instance, out bool __state)
@@ -73,18 +156,62 @@ namespace CustomMapMultiplayer
         private static void MariachiStopPostfix(Desperabro __instance, bool __state)
         {
             if (__state && IsMariachiSession() && __instance.IsMine &&
-                __instance.mariachiBroType == Desperabro.MariachiBroType.Desperabro)
-                SendMariachiTransition(__instance, false);
+                __instance.mariachiBroType == Desperabro.MariachiBroType.Desperabro &&
+                !MariachiFinishing.Contains(__instance.Nid))
+                SendMariachiTransition(__instance, false, false);
         }
 
-        private static void SendMariachiTransition(Desperabro hero, bool active)
+        private static bool MariachiFinishPrefix(Desperabro __instance, out MariachiFinishState __state)
         {
-            global::Networking.Networking.RPC<long, NID, bool>(PID.TargetOthers,
-                new RpcSignature<long, NID, bool>(ReceiveMariachiTransitionRPC), _worldEpoch, hero.Nid, active, false);
+            __state = new MariachiFinishState { PreviousStatusSource = _worldStatusSource };
+            __state.IsOwner = IsMariachiSession() && __instance.IsMine &&
+                __instance.mariachiBroType == Desperabro.MariachiBroType.Desperabro;
+            if (__state.IsOwner)
+            {
+                MariachiFinishing.Add(__instance.Nid);
+                _worldStatusSource = __instance;
+            }
+            return !IsMariachiSession() || __instance.IsMine;
+        }
+
+        private static void MariachiFinishPostfix(Desperabro __instance, MariachiFinishState __state)
+        {
+            if (!__state.IsOwner) return;
+            MariachiFinishing.Remove(__instance.Nid);
+            SendMariachiTransition(__instance, false, true);
+        }
+
+        private static Exception MariachiFinishFinalizer(Desperabro __instance, MariachiFinishState __state, Exception __exception)
+        {
+            if (__state.IsOwner) MariachiFinishing.Remove(__instance.Nid);
+            _worldStatusSource = __state.PreviousStatusSource;
+            return __exception;
+        }
+
+        private static void ReplayMariachiFinishWaveVisual(Desperabro hero)
+        {
+            var wave = EffectsController.CreateMusicalShockWave(hero.X, hero.Y + hero.headHeight, 64f);
+            if (wave == null) return;
+            wave.playerNum = hero.playerNum;
+            wave.avoidObject = hero;
+            wave.origins = hero;
+            // The owning hero already ran the gameplay wave. Replicas render its
+            // ground poofs and sound while owner state sync carries enemy effects.
+            wave.damageMooks = false;
+            wave.knockMooks = false;
+            wave.damageGround = false;
+            wave.stunUnits = false;
+            wave.smashCrates = false;
+        }
+
+        private static void SendMariachiTransition(Desperabro hero, bool active, bool flash)
+        {
+            global::Networking.Networking.RPC<long, NID, bool, bool>(PID.TargetOthers,
+                new RpcSignature<long, NID, bool, bool>(ReceiveMariachiTransitionRPC), _worldEpoch, hero.Nid, active, flash, false);
         }
 
         [AllowedRPC]
-        private static void ReceiveMariachiTransitionRPC(long epoch, NID id, bool active)
+        private static void ReceiveMariachiTransitionRPC(long epoch, NID id, bool active, bool flash)
         {
             if (!IsMariachiSession() || epoch != _worldEpoch || id.Sid != Connect.SessionID ||
                 RPCController.CurrentRPC == null) return;
@@ -104,6 +231,11 @@ namespace CustomMapMultiplayer
             var quino = MariachiQuino.GetValue(hero) as Desperabro;
             if (campa != null) MariachiStop.Invoke(campa, null);
             if (quino != null) MariachiStop.Invoke(quino, null);
+            if (flash)
+            {
+                FullScreenFlashEffect.FlashHot(1f, hero.transform.position);
+                ReplayMariachiFinishWaveVisual(hero);
+            }
             // Blind/shock wave/statistics/jump remain on the original owning
             // Finish stack. Native position sync supplies the replica's jump.
         }

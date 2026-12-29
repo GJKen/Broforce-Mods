@@ -38,6 +38,7 @@ $declarations = @(
     Read-Declaration $worldSource 'private static bool WorldBlindChanged('
     Read-Declaration $worldSource 'private static bool WorldScaredChanged('
     Read-Declaration $worldSource 'private static bool WorldCriticalChanged('
+    Read-Declaration $worldSource 'private static bool WorldMotionChanged('
     Read-Declaration $doodadSource 'private static bool WorldDoodadChanged('
     Read-Declaration $registrationSource 'private static bool MatchesWorldTombstone('
     Read-Declaration $statusSource 'private static bool WorldPersistentStatusChanged('
@@ -101,8 +102,8 @@ namespace UnityEngine {
  public class Material { public void SetColor(string n,Color c) { } }
  public class Renderer { public bool enabled=true; public Transform transform=new Transform(null); public Material sharedMaterial=new Material(); public Material material { get { return sharedMaterial; } } public T GetComponentInParent<T>() where T:class { for(var t=transform;t!=null;t=t.parent) { var c=t.GetComponent<T>(); if(c!=null)return c; } return null; } }
  public class Collider { public bool enabled=true; public GameObject gameObject=new GameObject(); }
- public struct Vector2 { public float x,y; public Vector2(float a,float b) { x=a; y=b; } public static Vector2 Lerp(Vector2 a,Vector2 b,float t) { return new Vector2(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t); } }
- public struct Vector3 { public float x,y,z; public Vector3(float a,float b,float c) { x=a; y=b; z=c; } }
+ public struct Vector2 { public float x,y; public Vector2(float a,float b) { x=a; y=b; } public static Vector2 Lerp(Vector2 a,Vector2 b,float t) { return new Vector2(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t); } public static bool operator==(Vector2 a,Vector2 b){return (a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y)<1e-10f;} public static bool operator!=(Vector2 a,Vector2 b){return !(a==b);} public override bool Equals(object o){return o is Vector2&&this==(Vector2)o;} public override int GetHashCode(){return x.GetHashCode()^y.GetHashCode();} }
+ public struct Vector3 { public float x,y,z; public Vector3(float a,float b,float c) { x=a; y=b; z=c; } public static bool operator==(Vector3 a,Vector3 b){return (a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y)+(a.z-b.z)*(a.z-b.z)<1e-10f;} public static bool operator!=(Vector3 a,Vector3 b){return !(a==b);} public override bool Equals(object o){return o is Vector3&&this==(Vector3)o;} public override int GetHashCode(){return x.GetHashCode()^y.GetHashCode()^z.GetHashCode();} }
  public static class Time { public static float timeScale=1f, deltaTime=.02f, unscaledTime,time; }
  public static class Mathf {
   public static float Max(float a,float b) { return Math.Max(a,b); }
@@ -443,7 +444,9 @@ namespace CustomMapMultiplayer {
    using(var stream=new MemoryStream())using(var w=new BinaryWriter(stream)) {
     active.DoodadVisual=15; active.DoodadColliders=10; active.DoodadMaterial=2;
     active.DoodadPixel=new Vector2(128,64); active.DoodadChildren=new byte[] {0,1,0};
-    active.StunTime=8; active.FrozenTime=6; active.ShockTime=3; active.PlasmaTime=4; active.PlasmaDamage=2;
+    active.StunTime=8; active.DancingTime=.2f; active.DancingFrameColumn=0; active.DancingFrameRow=13; active.HasDogState=true;
+    active.DogHowling=false; active.DogSpecial=false; active.DogUsingSpecial=false; active.DogCorpseEatingCount=0;
+    active.FrozenTime=6; active.ShockTime=3; active.PlasmaTime=4; active.PlasmaDamage=2;
     active.Acid=true; active.AcidTime=.6f; active.StatusMaterial="acid"; active.TearGas=true;
     active.Inseminator=new NID(new SID(20),PID.TargetServer,110,3); active.InseminationTime=1.2f; active.InseminatedTime=.8f; active.InseminationFrame=4;
     WriteWorldState(w,active); WriteWorldState(w,inactive); w.Flush(); stream.Position=0;
@@ -455,9 +458,17 @@ namespace CustomMapMultiplayer {
      Check(a.DoodadChildren.Length==3 && a.DoodadChildren[1]==1 && b.DoodadVisual==0,"doodad children preserve exact active states without changing adjacent non-doodad framing");
      var same=ReadDoodadCopy(a);
      Check(a.StunTime==8 && a.FrozenTime==6 && a.ShockTime==3 && a.PlasmaTime==4 && a.PlasmaDamage==2,"persistent unit timers survive production codec");
+     Check(a.DancingTime==.2f && a.DancingFrameColumn==0 && a.DancingFrameRow==13 && a.HasDogState && !a.DogHowling && !a.DogSpecial && !a.DogUsingSpecial && a.DogCorpseEatingCount==0,"dance timer, complete sprite origin and MookDog side effects survive production codec");
      Check(a.Acid && a.AcidTime==.6f && a.StatusMaterial=="acid" && a.TearGas,"acid material and choking survive production codec");
      Check(a.Inseminator==active.Inseminator && a.InseminationTime==1.2f && a.InseminatedTime==.8f && a.InseminationFrame==4,"parasite dependency and progress survive production codec");
      Check(!WorldPersistentStatusChanged(a,same),"duplicate persistent status does not become a new transition");
+     Check(WorldMotionChanged(a,same),"equal active dance timers still refresh before the short replica expiry");
+     same.DancingFrameColumn=15; Check(WorldCriticalChanged(a,same),"dance sprite column correction requires reliable state");
+     same=ReadDoodadCopy(a); same.DancingFrameRow=14; Check(WorldCriticalChanged(a,same),"dance sprite row correction requires reliable state");
+     same=ReadDoodadCopy(a); a.DancingTime=0; same.DancingTime=0; same.DancingFrameColumn=15;
+     Check(!WorldPersistentStatusChanged(a,same),"inactive dance origin alone does not force reliable traffic");
+     same=ReadDoodadCopy(a); Check(!WorldMotionChanged(a,same),"inactive dance restores ordinary motion deduplication");
+     a.DancingTime=.2f; same=ReadDoodadCopy(a);
      same.FrozenTime=0; Check(WorldCriticalChanged(a,same),"freeze expiry needs reliable state");
      same=ReadDoodadCopy(a); same.Acid=false; Check(WorldCriticalChanged(a,same),"acid recovery needs reliable state");
      same=ReadDoodadCopy(a); same.Inseminator=NID.NoID; Check(WorldCriticalChanged(a,same),"parasite removal needs reliable state");

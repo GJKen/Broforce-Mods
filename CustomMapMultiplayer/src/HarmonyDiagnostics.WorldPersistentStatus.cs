@@ -9,7 +9,13 @@ namespace CustomMapMultiplayer
     internal static partial class HarmonyDiagnostics
     {
         private static readonly FieldInfo WorldStun = AccessTools.Field(typeof(TestVanDammeAnim), "stunTime");
+        private static readonly FieldInfo WorldDancing = AccessTools.Field(typeof(TestVanDammeAnim), "dancingTime");
+        private static readonly FieldInfo WorldDancingFrames = AccessTools.Field(typeof(TestVanDammeAnim), "dancingFramesSheetPosition");
         private static readonly FieldInfo WorldFrozen = AccessTools.Field(typeof(TestVanDammeAnim), "frozenTime");
+        private static readonly FieldInfo WorldUsingSpecial = AccessTools.Field(typeof(TestVanDammeAnim), "usingSpecial");
+        private static readonly FieldInfo WorldDogHowling = AccessTools.Field(typeof(MookDog), "isHowling");
+        private static readonly FieldInfo WorldDogCorpseEating = AccessTools.Field(typeof(MookDog), "corpseEatingCount");
+        private static readonly FieldInfo WorldLostSoulFlying = AccessTools.Field(typeof(AlienMosquito), "flying");
         private static readonly FieldInfo WorldAcidTime = AccessTools.Field(typeof(TestVanDammeAnim), "acidMeltTimer");
         private static readonly FieldInfo WorldInseminated = AccessTools.Field(typeof(TestVanDammeAnim), "inseminatedCounter");
         private static readonly FieldInfo WorldInsemination = AccessTools.Field(typeof(TestVanDammeAnim), "inseminationCounter");
@@ -37,6 +43,10 @@ namespace CustomMapMultiplayer
         {
             s.StatusTime = Time.realtimeSinceStartup;
             s.StunTime = Mathf.Max(0f, (float)WorldStun.GetValue(u));
+            s.DancingTime = Mathf.Max(0f, (float)WorldDancing.GetValue(u));
+            var dancingFrames = (Vector2Int)WorldDancingFrames.GetValue(u);
+            s.DancingFrameColumn = dancingFrames.x;
+            s.DancingFrameRow = dancingFrames.y;
             s.FrozenTime = Mathf.Max(0f, (float)WorldFrozen.GetValue(u));
             s.PlasmaTime = Mathf.Max(0f, (float)WorldPlasmaCounter.GetValue(u));
             s.PlasmaDamage = (int)WorldPlasmaDamage.GetValue(u);
@@ -47,6 +57,15 @@ namespace CustomMapMultiplayer
             s.InseminatedTime = Mathf.Max(0f, (float)WorldInseminated.GetValue(u));
             s.InseminationTime = (float)WorldInsemination.GetValue(u);
             s.InseminationFrame = (int)WorldInseminationFrame.GetValue(u);
+            var dog = u as MookDog;
+            if (dog != null)
+            {
+                s.HasDogState = true;
+                s.DogHowling = (bool)WorldDogHowling.GetValue(dog);
+                s.DogSpecial = dog.special;
+                s.DogUsingSpecial = (bool)WorldUsingSpecial.GetValue(dog);
+                s.DogCorpseEatingCount = (int)WorldDogCorpseEating.GetValue(dog);
+            }
             var renderer = u.GetComponent<Renderer>();
             if (s.Acid && renderer != null && renderer.sharedMaterial != null)
                 s.StatusMaterial = renderer.sharedMaterial.name.Replace(" (Instance)", "");
@@ -54,7 +73,12 @@ namespace CustomMapMultiplayer
 
         private static bool WorldPersistentStatusChanged(WorldSnapshot a, WorldSnapshot b)
         {
+            var dancing = a.DancingTime > 0f || b.DancingTime > 0f;
             return (a.StunTime > 0f) != (b.StunTime > 0f) || (a.FrozenTime > 0f) != (b.FrozenTime > 0f) ||
+                a.HasDogState != b.HasDogState || dancing && (a.DancingFrameColumn != b.DancingFrameColumn ||
+                a.DancingFrameRow != b.DancingFrameRow ||
+                a.DogHowling != b.DogHowling || a.DogSpecial != b.DogSpecial ||
+                a.DogUsingSpecial != b.DogUsingSpecial || a.DogCorpseEatingCount != b.DogCorpseEatingCount) ||
                 a.PlasmaDamage != b.PlasmaDamage || (a.ShockTime > 0f) != (b.ShockTime > 0f) ||
                 a.Acid != b.Acid || a.TearGas != b.TearGas || a.Inseminator != b.Inseminator ||
                 (a.InseminatedTime > 0f) != (b.InseminatedTime > 0f) || a.StatusMaterial != b.StatusMaterial;
@@ -62,7 +86,14 @@ namespace CustomMapMultiplayer
 
         private static void WriteWorldPersistentStatus(BinaryWriter w, WorldSnapshot s)
         {
-            w.Write(s.StatusTime); w.Write(s.StunTime); w.Write(s.FrozenTime); w.Write(s.PlasmaTime); w.Write(s.PlasmaDamage);
+            w.Write(s.StatusTime); w.Write(s.StunTime); w.Write(s.DancingTime);
+            w.Write(s.DancingFrameColumn); w.Write(s.DancingFrameRow);
+            w.Write(s.HasDogState);
+            if (s.HasDogState)
+            {
+                w.Write(s.DogHowling); w.Write(s.DogSpecial); w.Write(s.DogUsingSpecial); w.Write(s.DogCorpseEatingCount);
+            }
+            w.Write(s.FrozenTime); w.Write(s.PlasmaTime); w.Write(s.PlasmaDamage);
             w.Write(s.ShockTime); w.Write(s.Acid); w.Write(s.AcidTime); w.Write(s.TearGas);
             WriteWorldId(w, s.Inseminator); w.Write(s.InseminatedTime); w.Write(s.InseminationTime);
             w.Write(s.InseminationFrame); w.Write(s.StatusMaterial);
@@ -70,7 +101,14 @@ namespace CustomMapMultiplayer
 
         private static void ReadWorldPersistentStatus(BinaryReader r, WorldSnapshot s)
         {
-            s.StatusTime = r.ReadSingle(); s.StunTime = r.ReadSingle(); s.FrozenTime = r.ReadSingle();
+            s.StatusTime = r.ReadSingle(); s.StunTime = r.ReadSingle(); s.DancingTime = r.ReadSingle();
+            s.DancingFrameColumn = r.ReadInt32(); s.DancingFrameRow = r.ReadInt32(); s.HasDogState = r.ReadBoolean();
+            if (s.HasDogState)
+            {
+                s.DogHowling = r.ReadBoolean(); s.DogSpecial = r.ReadBoolean();
+                s.DogUsingSpecial = r.ReadBoolean(); s.DogCorpseEatingCount = r.ReadInt32();
+            }
+            s.FrozenTime = r.ReadSingle();
             s.PlasmaTime = r.ReadSingle(); s.PlasmaDamage = r.ReadInt32(); s.ShockTime = r.ReadSingle();
             s.Acid = r.ReadBoolean(); s.AcidTime = r.ReadSingle(); s.TearGas = r.ReadBoolean();
             s.Inseminator = ReadWorldId(r); s.InseminatedTime = r.ReadSingle(); s.InseminationTime = r.ReadSingle();
@@ -86,6 +124,22 @@ namespace CustomMapMultiplayer
         private static void ApplyWorldPersistentStatus(TestVanDammeAnim u, WorldSnapshot s, float age)
         {
             WorldStun.SetValue(u, Mathf.Max(0f, s.StunTime - age));
+            WorldDancing.SetValue(u, Mathf.Max(0f, s.DancingTime - age));
+            var dancingFrames = (Vector2Int)WorldDancingFrames.GetValue(u);
+            if (dancingFrames.x != s.DancingFrameColumn || dancingFrames.y != s.DancingFrameRow)
+                WorldDancingFrames.SetValue(u, new Vector2Int(s.DancingFrameColumn, s.DancingFrameRow));
+            var dog = u as MookDog;
+            if (dog != null && s.HasDogState)
+            {
+                WorldEntry entry;
+                if (s.DancingTime > age && WorldEntries.TryGetValue(u.Nid, out entry) &&
+                    (entry.Last == null || entry.Last.DancingTime <= 0f) && dog.enemyAI != null)
+                    dog.enemyAI.ClearActionQueue(true);
+                WorldDogHowling.SetValue(dog, s.DogHowling);
+                dog.special = s.DogSpecial;
+                WorldUsingSpecial.SetValue(dog, s.DogUsingSpecial);
+                WorldDogCorpseEating.SetValue(dog, s.DogCorpseEatingCount);
+            }
             var frozen = Mathf.Max(0f, s.FrozenTime - age);
             var wasFrozen = (float)WorldFrozen.GetValue(u) > 0f;
             WorldFrozen.SetValue(u, frozen);
@@ -119,6 +173,7 @@ namespace CustomMapMultiplayer
             WorldInseminated.SetValue(u, Mathf.Max(0f, s.InseminatedTime - age));
             WorldInsemination.SetValue(u, s.InseminationTime + age);
             WorldInseminationFrame.SetValue(u, s.InseminationFrame);
+            if (u is HellLostSoul) WorldLostSoulFlying.SetValue(u, s.LostSoulFlying);
             // Never restore inseminatedByLocalUnit: only the native owner may spawn a chestburster.
         }
 
