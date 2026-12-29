@@ -72,6 +72,12 @@ namespace CustomMapMultiplayer
             WorldCRReviveHealth.SetValue(body, state.CRReviveHealth);
             WorldCRGetUpQuick.SetValue(body, state.CRGetUpQuick);
             WorldCRReviveCount.SetValue(body.GetComponent<DolfLundgrenAI>(), state.CRReviveCount);
+            // The replica skips the native revive branch, including its local white flash.
+            // Last still holds the previous packet here; LateUpdate reapplies Last itself.
+            var previous = entry.Last;
+            if (previous != null && previous != state && state.Health > 0 && state.CRReviveTime > 0f &&
+                (previous.CRReviveTime <= 0f || previous.CRDeathCount != state.CRDeathCount))
+                EffectsController.CreateWhiteFlashPop(body.X, body.Y + 12f);
         }
 
         private static bool WorldCR666UpdatePrefix(DolphLundrenSoldier __instance, float ___t, out WorldEntry __state)

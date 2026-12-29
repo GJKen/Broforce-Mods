@@ -13,7 +13,8 @@ using System.Collections.Generic;
 static class AccessTools { public static FieldInfo Field(Type t,string n){return t.GetField(n,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic);} }
 static class Mathf { public static float Max(float a,float b){return Math.Max(a,b);} public static float Abs(float a){return Math.Abs(a);} }
 static class Time { public static float deltaTime; }
-class Unit { public float t; public int health=150; public int Nid; public bool replica,world=true; }
+class Unit { public float t,X,Y; public int health=150; public int Nid; public bool replica,world=true; }
+static class EffectsController { public static int flashes;public static float x,y;public static void CreateWhiteFlashPop(float px,float py){flashes++;x=px;y=py;} }
 class Mook:Unit { public float blindTime; }
 class DolfLundgrenAI { public int reviveCount; }
 class DolphLundrenSoldier:Mook {
@@ -26,7 +27,7 @@ public static class CRFixture {
   public float CRDownTime,CRReviveTime,CRBonusHealth;public bool CRGetUpQuick,CRClockReady;
   public double CRUpdateClock,CRDownClock;
  }
- class WorldEntry { public double CRUpdateClock,CRDownClock,BlindClock; }
+ class WorldEntry { public double CRUpdateClock,CRDownClock,BlindClock;public WorldSnapshot Last; }
  static Dictionary<int,WorldEntry> WorldEntries=new Dictionary<int,WorldEntry>();
  static long _worldEpoch=1;static bool session=true;static int checks,baseCalls;
  static bool IsWorldSession(){return session;}
@@ -37,6 +38,7 @@ public static class CRFixture {
  __PRODUCTION__
  static void Check(bool v,string message){checks++;if(!v)throw new Exception(message);}
  static WorldSnapshot Capture(DolphLundrenSoldier b){var s=new WorldSnapshot{Health=b.health};CaptureWorldCR666(b,RegisterWorldObject(b),s);return s;}
+ static void Receive(DolphLundrenSoldier b,WorldSnapshot s){ApplyWorldCR666(b,s,0f);RegisterWorldObject(b).Last=s;}
  static void Step(DolphLundrenSoldier b,float dt,bool hard) {
   Time.deltaTime=dt;WorldEntry e;
   if(WorldCR666UpdatePrefix(b,b.t,out e)) {
@@ -85,6 +87,25 @@ public static class CRFixture {
   Check(Math.Abs(blindReplica.blindTime-.98f)<.0001f&&Math.Abs(blindEntry.BlindClock-.02)<.0001,"reverse Mook update accounts the native blind step once");
   var untouched=entry.CRUpdateClock;session=false;WorldEntry ignored;Check(WorldCR666UpdatePrefix(replica,.1f,out ignored)&&ignored==null&&entry.CRUpdateClock==untouched,"offline path unchanged");session=true;
   Check(baseCalls>0,"replica base presentation retained");
+  var visual=new DolphLundrenSoldier{Nid=++id,replica=true,X=42,Y=80};RegisterWorldObject(visual);
+  var live=new WorldSnapshot{Health=150,CRReviveTime=1.5f,CRDeathCount=1,CRReviveHealth=150};
+  Receive(visual,live);Check(EffectsController.flashes==0,"mid-revive join baseline does not replay flash");
+  Receive(visual,Copy(live));Check(EffectsController.flashes==0,"same-phase packet does not replay flash");
+  var fallen=new WorldSnapshot{Health=0,CRReviveTime=0,CRDeathCount=1,CRReviveHealth=150};Receive(visual,fallen);
+  var risen=Copy(live);risen.CRDeathCount=2;Receive(visual,risen);
+  Check(EffectsController.flashes==1&&EffectsController.x==42&&EffectsController.y==92,"revive plays native flash at body offset");
+  for(int i=0;i<30;i++)ApplyWorldCR666(visual,risen,99f);
+  Check(EffectsController.flashes==1,"LateUpdate does not replay flash");
+  Receive(visual,Copy(risen));var shield=Copy(risen);shield.CRBonusHealth=30;Receive(visual,shield);
+  Check(EffectsController.flashes==1,"duplicate and shield correction do not replay flash");
+  risen=Copy(risen);risen.CRDeathCount++;Receive(visual,risen);
+  Check(EffectsController.flashes==2,"next revive count plays once even if down packet was missed");
+  fallen=Copy(fallen);fallen.CRDeathCount=risen.CRDeathCount;Receive(visual,fallen);
+  Receive(visual,Copy(risen));Check(EffectsController.flashes==3,"offscreen revive plays even when native count is unchanged");
+  var expired=Copy(risen);expired.CRReviveTime=0;expired.CRDeathCount++;Receive(visual,expired);
+  Check(EffectsController.flashes==3,"expired revive does not replay flash");
+  var dead=Copy(expired);dead.Health=0;dead.CRReviveTime=1;Receive(visual,dead);
+  Check(EffectsController.flashes==3,"non-positive health does not play revive flash");
   Console.WriteLine("PASS: "+checks+" GR666 native-clock, mutation and replica checks");
  }
 }
