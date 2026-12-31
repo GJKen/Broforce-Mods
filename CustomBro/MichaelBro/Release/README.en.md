@@ -1,21 +1,48 @@
-# MichaelBro 1.0.0 installation
+# MichaelBro (Michael Myers) installation
 
-[中文](README.md)
+[简体中文](README.md)
 
-Requires BroMaker 2.6.2 and its dependencies. Exit the game, then merge the archive's `UMM/` folder into the active mod profile. Runtime files belong in `UMM/BroMaker_Storage/GJKen-MichaelBro/`. Keep the existing `GJKen-Jotabro/` untouched.
+Character version **1.0.0**. Requires BroMaker **2.6.2** and its dependencies. MichaelBro is unlocked by default in **CUSTOM BROS**.
 
-Select **MichaelBro** in **CUSTOM BROS**. The character is unlocked by default.
+## Installation and updates
 
-When updating, remove the old `sprite.png`, `sprite-armless.png` and `gunSprite.png` from this character's folder. The new version uses deduplicated `sprite-patch.png`, `gun-patch.png` and their `*-parts.txt` mappings.
+1. Close Broforce and confirm that its process has exited.
+2. Extract `MichaelBro.zip` and merge its `UMM/` folder into the active mod profile. The complete character folder belongs at `UMM/BroMaker_Storage/GJKen-MichaelBro/`.
+3. When updating, remove leftover `sprite.png`, `sprite-armless.png` and `gunSprite.png` from this character's folder. The current package uses `sprite-patch.png`, `gun-patch.png` and their `*-parts.txt` mappings. Keep the existing `GJKen-Jotabro/` untouched.
+4. Start the game and select **MichaelBro** in **CUSTOM BROS**. The details page supports the portrait and manual intro playback. Automatic first-spawn intros are disabled for BroMaker 2.6.2's Neo-derived loading path.
 
-- Hold fire after the initial slash to loop the supplied gun atlas's third row: 18 poses and four sweeps, each dealing 8 base damage to at most three enemies. Releasing fire finishes the current action and stops the loop.
-- Use melee to throw a black-handled grey chef knife for 6 base damage. Its seven-pose animation comes from the supplied atlas's sixth non-empty row from the bottom; release occurs on the fourth pose using Blade/Bride's native projectile rules, with unit hits matched to the visible 8×4 blade and terrain collision size 4.
-- Spend one special charge for six seconds of Slaughter: the hero remains normally visible and detectable, with a dark blood-red outer silhouette, pulsing on cast and flashing for about 0.45 seconds per marked kill; swings deal 8, thrown knives deal 6, movement is 35% faster, attacks are 50% faster and knockback is reduced. Enemies on the caster's screen receive a mark that plays thirteen frames left to right and holds the last frame until death, even after the skill ends. Credited marked kills during Slaughter add 1 second once per target, with stacking allowed. No numeric countdown is displayed. Repeated special presses do not refresh the effect or spend charges while active.
-- Casting produces an outer silhouette fading in and out over about 0.9 seconds, blending dark, middle and bright reds sampled from ground blood. Each credited marked kill during Slaughter triggers a quick 0.45-second flash, then the outline hides again. Three independent flashes play over the final three seconds even without a marked kill, each fading up and down with a clear dark gap. Body and arms are composited before tracing to exclude internal seams and enclosed cavities. Kill extensions delay the expiry pulses.
-- During Slaughter, native panic away from the hero refreshes every 0.5 seconds for enemies currently on screen, passing two seconds. Unmarked enemies entering view are affected without adding marks. Native immunity and special-state restrictions still apply.
-- Running arms follow the body phase as Broctor Death does; crouching and crouch walking use separate arm poses.
-- Spawn audio plays once per character appearance. Skill audio follows intro → middle loop → ending, extending the loop with kill rewards. A reward during the ending crossfades back to the loop before resuming the remaining ending. Pitch and playback speed stay unchanged; pause also pauses audio, and death or piloting stops it.
-- Default special capacity is three; actual starting charges and refills follow the game mode. Slaughter grants no extra health or invulnerability.
-- During Slaughter, slashes and thrown knives launch ordinary enemies forward and upward into a free fall. Heavy enemies and bosses retain their native receiver rules.
+## Package contents
 
-Compilation, artwork/action checks, swing timing and Slaughter state tests have passed. Actual rendering, full levels, bosses and two-client multiplayer still require live testing.
+The complete character folder contains **16 runtime files**:
+
+```text
+BroMaker_Storage/
+└─ GJKen-MichaelBro/
+   ├─ MichaelBro.dll
+   ├─ MichaelBro.json
+   ├─ gz.michaelbro.mod.json
+   ├─ *.png
+   ├─ sprite-parts.txt
+   ├─ gun-parts.txt
+   └─ sounds/
+      └─ *.wav
+```
+
+Copy the DLL, both JSON files, all images, mappings and four WAV files together. `bin/` and `obj/` are build and test directories, not installation content. The package does not include game assemblies, dependency DLLs, PDB files or compiler caches.
+
+## Controls
+
+| Input | Effect |
+| --- | --- |
+| Fire / hold | An initial slash followed by looping combos; four sweeps per combo, each dealing 8 base damage to at most three enemies; releasing finishes the current action |
+| Melee / knife | Throw a chef knife for 6 base damage on the ground, in the air or on ropes; animal platforms such as pigs use native knife animation and hits |
+| Special | Spend one charge for six seconds of Slaughter; default capacity is three, with starting charges and refills following the game mode |
+| During Slaughter | Movement is 35% faster, attacks are 50% faster and knockback is reduced; damage remains 8 per slash and 6 per knife; each marked kill adds one second once per target, with stacking allowed |
+
+The hero stays normally visible, detectable and vulnerable, with no extra health or invulnerability. Slashes and thrown knives can launch ordinary enemies; heavy enemies and bosses retain native receiver rules. Active recasts do not refresh the skill or spend charges. A blood-red outer silhouette signals casting, marked kills and the final three seconds, without a numeric countdown. Surviving enemies keep their marks until death; kills after expiry cannot restart Slaughter.
+
+Spawn audio plays once per appearance. Skill audio follows intro, loop and ending segments, extending with kill rewards. Pause pauses audio; death or piloting stops it. Full gameplay, artwork and implementation details are maintained in the repository's root README and its linked guides.
+
+## Validation scope and known issues
+
+Compilation, packaging, artwork/action-slot checks, swing timing and Slaughter state tests have passed. The native animal-platform melee branch has passed offline regressions. The actual corpse reaction, game rendering, full levels, bosses and two-client multiplayer still require live testing.

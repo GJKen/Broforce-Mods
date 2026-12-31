@@ -100,7 +100,14 @@ namespace MichaelBroMod
         }
 
         protected override void StartKnifeMelee()
-        { StartCustomMelee(); }
+        {
+            // BroBase selects Knife instead of ThrowingKnife when standing on an animal.
+            fireHeldTime = 0f;
+            swing.Cancel();
+            gunFrame = 0;
+            hangingKnifeBody = -1;
+            base.StartKnifeMelee();
+        }
 
         protected override void StartCustomMelee()
         {

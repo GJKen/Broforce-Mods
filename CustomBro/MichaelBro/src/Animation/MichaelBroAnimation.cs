@@ -84,7 +84,7 @@ namespace MichaelBroMod
         }
 
         protected override void AnimateKnifeMelee()
-        { AnimateCustomMelee(); }
+        { base.AnimateKnifeMelee(); }
 
         protected override void AnimateHanging()
         {

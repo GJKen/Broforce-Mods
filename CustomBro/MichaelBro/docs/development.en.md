@@ -1,10 +1,12 @@
 # MichaelBro development guide
 
-[中文](development.md)
+[简体中文](development.md)
 
-[Gameplay](../README.en.md) · [Installation](../Release/README.en.md) · [Artwork](../aseprite-source/Readme.en.md)
+[Gameplay](../README.en.md) · [Installation](../Release/README.en.md) · [Artwork](../aseprite-source/Readme.en.md) · [Local materials (Chinese)](MATERIALS.md)
 
-The common directory layout and partial classes follow Jotabro. Character-specific Slaughter code lives independently under `src/Slaughter/`.
+This guide covers build commands, code responsibilities and validation limits. Controls are documented in the gameplay guide. The common directory layout and partial classes follow Jotabro. Character-specific Slaughter code lives independently under `src/Slaughter/`.
+
+## Layout and dependencies
 
 | Location | Responsibility |
 | --- | --- |
@@ -19,6 +21,8 @@ The common directory layout and partial classes follow Jotabro. Character-specif
 | `tests/`, `bin/`, `obj/`, `materials/` | Local tests, generated output and reference material |
 
 Build requirements are Windows PowerShell, the .NET Framework 3.5 C# compiler, Aseprite, BroMakerLib 2.6.2, RocketLib and Unity Mod Manager. Runtime assemblies are referenced from the local game installation. Python and Pillow are no longer build dependencies.
+
+## Building and deployment
 
 Copy `LocalBroforcePath.props.example` to `LocalBroforcePath.props`, set the local dependency paths, then run:
 
@@ -36,11 +40,33 @@ For a different Aseprite installation:
 
 Exit Broforce before directly copying all `_Mod/` files to the active profile's `UMM/BroMaker_Storage/GJKen-MichaelBro/`. Keep `GJKen-Jotabro/` untouched.
 
-`MichaelBro.cs` owns lifecycle, `MichaelBroCombat.cs` owns attacks, `MichaelBroKnockback.cs` owns resistance and bypasses Blade's directional melee parry while receiving damage, and the animation/artwork partials own visuals. `KnifeSwing` drives the 0.36-second normal attack, accelerated to about 0.24 seconds during Slaughter; damage is resolved on the same update that advances the displayed arm from the raised pose to logical frame 3, the downstroke contact pose. Six saved arm poses map to eight logical frames via `1,2,2,3,4,5,6,1`. The melee key uses `MeleeType.ThrowingKnife`; ground and airborne throws use seven complete body poses at slots 281–287 and release one chef knife on pose 4. `KitchenKnife` applies custom pixels and normal/Slaughter damage of 6/6 before the native projectile's `Fire`, including immediate spawn hits. Slaughter accelerates throw poses, the initial hold and native follow-up holds. Travel and kill attribution retain the native Blade/Bride behavior; unit collision uses the visible 8×4 blade bounds and terrain collision size changes from 8 to 4; speed is horizontal character velocity plus facing direction times 250. Early repeat presses queue without resetting the release guard. Independent arms are hidden during ground and airborne throws; previous stab slots remain as compatibility artwork. `KnifeCombat` and `CollisionDamageTarget` retain native receiver rules. `SlaughterState` owns the six-second duration, stacking 1-second kill extensions and prevention of refreshes while active. Its damage, horizontal movement and attack multipliers are 1, 1.35 and 1.5 while active, reverting to 1 on expiry or cancellation; slash damage is 8/8. Skill duration and reward animation clocks remain unscaled, and native respawn invulnerability remains intact.
+## Code entry points
+
+| File under `src/` | Responsibility |
+| --- | --- |
+| `Character/MichaelBro.cs` | Lifecycle, native movement settings and cleanup |
+| `Character/MichaelBroCombat.cs` | Slash/throw input, release timing, follow-ups and per-sweep target records |
+| `Character/MichaelBroKnockback.cs` | Reduced knockback and bypassing Blade's directional parry while preserving health damage |
+| `Animation/MichaelBroAnimation.cs` | Body/arm selection, ladders, throws and skill startup |
+| `Animation/MichaelBroArtwork.cs` | Shared atlases, native slot reconstruction and materials |
+| `Animation/KnifeSwing.cs` | Slash/combo timing and contact events, including dropped frames |
+| `Combat/KnifeCombat.cs`, `CollisionDamageTarget.cs` | Obstruction, scenery, unit and Boss receivers |
+| `Combat/KitchenKnife.cs` | Native knife spawning, damage, artwork and embedded handles |
+| `Slaughter/SlaughterAudio.cs` | Spawn audio, three skill segments, extensions, pause and cleanup |
+| `Slaughter/MichaelBroSlaughter.cs`, `SlaughterState.cs` | Skill duration, multipliers, RPC, marks and one reward per marked target |
+| `Slaughter/Visuals/SlaughterVisual.cs` | Casting pulse, marked-kill flashes and expiry pulses |
+| `Slaughter/Visuals/SlaughterSprite.cs`, `SlaughterMark.cs` | Native-depth enemy stamps and their thirteen-frame animation |
+| `Slaughter/Visuals/SlaughterOutline.cs` | Composited outer silhouette excluding seams and enclosed cavities |
+
+`KnifeSwing` drives the 0.36-second normal attack, accelerated to about 0.24 seconds during Slaughter; damage is resolved on the same update that advances the displayed arm from the raised pose to logical frame 3, the downstroke contact pose. Six saved arm poses map to eight logical frames via `1,2,2,3,4,5,6,1`. The melee key uses `MeleeType.ThrowingKnife`; ground and airborne throws use seven complete body poses at slots 281–287 and release one chef knife on pose 4. `KitchenKnife` applies custom pixels and normal/Slaughter damage of 6/6 before the native projectile's `Fire`, including immediate spawn hits. Slaughter accelerates throw poses, the initial hold and native follow-up holds. Travel and kill attribution retain the native Blade/Bride behavior; unit collision uses the visible 8×4 blade bounds and terrain collision size changes from 8 to 4; speed is horizontal character velocity plus facing direction times 250. Early repeat presses queue without resetting the release guard. Independent arms are hidden during ground and airborne throws; previous stab slots remain as compatibility artwork. `KnifeCombat` and `CollisionDamageTarget` retain native receiver rules. `SlaughterState` owns the six-second duration, stacking 1-second kill extensions and prevention of refreshes while active. Its damage, horizontal movement and attack multipliers are 1, 1.35 and 1.5 while active, reverting to 1 on expiry or cancellation; slash damage is 8/8. Skill duration and reward animation clocks remain unscaled, and native respawn invulnerability remains intact.
 
 Rope throws retain body slot 119–124 from the start of the action and animate arm slots 49–55; a two-hand traversal pose first selects one-hand grip slot 119. The head, torso, legs and left-hand grip remain unchanged. The first two stages now use the right-hand/knife pixels from ground throw poses 1 and 2, without importing the ground body; the separated arm layers then continue the rope throw. Slots 119 and 124 have one deleted preparation pose in the complete editing source and skip that pose at runtime, while slots 120–123 play all seven stages. Release stays on pose 4. Follow-ups and Slaughter use the existing clock. Detaching restores complete-body throws; ceiling hangs retain their state after recovery. Offline regressions cover six bodies, ziplines and ceiling hangs, normal/empowered speed, follow-ups, dropped frames, detaching and interruption. This update has not received live acceptance.
 
+Animal platforms retain the native `BroBase.StartMelee` rule that selects `Knife`. `StartKnifeMelee` cancels the independent slash and enters the native knife lifecycle; `AnimateKnifeMelee` retains native poses and contact. When no living target is available, the native non-gibbing zero-damage corpse hit preserves dead pigs' knife reaction. Ordinary ground, airborne and rope throws continue through the custom `ThrowingKnife` path. Offline target-selection and animation regressions pass; the live reaction remains unverified.
+
 `NebroM` is the BroMaker Neo foundation. No Jotabro DLL, Stand, time stop, carrying, dual portrait or Ora resources are compiled or packaged. Source actions map to slots through `art_actions.lua`; `export_art.lua` reads them without modifying them. Unused knife rows have been removed from production exports.
+
+## Artwork and cleanup
 
 The previous PNG inputs and Python exporter are local historical material. Path mappings are recorded in [MATERIALS.md](MATERIALS.md).
 
@@ -62,7 +88,7 @@ During respawn invulnerability, the original `InvulnerabilityFlash` changes `_Ti
 
 ## Skill state, marks and panic
 
-Slaughter spends one charge for six seconds, with damage, horizontal movement and attack multipliers of 3, 1.35 and 1.5. Credited marked kills add one second without a six-second cap, once per target. Active recasts do not refresh or spend charges, and late kills cannot restart the skill. Death, piloting and destruction clear the owner's state and marks.
+Slaughter spends one charge for six seconds, with damage, horizontal movement and attack multipliers of 1, 1.35 and 1.5. It does not increase damage per hit: slashes deal 8 and thrown knives deal 6. Credited marked kills add one second without a six-second cap, once per target. Active recasts do not refresh or spend charges, and late kills cannot restart the skill. Death, piloting and destruction clear the owner's state and marks.
 
 `MichaelBroSlaughter` shares the caster's on-screen enemy snapshot through RPC. During Slaughter, it reselects visible enemies every 0.5 seconds and calls `PanicSlaughterEnemiesRPC`, applying native `Panic(direction, 2f, false)` independently of marks. Newly visible enemies panic without receiving new marks; native immunity rules apply. Each initially selected enemy receives the thirteen-frame `specialAnim.png` stamp, playing left to right at 30 ms per frame and holding the final frame until death, including after skill expiry. The mark center is at least 12 pixels above the target's feet, keeping its lowest visible edge at least two pixels above them with this atlas's bottommost occupied row at 26. Credited kills during an active skill extend it once per marked enemy; duplicate callbacks and RPCs cannot grant repeated rewards, and late kills cannot restart an expired skill. Death, piloting and character destruction clear this character's marks. `SlaughterOutline` composites the current body and arm masks with their actual sprite positions in a 64×64 buffer, traces only the exterior boundary and excludes enclosed cavities. It rebuilds on pose or offset changes and uses alpha blending for smooth fades; the original renderers retain normal visibility and tint. `SlaughterVisual` handles the casting pulse, short marked-kill flashes and three soft expiry pulses; `SlaughterSprite` draws enemy stamps. No numeric countdown is displayed.
 
