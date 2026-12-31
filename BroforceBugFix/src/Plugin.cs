@@ -113,6 +113,8 @@ namespace BroforceBugFix
                 chinese ? "修复地图缓存重载后地形显示异常" : "Fix terrain initialization on cached map reloads");
             changed |= DrawToggle(ref Settings.EnableRollLandSoundFix,
                 chinese ? "修复角色翻滚落地时缺少语音导致的错误" : "Fix roll landing errors when a bro has no voice");
+            changed |= DrawToggle(ref Settings.EnableThrowAnimationReleaseFix,
+                chinese ? "修复投掷出手帧按下键重复投掷" : "Prevent repeated throws when pressing down on the release frame");
 
             if (changed && !allFixesChanged)
             {
@@ -184,6 +186,11 @@ namespace BroforceBugFix
                 RollLandSoundFix.Apply();
             else
                 RollLandSoundFix.Remove();
+
+            if (enabled && settings.EnableThrowAnimationReleaseFix)
+                ThrowAnimationReleaseFix.Apply();
+            else
+                ThrowAnimationReleaseFix.Remove();
         }
 
         private static void SetAllFixes(BugFixSettings settings, bool enabled)
@@ -196,6 +203,7 @@ namespace BroforceBugFix
             settings.EnableBroCeasarAudioFix = enabled;
             settings.EnableBlockCacheInitializationFix = enabled;
             settings.EnableRollLandSoundFix = enabled;
+            settings.EnableThrowAnimationReleaseFix = enabled;
         }
 
         private static bool AreAllFixesEnabled(BugFixSettings settings)
@@ -207,7 +215,8 @@ namespace BroforceBugFix
                    settings.EnableSandstormSetupFix &&
                    settings.EnableBroCeasarAudioFix &&
                    settings.EnableBlockCacheInitializationFix &&
-                   settings.EnableRollLandSoundFix;
+                   settings.EnableRollLandSoundFix &&
+                   settings.EnableThrowAnimationReleaseFix;
         }
 
         private static void SaveSettings(UnityModManager.ModEntry modEntry)

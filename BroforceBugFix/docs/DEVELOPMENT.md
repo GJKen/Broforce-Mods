@@ -27,6 +27,7 @@
 | `BroCeasarAudioFix.cs` | `BroCeasarAudio` | `EnableBroCeasarAudioFix` | [Bro Caesar 枪管循环声](../issues/ISSUES-2026-11-30-BroCaesar技能后枪管循环声残留.md) |
 | `BlockCacheInitializationFix.cs` | `BlockCacheInitialization` | `EnableBlockCacheInitializationFix` | [地图缓存初始化中断](../issues/ISSUES-2026-12-05-地图缓存重载后地形初始化中断.md) |
 | `RollLandSoundFix.cs` | `RollLandSound` | `EnableRollLandSoundFix` | [翻滚落地语音空引用](../issues/ISSUES-2026-12-12-翻滚落地语音空引用.md) |
+| `ThrowAnimationReleaseFix.cs` | `ThrowAnimationRelease` | `EnableThrowAnimationReleaseFix` | [投掷动画重复出手](../issues/ISSUES-2026-12-31-投掷出手帧按下键重复生成投掷物.md) |
 
 各修复使用独立补丁类和 Harmony ID；卸载只移除本插件自己的补丁，保留其它 Mod。调用链、具体修复机制和验收边界统一维护在表中的问题记录。
 
@@ -87,6 +88,7 @@ powershell -ExecutionPolicy Bypass -File .\BuildAndDeploy.ps1
 | [Bro Caesar 枪管循环声](../issues/ISSUES-2026-11-30-BroCaesar技能后枪管循环声残留.md) | `0.6.0` 已构建部署；此前 CMM 临时载体获用户声音正常反馈 | 迁入通用插件后，待用户禁用 CMM 做离线验证，再验证联机及普通释放；旧载体结果不视为迁移后验收 |
 | [地图缓存初始化中断](../issues/ISSUES-2026-12-05-地图缓存重载后地形初始化中断.md) | `0.7.0` 双端部署；联机两端及禁用 CMM 的离线模式各 10 项受控检查，FRP 同图、普通重开、缓存复用及缓存缺项重载通过 | 不含全部地图、全部地形子类或离线完整关卡回归；首次自动加入超时后使用原生加入请求恢复，详见问题记录 |
 | [翻滚落地语音空引用](../issues/ISSUES-2026-12-12-翻滚落地语音空引用.md) | `0.8.0` .NET 3.5 构建部署本机；候选21项受控检查通过，正式加载后真实Update中的滚动第7帧、音效返回及完整Update返回通过，验证后关闭游戏 | 正式样本受控设置滚动帧，不等于自然高处跌落全过程；自然及双端联机待验。只处理本地音效入口，不新增RPC或同步字段 |
+| [投掷动画重复出手](../issues/ISSUES-2026-12-31-投掷出手帧按下键重复生成投掷物.md) | `0.9.2` 构建部署本机、可见窗口下完成 30 个定向样本：Brochete 四帧及受控六帧从 14/15/14 变为 14/14/14，Colonel 主雷从 1/2/1 变为 1/1/1；两人口袋投掷、Lee Broxmas 和 Rambro 回归通过，清理后关闭游戏；旧版证据见正文 | 运行时 64 名逐角色筛查完成，不代表全部技能变体通过；六帧分支临时选择水平角度，目标依赖路径、全道具、人工连续实时输入及双端联机未完整覆盖。只替换已定位动画的出手调用，不新增 RPC；Cobro 由作者处理 |
 
 2026-11-21 首轮精简构建还通过了开关与配置重载检查。该轮旧修复回归与随后 `0.5.0` 沙尘暴构建的定向验收分别记录；后续源码调整不自动继承首轮结果，不据此声称 `0.5.0` 已完整重验全部旧修复。
 

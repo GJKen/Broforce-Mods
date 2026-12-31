@@ -13,5 +13,6 @@ namespace BroforceBugFix
         public bool EnableBroCeasarAudioFix = true;
         public bool EnableBlockCacheInitializationFix = true;
         public bool EnableRollLandSoundFix = true;
+        public bool EnableThrowAnimationReleaseFix = true;
     }
 }

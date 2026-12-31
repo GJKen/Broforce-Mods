@@ -6,7 +6,7 @@ This is a Unity Mod Manager + Harmony bug-fix plugin for the Steam version of Br
 
 ## Current Fixes
 
-The current package version is `0.8.0` and contains eight fixes:
+The current package version is `0.9.2` and contains nine fixes:
 
 - Prevents the same `DoodadCrate` from recursively entering `ActuallyCollapse` before the previous call has finished. This fixes infinite recursion, rapidly increasing explosion effects, severe frame drops, and `StackOverflowException` when adjacent explosive ammunition crates trigger one another.
 - Clears a previous room's paused RPC stream and queued messages when joining a new lobby from MainMenu. This prevents an unfinished Workshop load from blocking the next official-map join, independently of CustomMapMultiplayer.
@@ -17,11 +17,13 @@ The current package version is `0.8.0` and contains eight fixes:
 - Preserves newly created blocks until their first-frame initialization on cached map reloads, preventing incorrect background health, foreground null references, and missing terrain decoration. Controlled offline comparisons and FRP tests with a missing cache entry passed; see the [issue record](issues/ISSUES-2026-12-05-地图缓存重载后地形初始化中断.md).
 - Prevents missing voice holders on bros such as LeeBroxmas from interrupting the character's update during a landing roll. Skips the unavailable voice while updating the cooldown. Deployed locally; a controlled roll frame in the installed build's normal Update passed. See the [issue record](issues/ISSUES-2026-12-12-翻滚落地语音空引用.md).
 
+- Prevents shared throwing animations, the native Lee Broxmas and Brochete knife animations, and Colonel James Broddock's cluster-grenade animation from releasing again when pressing down redraws the release frame. Preserves animation redraws, virtual skill overrides, and normal multi-stage knife bursts. See the [issue record](issues/ISSUES-2026-12-31-投掷出手帧按下键重复生成投掷物.md) for validation scope.
+
 | Item | Current value |
 | --- | --- |
-| Package version | `0.8.0` |
+| Package version | `0.9.2` |
 | Static build | Passed |
-| In-game retest | Candidate and locally installed build controlled checks passed for the roll landing sound fix; natural gameplay and multiplayer checks remain pending. See the [validation summary](docs/DEVELOPMENT.md#验证范围与复测要求) for existing fixes |
+| In-game retest | With the game window visible, toggle comparisons passed for Brochete's normal four-frame and controlled six-frame paths and Colonel's cluster grenade. Both bros' pocket throws, Lee Broxmas, and Rambro passed regression checks. Multiplayer remains pending. See the [validation summary](docs/DEVELOPMENT.md#验证范围与复测要求) for existing fixes |
 
 The first collapse still runs the complete original logic, including the explosion, area damage, normal chain reaction, drops, and network RPCs. The patch only skips nested re-entry while the same instance has not finished exiting.
 
@@ -40,6 +42,7 @@ The UMM Mod enabled state is the outermost switch. The plugin panel has two addi
 - `Stop Bro Caesar's gun loop after the special`: The individual toggle for Bro Caesar's lingering gun spin loop.
 - `Fix terrain initialization on cached map reloads`: The individual toggle for map cache initialization.
 - `Fix roll landing errors when a bro has no voice`: The individual toggle for missing roll landing voices.
+- `Prevent repeated throws when pressing down on the release frame`: The individual toggle for repeated throw releases.
 
 All plugin-level toggles are enabled by default. Each fix requires UMM and its individual switch to be enabled. Setting changes apply immediately.
 
@@ -51,7 +54,7 @@ Close Broforce and confirm that its process has exited before placing `BroforceB
 <UMM>\Mods\GJKen-BroforceBugFix\
 ```
 
-Restart the game and confirm that `Broforce Bug Fix 0.8.0` is enabled in UMM. The lobby fix is required on the affected joining machine. All participants should use the same version for the other fixes. The roll landing sound patch handles local character updates on each peer without adding RPCs.
+Restart the game and confirm that `Broforce Bug Fix 0.9.2` is enabled in UMM. The lobby fix is required on the affected joining machine. All participants should use the same version for the other fixes. The roll landing sound and throw patches handle local character updates on each peer without adding RPCs.
 
 ## Build
 

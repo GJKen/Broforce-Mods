@@ -2,7 +2,7 @@
   "Id": "BroforceBugFix",
   "DisplayName": "Broforce Bug Fix",
   "Author": "GJKen",
-  "Version": "0.8.0",
+  "Version": "0.9.2",
   "AssemblyName": "BroforceBugFix.dll",
   "EntryMethod": "BroforceBugFix.Plugin.Load"
 }

@@ -8,6 +8,7 @@ The fix version identifies the corresponding historical milestone. See the [proj
 
 | Issue | Status | Fix version |
 | --- | --- | --- |
+| [Extra throwable when pressing down on the release frame](ISSUES-2026-12-31-投掷出手帧按下键重复生成投掷物.md) | Deployed locally; added Brochete's knife animations and Colonel's cluster grenade, with visible-window toggle comparisons, normal bursts, and subsequent throws verified; multiplayer pending | `0.9.2` |
 | [Null voice holder during a landing roll](ISSUES-2026-12-12-翻滚落地语音空引用.md) | Deployed locally; 21 candidate checks and an installed-build controlled roll frame in normal Update passed; game closed afterward; natural and multiplayer validation pending | `0.8.0` |
 | [Terrain initialization interrupted on cached map reloads](ISSUES-2026-12-05-地图缓存重载后地形初始化中断.md) | Deployed on both peers; controlled offline comparisons and FRP reloads with a missing cache entry passed, verified through runtime data and logs | `0.7.0` |
 | [Bro Caesar gun loop persists after the special](ISSUES-2026-11-30-BroCaesar技能后枪管循环声残留.md) | Moved into the general bug-fix plugin and deployed to both peers; offline and online user verification pending | `0.6.0` |
