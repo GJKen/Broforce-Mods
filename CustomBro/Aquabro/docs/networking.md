@@ -1,56 +1,56 @@
-# Aquabro multiplayer integration
+# Aquabro 联机适配指南
 
-This is a character-specific integration example for the shared RocketLib and BroMaker networking changes. The implementation was generated with AI; testing covers selected offline cases and limited two-player sessions, not every multiplayer scenario.
+[English](networking.en.md)
 
-Updated 2026-11-21. The [current deployment and validation summary](../当前角色实际应用状态.md) records the shipped DLL, matching peer deployments and remaining work. Dated issue records retain the evidence and limits of each repair.
+[角色玩法](../README.md) · [机制与开发](development.md) · [验证指南](validation.md) · [问题索引](../issues/README.md)
 
-## Dependencies
+本页说明Aquabro如何使用共享RocketLib／BroMaker网络接口。实现包含AI生成代码；既有离线与双端结果只覆盖记录场景，不能据此宣称所有联机情况通过。[验证指南](validation.md)区分历史构建证据与当前待办。
 
-Use matching framework builds on every peer. These source changes depend on the networking work in [RocketLib PR #1](https://github.com/Gorzontrok/RocketLib/pull/1) and [BroMaker PR #29](https://github.com/Gorzontrok/Bro-Maker/pull/29). Existing published framework packages may not contain those changes. Both peers also need the same Aquabro code and resources.
+## 依赖
 
-The repository records compatible framework revisions through its RocketLibMultiplayer and BroMakerMultiplayer submodules. BroMaker's PR branch contains the same public framework sources as the recorded BroMaker revision; it excludes historical local test reports.
+双方必须使用相互匹配的框架、Aquabro DLL和资源。相关接口来自[RocketLib PR #1](https://github.com/Gorzontrok/RocketLib/pull/1)与[BroMaker PR #29](https://github.com/Gorzontrok/Bro-Maker/pull/29)，既有公开包不一定包含这些修改；仓库子模块记录对应框架源码版本。
 
-The additional 60 Hz trident state and smoothing path is integrated into CustomMapMultiplayer. Its final dual-peer flight-continuity acceptance remains pending; see the [trident issue](../issues/2026-11-15-三叉戟飞行联机断续.md).
+长矛60Hz专项状态与平滑路径由CustomMapMultiplayer提供，不再依赖BroforceBugFix。最终两端互换攻击方的连续性体验尚待验收，见[飞行断续记录](../issues/ISSUES-2026-11-15-三叉戟飞行联机断续.md)。
 
-## Code to review
+## 代码入口
 
-| Behavior | Implementation |
+| 行为 | 实现 |
 | --- | --- |
-| Normal and charged trident spawning | `FireTrident` in [Aquabro.cs](../src/Aquabro.cs) uses the game's `SpawnProjectileOverNetwork` entry point on the owning character with immediate execution. Remote characters do not initiate a second spawn. |
-| Charge and throw animation | `BroadcastTridentAnimation` sends a reliable immediate event when the owner enters charge, throw recovery or idle/cancellation. Remote characters advance that visual state instead of reconstructing attacks from interpolated input snapshots. |
-| Trident impact and splash | `ResolveWaterImpact` reuses the registered spear's native `MakeEffects` RPC with immediate execution. The remote path requires the matching projectile NID and sender owner before applying the splash, and the impact marker prevents repeated application to the same instance. |
-| Projectile lifetime | `RunTridentLife`, `LimitTridentStep`, and `RestoreTridentStep` stop remote travel at expiry while retaining the object for the owner's impact notification. They also preserve the charged spear's per-frame movement budget. |
-| Skill selection and casting | [AquabroSkills.cs](../src/AquabroSkills.cs) sends character-specific selection and cast events; remote peers apply the corresponding visuals. |
-| Shark control | The owner sends immediate position, facing, cast ID and cast-age updates at up to 30 Hz. Remote submerged sharks smooth the authoritative samples with at most 100 ms of velocity prediction; they do not replay hero input or query local terrain. Older samples and updates from another cast are ignored. Manual and timeout breaches use one immediate reliable event with the exact launch position, including events received before the remote visual exists. Both peers require this matching RPC signature. |
-| Maelstrom control | The caster sends an immediate reliable cast ID and authoritative position, age, route bounds and remaining route state. Remote visuals follow that route instead of checking their own terrain. Each victim's owner applies continuous suction and heavy-Mook control; replicas do not apply a second impulse. Pulse and final damage remain caster-only. |
-| Damage | Relevant damage paths run on the owning character. This is an implementation choice to review; it is not proof that every target or skill has correct shared damage. |
+| 普通／蓄力投掷 | Aquabro.cs的FireTrident仅由角色拥有端调用原生SpawnProjectileOverNetwork，immediate执行，远端不重复生成 |
+| 蓄力与投掷动作 | BroadcastTridentAnimation在蓄力、收招及取消等阶段发送可靠即时事件，远端按事件播放，不从旧插值输入重新触发 |
+| 命中与水花 | ResolveWaterImpact复用已登记长矛的原生MakeEffects RPC，校验NID和发送者owner，实例标记防重复 |
+| 寿命 | RunTridentLife、LimitTridentStep、RestoreTridentStep限制到期运动，保留远端对象等拥有端结果；蓄力三子步共用本帧时间预算 |
+| 技能选择与施放 | AquabroSkills.cs广播角色专属选择／施放事件，各端显示对应效果与玩家HUD |
+| 鲨鱼 | 拥有端最高30Hz发送immediate位置、朝向、施法编号及年龄；远端平滑且最多100ms预测，不重放输入／判地形。手动／超时跃起共用可靠准确位置事件，支持早于视觉到达的跃起；旧状态及其它施法不能覆盖 |
+| 漩涡 | 可靠immediate施法与初始路线，后续同步权威位置、时间和剩余路线；远端不重新探墙。每个敌人的拥有端施加持续吸力／重装控制，周期／收尾伤害由施法者拥有端发起 |
+| 伤害 | 按对应拥有端进入原生伤害接口；这是实现分工，不能单凭分工推断每种目标都已实机验证 |
 
-Other character authors can reuse the public framework interfaces, but must adapt their own random outcomes, skill state, object spawning, event handling, and damage rules. Aquabro's skill RPCs are not a general-purpose framework protocol.
+其它角色可复用公共框架接口，但必须自行定义随机结果、实例生成、事件、技能状态及伤害规则。Aquabro专属RPC不构成通用框架协议。
 
-## Validation and limits
+## 验证与边界
 
-### Current evidence
+### 已有证据
 
-The three 2026-11-21 size-reduction rounds passed the recorded offline regressions, comparisons between old and new game processes, and targeted two-player checks. The latest round used matching DLLs on the local host and the 5700G client; see the [third-round report](精简批量补充验证-2026-11-21.md).
+2026-11-21三轮精简有既有离线、新旧进程对照与真实双端定向记录，详见[历史第三轮报告](../materials/optimization/精简批量补充验证-2026-11-21.md)。这是当时匹配模块的结果，不能证明当前进程仍加载该版本。
 
-| Area | Confirmed scope |
+| 范围 | 已确认内容 |
 | --- | --- |
-| Normal and charged tridents | Both peers threw at the expected speeds, observed the expected projectile and splash counts, and retained owner-only firing and charged-blast resolution. |
-| Four skills | Targeted casts from both peers covered visuals, damage and suction authority, the seven-column shared damage budget, shark steering and breach events, ammo, HUD selection and effect cleanup. |
-| Shark movement repair | The 2026-11-17 owner/observer descent probes agreed and preserved pause; the user accepted the dual-peer gameplay result. The initial Inspector authentication failure was resolved during that repair. See the [shark record](../issues/2026-11-17-鲨鱼潜行远端移动顿挫.md). |
-| Maelstrom ownership and route | Offline ownership/route cases and actual transport checks are recorded in the [maelstrom issue](../issues/2026-11-16-漩涡敌人状态联机分歧.md); the 2026-11-21 report includes casts from both peers. |
+| 普通／蓄力 | 双方投掷的速度、投射物与实际水花数量、拥有端单次生成及蓄力结算 |
+| 四技能 | 双方定向施法覆盖表现、伤害／吸力权限、七柱共享预算、鲨鱼操控及跃起、次数、HUD与清理 |
+| 鲨鱼潜行 | 11月17日两端下坠曲线受控探针及暂停通过，用户确认联机体验；见[记录](../issues/ISSUES-2026-11-17-鲨鱼潜行远端移动顿挫.md) |
+| 漩涡 | 所有权／路线离线与实际双端传输、用户确认分别记录于[对应问题](../issues/ISSUES-2026-11-16-漩涡敌人状态联机分歧.md)；11月21日另有双方施法 |
 
-### Regression entry points
+### 回归入口
 
-The checked-in offline tests exercise production code with controlled dependencies. They support the recorded cases; the game-session evidence above establishes actual transport coverage.
+测试用受控依赖执行生产代码，离线网络桩只证明用例；真实传输以相应实机记录为准。
 
-- [Test-Charge.ps1](../tests/Test-Charge.ps1): charge, interruptions, immediate animation/spawn events, rejection of stale remote input as an attack trigger, owner-only firing and melee timing.
-- [Test-TridentLifetime.ps1](../tests/Test-TridentLifetime.ps1): movement budgets, expiry, wall contact and remote waiting for the owner's impact.
-- [Test-WaterBlastZones.ps1](../tests/Test-WaterBlastZones.ps1): splash contacts, damage boundaries, owner/NID checks and duplicate-impact suppression.
-- [Test-Spring.ps1](../tests/Test-Spring.ps1): the complete four-skill suite. Its compiled executable also supports `--maelstrom-network` and `--shark-network` for the targeted ownership, route and movement cases described in the issue records.
+- [Test-Charge.ps1](../tests/Test-Charge.ps1)：蓄力、打断、即时动作／生成事件、旧远端输入不重触发、拥有端单次投掷和近战时序。
+- [Test-TridentLifetime.ps1](../tests/Test-TridentLifetime.ps1)：子步预算、到期、撞墙及等待拥有端水花。
+- [Test-WaterBlastZones.ps1](../tests/Test-WaterBlastZones.ps1)：接触、边界、owner／NID及重复水花抑制。
+- [Test-Spring.ps1](../tests/Test-Spring.ps1)：四技能综合；编译后入口支持--maelstrom-network和--shark-network定向检查。
 
-Environment requirements, the remaining regression entry points and probe limits are maintained in the [test guide](../tests/Readme.md).
+环境、其它入口及探针限制见[测试说明](../tests/Readme.md)。
 
-### Remaining scope
+### 待验范围
 
-Precise attack-animation latency, late-join charge recovery and the final trident flight-continuity gameplay check remain open. The targeted results also leave all-map coverage, full Boss fights, three-player sessions and extreme latency/loss matrices unverified. The [attack-animation record](../issues/2026-11-13-普攻与蓄力攻击动画联机延迟.md) distinguishes its initial local-only deployment from the later two-peer projectile checks.
+精确攻击动画延迟、晚加入时的蓄力恢复、长矛最终飞行连续性仍待专项验收。全地图、完整Boss战、三端及极端延迟／丢包矩阵未全面覆盖。[攻击动画记录](../issues/ISSUES-2026-11-13-普攻与蓄力攻击动画联机延迟.md)保留初轮仅本机部署与后续双端投掷验证的区别。

@@ -7,7 +7,7 @@
 ## 固定目标与授权边界
 
 - 最终目标：减小正式部署的 Aquabro.dll 实际字节数，同时保持全部原机制。性能微优化、代码行数缩短、源码变小本身不能算成功。
-- 每轮至少减少 512 字节；使用相同正式编译器和参数独立复编译核对，五类蒙版完整字节相同、受影响机制实机前后对照、五组回归通过才保留并新增 docs 验收报告。
+- 每轮至少减少 512 字节；使用相同正式编译器和参数独立复编译核对，五类蒙版完整字节相同、受影响机制实机前后对照、五组回归通过才保留并新增 materials/optimization 验收报告。
 - 每轮和重试显式使用 --effort max；模型沿用 Codeg 当前设置。不要改回默认 low，也不要擅自换模型。
 - 验证失败：撤销当前方案，换可行实现；候选可用方案耗尽后恢复并跳过，继续找其他候选。不能第一次失败就结束任务，也不能通过放宽测试或改变原机制验收。
 - 保留全部既有未提交工作、既有已验收轮次和其他插件修改；不得 stash、checkout、reset、clean、提交或推送来恢复。用户没有要求 Git 发布。
@@ -33,8 +33,8 @@
 | 控制器独立验收记录 | attempt-尝试/size-verification.json、independent-build、Test-*.log |
 | 构建与部署设置 | CustomBro/Aquabro/LocalBuild.json（本机配置，不输出凭据） |
 | 正式 DLL | CustomBro/Aquabro/_Mod/Aquabro.dll |
-| 简要用户说明 | CustomBro/Aquabro/docs/自动精简使用说明.md |
-| 验收结果摘要 | CustomBro/Aquabro/docs/自动精简历史.md |
+| 简要用户说明 | CustomBro/Aquabro/docs/auto-optimize.md |
+| 验收结果摘要 | CustomBro/Aquabro/materials/optimization/自动精简历史.md |
 
 Codeg CLI 通过 `AQUABRO_CODEG_CLI` 环境变量指定，未指定时从 PATH 查找。Codeg 服务需运行；不要盲目重复启动服务或读取凭据。PowerShell 7 和 Python 可分别用 `Get-Command pwsh`、`Get-Command python` 查询。桌面已有启动、状态、停止三个快捷方式，但用户无需自己操作。
 
@@ -72,10 +72,10 @@ Codeg CLI 通过 `AQUABRO_CODEG_CLI` 环境变量指定，未指定时从 PATH �
 ## 已处理问题与可信历史
 
 - 旧自动化默认继承 low，现已在 Controller.round 中显式传入 --effort max，已通过 Codeg launch.effective.effort 验证。重试也必须如此。
-- 交接历史增长曾让 Windows 命令行超过长度限制（WinError 206），现使用 --prompt -，通过 subprocess.run(input=完整提示词, encoding='utf-8') 传递；不要改回把全文放命令参数。完整提示词仍保存为 prompt.md，超过5万字符的真实 CLI 传输已验证。
+- 旧控制器曾用 --prompt -／UTF-8 stdin 解决 WinError 206，完整提示保存在 prompt.md。这是历史实现；新会话交接遵循仓库根约束，完整中文任务写入工作区 UTF-8 交接文件，启动提示仅提供其路径。本轮未修改控制器代码，不能把旧实现描述当作新会话操作规范。
 - Codeg 曾以进度文字结束而未提交JSON，返回 output_schema_unmet。不要把这种基础设施失败当作机制失败或已完成；控制器确认终止后回退，再开新对话重试。round.md 已要求完成/回退后提交最终结构化结果。
-- 20261023-100531 第1轮已验收：内嵌蒙版无损DEFLATE，DLL从761856降至159744字节，减少602112字节（约79.03%）。完整蒙版、原机制、五回归及部署已验收，报告在 docs/自动精简-20261023-100531-0001.md。此处仅为历史锚点；当前值以状态、历史、实际文件为准，后续不要重复实施这一轮。
-- 后续 DLL 体积节点及已验收源码微优化摘要见 `docs/自动精简历史.md`；中间细节以该表和保留的体积报告为准。
+- 20261023-100531 第1轮已验收：内嵌蒙版无损DEFLATE，DLL从761856降至159744字节，减少602112字节（约79.03%）。完整蒙版、原机制、五回归及部署已验收，报告在 materials/optimization/自动精简-20261023-100531-0001.md。此处仅为历史锚点；当前值以状态、历史、实际文件为准，后续不要重复实施这一轮。
+- 后续 DLL 体积节点及已验收源码微优化摘要见 `materials/optimization/自动精简历史.md`；中间细节以该表和保留的体积报告为准。
 - 20261023-151126 批次曾从159744字节继续启动；批次/PID/会话随重启变化，绝不能硬编码本文件旧值用于停止或恢复。
 
 ## 用户可在下次直接说

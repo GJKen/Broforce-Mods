@@ -1,6 +1,8 @@
-﻿# 四技能正式源稿与导出
+# 四技能正式源稿与导出
 
-本目录维护技能的可编辑文件、源帧、图层和蒙版导出。操作、伤害、移动、消散及生效条件统一见 [角色 README](../../README.md#技能选择与施法通则)；部署和验收状态见 [部署与验证索引](../../当前角色实际应用状态.md)。
+[English](Readme.en.md)
+
+本目录维护技能的可编辑文件、源帧、图层和蒙版导出。操作、伤害、移动、消散及生效条件统一见 [角色 README](../../README.md#技能选择与施法通则)；验收范围见 [验证指南](../../docs/validation.md)。
 
 ## 酸蚀水体源稿
 
@@ -41,4 +43,4 @@
 
 [build_runtime_atlases.lua](../../tools/build_runtime_atlases.lua) 的 `skills` 参数指定本目录，负责施法身体格；[export_skill_effects.lua](../../tools/export_skill_effects.lua) 读取特效稿，生成四张完整特效 PNG、猎杀本体／前后景水花三张分层 PNG 与四份 `*PixelMask.cs`。它们由 [BuildAssets.ps1](../../BuildAssets.ps1) 统一调用，再把蒙版编入 DLL。
 
-PNG、蒙版和 DLL 必须配套更新；生成的 C#／PNG 不能替代 Aseprite 编辑稿。运行时播放和生效帧由代码决定，修改源稿时长不等于修改代码时序。构建命令统一见 [README](../../README.md#构建关闭游戏与部署)。本目录保留原正式八份源稿、酸蚀水体子目录和本文。
+PNG、蒙版和 DLL 必须配套更新；生成的 C#／PNG 不能替代 Aseprite 编辑稿。运行时播放和生效帧由代码决定，修改源稿时长不等于修改代码时序。构建命令统一见 [README](../../README.md#构建关闭游戏与部署)。本目录保留原正式八份源稿、酸蚀水体／血水子目录和本文。

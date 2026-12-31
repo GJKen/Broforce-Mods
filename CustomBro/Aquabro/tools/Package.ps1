@@ -11,12 +11,12 @@ $packageSources = @($AssemblyPath) + @(Get-ChildItem -LiteralPath $contentRoot -
     Select-Object -ExpandProperty FullName)
 # Resolve every source before replacing the generated package files.
 $packageSources = @(Get-Item -LiteralPath $packageSources -ErrorAction Stop)
-$readmePath = Join-Path $releaseRoot 'README.md'
-Get-Item -LiteralPath $readmePath -ErrorAction Stop | Out-Null
+$readmePaths = @((Join-Path $releaseRoot 'README.md'), (Join-Path $releaseRoot 'README.en.md'))
+Get-Item -LiteralPath $readmePaths -ErrorAction Stop | Out-Null
 New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
 Get-ChildItem -LiteralPath $packageRoot -File | Remove-Item -Force
 Copy-Item -LiteralPath $packageSources.FullName -Destination $packageRoot -Force
 $zipPath = Join-Path $releaseRoot 'Aquabro.zip'
-Compress-Archive -LiteralPath (Join-Path $releaseRoot 'UMM'), $readmePath -DestinationPath $zipPath -Force
+Compress-Archive -LiteralPath (@((Join-Path $releaseRoot 'UMM')) + $readmePaths) -DestinationPath $zipPath -Force
 Write-Output ('Aquabro package directory: ' + $packageRoot)
 Write-Output ('Aquabro package archive: ' + $zipPath)

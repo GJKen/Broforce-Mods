@@ -1,24 +1,22 @@
 # Aquabro
 
-[简体中文](README.md) | English
+[简体中文](README.en.md)
 
 Portrait artwork provided by Discord user **@tongli0800**.
 
 English edition updated December 4, 2026, based on the gameplay guide updated November 21, 2026. Damage values are base values; armor, invulnerability, weak points and game modes still affect actual damage.
 
-| Looking for | Guide |
+[Installation and updates](Release/README.en.md) · [Mechanics and development](docs/development.en.md) · [Artwork and slots](aseprite-source/Readme.en.md) · [Materials index](docs/MATERIALS.en.md)
+
+| Maintenance and validation | Guide |
 | --- | --- |
-| Deployed version, verified behavior and open questions | [Current status](当前角色实际应用状态.md) |
-| Multiplayer integration, dependencies and validation scope | [Multiplayer integration](docs/networking.md) (English) |
-| Checking individual enemy types in the game | [Utility Mod validation guide](docs/UtilityMod验证指南.md) |
-| Implementation, animation parameters and build dependencies | [Technical details](docs/机制实现细节.md) |
-| Automatic size reduction and its acceptance history | [Usage](docs/自动精简使用说明.md) · [Validation history](docs/自动精简历史.md) |
-| Individual fixes and validation records | [Issue index](issues/README.md) · [Historical link mapping](docs/修复与验证历史.md) |
-| Artwork and tests | [Asset index](aseprite-source/Readme.md) · [Test guide](tests/Readme.md) |
+| Methods, existing evidence and open questions | [Validation](docs/validation.en.md) |
+| Multiplayer integration, dependencies and ownership | [Networking](docs/networking.en.md) |
+| Automatic size reduction and history | [Usage](docs/auto-optimize.en.md) · [Historical materials](docs/MATERIALS.en.md) |
+| Individual issues and verification limits | [Issue index](issues/README.en.md) |
+| Local regression and live diagnostics | [Test guide](tests/Readme.en.md) |
 
-The linked project guides are in Chinese unless marked otherwise.
-
-## Movement and controls
+## Controls
 
 Aquabro uses your game key bindings. Running, jumping, wall climbing, ladders, ziplines and wall flips follow the base game. He has no extra movement speed, jump height or acid resistance.
 
@@ -60,6 +58,8 @@ The stab works on the ground, while crouching and in the air, using the base kni
 Stabbing ends the extra ascent from holding Jump. Stabbing immediately after takeoff may therefore produce a lower jump than continuing to hold Jump; it does not suspend Aquabro in midair.
 
 Hold Melee near an ordinary throwable Mook to grab and throw it forward without first stabbing it. A tap still stabs. Holding the button near an enemy the base game does not allow you to throw, or with no valid target nearby, produces a stab instead. Mook throws and grenade returns follow the base game.
+
+Standing on pigs or other animal platforms uses the native melee animation and hit path. The dead-pig knife reaction still needs live acceptance.
 
 ## Skill selection and shared casting rules
 
@@ -114,10 +114,10 @@ The maelstrom appears on the ground below the nearest living enemy in front of A
 - Its height remains fixed after spawning. It does not descend over pits or after its floor is destroyed, so it cannot follow enemies down to the bottom of a pit.
 - Ordinary Mooks, heavy Mooks, dogs, aliens and hell infantry can be pulled. Intact corpses can also be lifted, including targets killed during the effect. Loose gibs and limbs are not pulled separately. Targets already melting from acid are not pulled.
 - Captured enemies occupy separate positions and tumble through the water instead of stacking at one point. Living heavy Mooks are also interrupted while held continuously.
-- Captured enemies remain attached through gaps between water sprites, but leaving the area or moving behind a wall breaks the pull. Armored enemies and certain Bosses retain their base-game knockback resistance. Tanks, large mechs, helicopters and worms cannot be held continuously; see [eligible suction targets](docs/UtilityMod验证指南.md#哪些敌人会被卷动).
+- Captured enemies remain attached through gaps between water sprites, but leaving the area or moving behind a wall breaks the pull. Armored enemies and certain Bosses retain their base-game knockback resistance. Tanks, large mechs, helicopters and worms cannot be held continuously; see [eligible suction targets](docs/validation.en.md#which-enemies-can-be-pulled).
 - Damage pulses every 0.4 seconds. A final hit throws targets outward and upward, except when corrosion is triggered or continued. Damage ticks missed during severe lag are not replayed.
 
-Worm placement uses an exposed, damageable body part. Retracted or armored states may be ineligible. The distinction between worms and an underground drilling vehicle is covered in the [enemy validation guide](docs/UtilityMod验证指南.md).
+Worm placement uses an exposed, damageable body part. Retracted or armored states may be ineligible. The distinction between worms and an underground drilling vehicle is covered in the [enemy validation guide](docs/validation.en.md).
 
 ## Abyssal Spring (`abyssal-spring`)
 
@@ -132,7 +132,7 @@ Up to seven columns spread outward from Aquabro at 30 px intervals. The center c
 
 When skill water contacts an unobstructed native blood pool, it immediately begins a 0.85-second transition to blood-water colors. Leaving the pool does not stop the transition, and further contact does not restart it. Shark Hunt changes only its submerged, takeoff and landing water; the shark itself keeps its original colors. All columns from one spring cast share the transition. Each new cast starts independently, and pausing freezes progress.
 
-Blood-water colors preserve the skill's damage, ammo use, collision rules and lifetime. A column may fade before becoming fully red. Blood-water coloring does not cause corrosion. Acid contamination remains independent and takes color priority. See the [blood-water assets](aseprite-source/03_特殊技能/血水/Readme.md) for source artwork and palette details.
+Blood-water colors preserve the skill's damage, ammo use, collision rules and lifetime. A column may fade before becoming fully red. Blood-water coloring does not cause corrosion. Acid contamination remains independent and takes color priority. See the [blood-water assets](aseprite-source/03_特殊技能/血水/Readme.en.md) for source artwork and palette details.
 
 ## Acid contamination and corrosion: wave, maelstrom and spring
 
@@ -156,7 +156,7 @@ Successful corrosion turns an enemy green and makes it panic and melt according 
 
 Green water does not double damage or deal the table's damage followed by a separate poison hit. On a successful corrosion attempt, that hit applies acid instead, leaving panic and melting to the base game. A high-health enemy vulnerable to acid may therefore melt even if the skill's listed damage would not kill it.
 
-Ordinary Mooks, heavy Mooks, shield Mooks and the three suicide-Mook types can corrode. Ordinary and heavy suicide Mooks no longer detonate once acid is applied. Aliens, ordinary flying insects, vehicles, Boss parts and enemies that cannot receive attached acid retain normal skill damage. Flying hell skulls use their special acid response. See [acid behavior by enemy type](docs/酸液敌人核对.md) for the detailed list and limits.
+Ordinary Mooks, heavy Mooks, shield Mooks and the three suicide-Mook types can corrode. Ordinary and heavy suicide Mooks no longer detonate once acid is applied. Aliens, ordinary flying insects, vehicles, Boss parts and enemies that cannot receive attached acid retain normal skill damage. Flying hell skulls use their special acid response. See [acid behavior by enemy type](docs/validation.en.md) for the detailed list and limits.
 
 ## Contact, damage, Bosses and projectile interception
 
@@ -168,32 +168,21 @@ Ordinary Mooks, heavy Mooks, shield Mooks and the three suicide-Mook types can c
 - Fixed saw blades must first be knocked loose; they can be destroyed after their temporary invulnerability ends. All four skills can break enemy corpses, while normal and charged trident splashes only damage living targets.
 - Tidal Wave, Maelstrom and Abyssal Spring continue if Aquabro is stunned; the shark ends immediately. Death or disabling the character clears all active skills. Pausing freezes skills, contamination and corrosion.
 
-The shark's breach, spring release and each spring column produce light screen shake. Maelstrom adds no custom shake. Charged water blasts shake the screen lightly only near Aquabro. Animation and rendering details are in the [technical guide](docs/机制实现细节.md#动画头像与-hud).
+The shark's breach, spring release and each spring column produce light screen shake. Maelstrom adds no custom shake. Charged water blasts shake the screen lightly only near Aquabro. Animation and rendering details are in the [technical guide](docs/development.en.md#animation-portraits-and-hud).
 
 ## Introduction portrait
 
-The CUSTOM BROS details page and introduction use the same Aquabro portrait. The introduction can be replayed from the details page. The [artwork guide](aseprite-source/05_贴图/Readme.md#登场立绘) documents the editable source and export. One shoulder-armor pixel now matches the adjacent armor color; all other pixels and the transparency outline are preserved. Existing first-spawn records are retained. Actual menu and introduction rendering still need gameplay testing.
+The CUSTOM BROS details page and introduction use the same Aquabro portrait. The introduction can be replayed from the details page. The [artwork guide](aseprite-source/05_贴图/Readme.en.md#introduction-portrait) documents the editable source and export. One shoulder-armor pixel now matches the adjacent armor color; all other pixels and the transparency outline are preserved. Existing first-spawn records are retained. Actual menu and introduction rendering still need gameplay testing.
 
-## Installation
+## Validation scope and known issues
 
-Install Unity Mod Manager, RocketLib and BroMaker 2.6.2 or newer first. Multiplayer also requires the matching framework builds and resources described in the [multiplayer integration guide](docs/networking.md).
+Offline regression, controlled live tests, two-peer checks and user acceptance are recorded separately. Shark movement, maelstrom states and low-ceiling breaches have specific user acceptance. Final trident flight continuity, the full blood-color cycle, exact animation latency and late joins, and all Bosses/maps retain untested boundaries. Portrait rendering also needs gameplay testing. See the [issue index](issues/README.en.md) and [validation guide](docs/validation.en.md); historical reports do not identify the currently running version.
 
-The installable package is [Release/Aquabro.zip](Release/Aquabro.zip). Close Broforce, then copy `UMM/BroMaker_Storage/GJKen-Aquabro` from the package into the active profile's `UMM/BroMaker_Storage/`, replacing the existing `GJKen-Aquabro` folder. You can also place that same character folder in the `BroMaker_Storage/` directory actually used by your BroMaker installation.
+## Installation and updates
 
-When upgrading from the old folder name, rename `BroMaker_Storage/Aquabro/` to `BroMaker_Storage/GJKen-Aquabro/` before installing the update. The resulting layout is:
+Install Unity Mod Manager, RocketLib and BroMaker **2.6.2 or newer** first. Exit the game, then copy the complete `UMM/BroMaker_Storage/GJKen-Aquabro/` folder from `Release/Aquabro.zip` into the active mod profile's `UMM/BroMaker_Storage/`. Other installations can use the `BroMaker_Storage/` directory actually read by BroMaker. Install the DLL, both JSON files and all PNG files together, then select Aquabro in **CUSTOM BROS**.
 
-```text
-BroMaker_Storage/
-└─ GJKen-Aquabro/
-   ├─ Aquabro.dll
-   ├─ Aquabro.json
-   ├─ gz.aquabro.mod.json
-   └─ *.png
-```
-
-Install the DLL, both JSON files and all PNG files together, then select Aquabro in the BroMaker menu. The character author is GJKen. See the [package instructions](Release/README.md) for the maintained installation reference.
-
-`obj/` contains MSBuild intermediates. `bin/` is a build and test working directory. Neither is an installation source.
+When upgrading from the old folder name, rename `BroMaker_Storage/Aquabro/` to `GJKen-Aquabro/` before installing the update. See the [installation guide](Release/README.en.md) for full steps and the [multiplayer guide](docs/networking.en.md) for matching framework requirements. `bin/` and `obj/` are build and test working directories, not installation sources.
 
 ## Building, closing the game and deployment
 
@@ -209,4 +198,4 @@ The final package is `Release/Aquabro.zip`, with its unpacked character folder u
 
 Terminate Broforce and confirm it has exited before deployment. The DLL, PNGs, atlases and hit masks must be updated together; the script also copies the character JSON. After any required in-game validation and cleanup, close the game unless it needs to remain available. Documentation-only changes require neither a build nor a game launch.
 
-See the [build and deployment details](docs/机制实现细节.md#构建关闭游戏与部署) for dependencies and copy rules. The [current status](当前角色实际应用状态.md) records the actual deployment and validation scope.
+See the [build and deployment details](docs/development.en.md#building-and-deployment) for dependencies and copy rules. The [validation guide](docs/validation.en.md) records existing evidence and open questions.
