@@ -1,6 +1,6 @@
 # Star Platinum production sources
 
-[中文](Readme.md)
+[简体中文](Readme.md)
 
 [Character sources](../Readme.en.md) · [Development](../../docs/development.en.md) · [Gameplay](../../README.en.md#star-platinum-summoning-pursuit-and-barrage)
 

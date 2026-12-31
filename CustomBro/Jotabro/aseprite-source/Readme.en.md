@@ -1,6 +1,6 @@
 # Jotabro production artwork
 
-[中文](Readme.md)
+[简体中文](Readme.md)
 
 Assets provided by Discord user **@tongli0800**.
 

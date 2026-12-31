@@ -1,6 +1,6 @@
 # Jotabro mechanics and development
 
-[中文](development.md)
+[简体中文](development.md)
 
 [Gameplay](../README.en.md) · [Installation](../Release/README.en.md) · [Character artwork and slots](../aseprite-source/Readme.en.md) · [Stand artwork](../aseprite-source/05_替身_白金之星/Readme.en.md)
 

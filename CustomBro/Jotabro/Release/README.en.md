@@ -1,16 +1,10 @@
 # Jotabro installation
 
-[中文](README.md)
+[简体中文](README.md)
 
 Assets provided by Discord user **@tongli0800**.
 
 Character version **1.0.7**, by **GJKen**. Requires Unity Mod Manager, RocketLib, Harmony, and BroMaker 2.6.2, using mutually compatible framework versions.
-
-Punch and knife hits retain a 45% chance to trigger the short Ora voice, with at least **0.1 seconds** of real time between playback starts for each character. Compilation and static checks have passed. In-game listening remains unverified.
-
-Switching from melee to flex or another gesture first ends melee, fixing the lingering melee state that can leave Jotabro suspended when flex is held after using the melee key. This fix has compilation and static checks only. Gameplay verification remains pending.
-
-Time-stop hooks are now installed in bulk while BroMaker loads the character package, moving this initialization out of the first random selection or Swap Bros change after launching the game. Compilation and static checks have passed. Frame times during the first switch still require gameplay verification.
 
 ## Installation and updates
 
@@ -60,4 +54,12 @@ The character folder contains **29 runtime files**:
 
 `bin/` and `obj/` are build and test directories, not installation content. The archive does not include game assemblies, framework dependency DLLs, PDB files, or compiler caches.
 
-The custom campaign and menu portrait have passed compilation, packaging, and static checks. Actual menu rendering, character spawning, level transitions, unlocking, replay, and upgrades still need gameplay testing. Gameplay, adjustable settings, and detailed validation scope are maintained in the project's main README and its linked guides.
+## Validation scope and known issues
+
+The custom campaign and menu portrait have passed compilation, packaging, and static checks. Actual menu rendering, character spawning, level transitions, unlocking, replay, and upgrades still need gameplay testing. Gameplay, adjustable settings, and detailed validation scope are maintained in the repository's root README and its linked guides.
+
+Punch and knife hits retain a 45% chance to trigger the short Ora voice, with at least **0.1 seconds** of real time between playback starts for each character. Compilation and static checks have passed. In-game listening remains unverified.
+
+Switching from melee to flex or another gesture first ends melee, fixing the lingering melee state that can leave Jotabro suspended when flex is held after using the melee key. This fix has compilation and static checks only. Gameplay verification remains pending.
+
+Time-stop hooks are now installed in bulk while BroMaker loads the character package, moving this initialization out of the first random selection or Swap Bros change after launching the game. Compilation and static checks have passed. Frame times during the first switch still require gameplay verification.

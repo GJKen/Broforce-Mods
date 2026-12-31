@@ -1,6 +1,6 @@
 # Jotabro
 
-[中文](README.md)
+[简体中文](README.md)
 
 Assets provided by Discord user **@tongli0800**.
 
