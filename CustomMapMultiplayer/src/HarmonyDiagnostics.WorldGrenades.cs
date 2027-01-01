@@ -9,8 +9,8 @@ namespace CustomMapMultiplayer
 {
     internal static partial class HarmonyDiagnostics
     {
-        private static readonly Dictionary<NID, WorldSpawn> WorldGrenadeSpawns = new Dictionary<NID, WorldSpawn>();
-        private static readonly Dictionary<NID, WorldSpawn> WorldPendingGrenades = new Dictionary<NID, WorldSpawn>();
+        private static readonly Dictionary<NID, WorldSpawn> WorldGrenadeSpawns = new Dictionary<NID, WorldSpawn>(new WorldIdComparer());
+        private static readonly Dictionary<NID, WorldSpawn> WorldPendingGrenades = new Dictionary<NID, WorldSpawn>(new WorldIdComparer());
         private static readonly Dictionary<string, Grenade> WorldGrenadePrefabs = new Dictionary<string, Grenade>();
         private static int _worldGrenadeReplicaUpdate;
         private static int _worldNetworkGrenadeSpawnDepth;

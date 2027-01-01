@@ -23,9 +23,9 @@ namespace CustomMapMultiplayer
         }
 
         private static readonly Dictionary<NID, WorldSpawn> WorldProjectileSpawns =
-            new Dictionary<NID, WorldSpawn>();
+            new Dictionary<NID, WorldSpawn>(new WorldIdComparer());
         private static readonly Dictionary<NID, WorldSpawn> WorldPendingProjectiles =
-            new Dictionary<NID, WorldSpawn>();
+            new Dictionary<NID, WorldSpawn>(new WorldIdComparer());
         private static readonly Dictionary<string, Projectile> WorldProjectilePrefabs =
             new Dictionary<string, Projectile>();
         private static readonly Dictionary<Type, FieldInfo[]> WorldProjectileFields =

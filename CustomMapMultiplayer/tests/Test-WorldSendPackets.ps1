@@ -17,6 +17,10 @@ function Get-ProductionMethod([string]$signature) {
 # loop and compressor remain production code; serialization and RPC are substitutes.
 $sender = (Get-ProductionMethod 'private static void SendWorldStates(').Replace('new MemoryStream()', 'new TrackedInputStream()')
 $compressor = Get-ProductionMethod 'private static byte[] CompressWorldStates('
+$writerStart = $source.IndexOf('[System.Runtime.InteropServices.StructLayout(')
+$writerEnd = $source.IndexOf('private static void SendWorldStates(')
+if ($writerStart -lt 0 -or $writerEnd -lt $writerStart) { throw 'Missing production number writer' }
+$numberWriter = $source.Substring($writerStart, $writerEnd - $writerStart)
 $fixture = @'
 using System;
 using System.Collections.Generic;
@@ -54,6 +58,7 @@ public static class WorldSendFixture {
  private static void ReceiveCompressedWorldStatesRPC(long epoch, byte[] bytes) { throw new Exception("unexpected local dispatch"); }
 __SENDER__
 __COMPRESSOR__
+__NUMBER_WRITER__
  public static void Capture(PID target, long epoch, byte[] bytes, bool reliable) {
   Packets.Add(new Packet { Target=target,Epoch=epoch,Bytes=bytes,Reliable=reliable });
   var callback=OnSend; OnSend=null;
@@ -109,7 +114,25 @@ __COMPRESSOR__
   }
   Require(start==states.Length,"missing states");
  }
+ private static void CheckNumberWriter() {
+  using(var expected=new MemoryStream()) using(var actual=new MemoryStream()) {
+   var oldWriter=new BinaryWriter(expected); BinaryWriter newWriter=new WorldBinaryWriter(actual);
+   var random=new Random(73); var bytes=new byte[8];
+   var singles=new[]{0,unchecked((int)0x80000000),0x7f800000,unchecked((int)0xff800000),0x7fc00001,1,0x007fffff,0x7f7fffff};
+   var doubles=new[]{0L,long.MinValue,0x7ff0000000000000L,unchecked((long)0xfff0000000000000UL),0x7ff8000000000001L,1L,0x000fffffffffffffL,0x7fefffffffffffffL};
+   for(int i=0;i<100000;i++) {
+    random.NextBytes(bytes);
+    float f=i<singles.Length?BitConverter.ToSingle(BitConverter.GetBytes(singles[i]),0):BitConverter.ToSingle(bytes,0);
+    double d=i<doubles.Length?BitConverter.ToDouble(BitConverter.GetBytes(doubles[i]),0):BitConverter.ToDouble(bytes,0);
+    oldWriter.Write(f); oldWriter.Write(d); newWriter.Write(f); newWriter.Write(d);
+   }
+   oldWriter.Flush(); newWriter.Flush();
+   Require(Convert.ToBase64String(expected.ToArray())==Convert.ToBase64String(actual.ToArray()),"float/double wire bytes changed");
+   Console.WriteLine("PASS: 100000 float/double pairs including signed zero, infinities, NaN and subnormals");
+  }
+ }
  public static void Run() {
+  CheckNumberWriter();
   foreach(var reliable in new[] { false,true }) {
    CheckCase(reliable,new int[0]);
    CheckCase(reliable,new[] { 1 },1);
@@ -138,5 +161,5 @@ __COMPRESSOR__
  }
 }
 '@
-Add-Type -TypeDefinition ($fixture.Replace('__SENDER__', $sender).Replace('__COMPRESSOR__', $compressor))
+Add-Type -TypeDefinition ($fixture.Replace('__SENDER__', $sender).Replace('__COMPRESSOR__', $compressor).Replace('__NUMBER_WRITER__', $numberWriter))
 [WorldSendFixture]::Run()

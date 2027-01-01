@@ -18,15 +18,15 @@ namespace CustomMapMultiplayer
         private const float WorldSpearSyncInterval = 1f / 60f;
         private const int WorldProtocol = 40;
         private const BindingFlags WorldFields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        private static readonly Dictionary<NID, WorldEntry> WorldEntries = new Dictionary<NID, WorldEntry>();
-        private static readonly Dictionary<NID, WorldSnapshot> WorldPending = new Dictionary<NID, WorldSnapshot>();
+        private static readonly Dictionary<NID, WorldEntry> WorldEntries = new Dictionary<NID, WorldEntry>(new WorldIdComparer());
+        private static readonly Dictionary<NID, WorldSnapshot> WorldPending = new Dictionary<NID, WorldSnapshot>(new WorldIdComparer());
         private static readonly List<WorldEntry> WorldCandidates = new List<WorldEntry>();
         private static readonly List<WorldEntry> WorldUnits = new List<WorldEntry>();
         private static readonly List<WorldSnapshot> WorldMotionBatch = new List<WorldSnapshot>();
         private static readonly List<WorldSnapshot> WorldCriticalBatch = new List<WorldSnapshot>();
         private static WorldSnapshot _worldCaptureScratch;
         private static readonly List<NID> WorldPendingApplied = new List<NID>();
-        private static readonly HashSet<NID> WorldRemovedObjects = new HashSet<NID>();
+        private static readonly HashSet<NID> WorldRemovedObjects = new HashSet<NID>(new WorldIdComparer());
         private static readonly FieldInfo WorldReviveSource = AccessTools.Field(typeof(TestVanDammeAnim), "reviveSource");
         private static readonly FieldInfo WorldZombie = AccessTools.Field(typeof(Unit), "isZombie");
         private static readonly FieldInfo WorldTankTurn = AccessTools.Field(typeof(Tank), "turnFrame");
@@ -1237,11 +1237,29 @@ namespace CustomMapMultiplayer
             return s;
         }
 
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)]
+        private struct WorldNumberBits
+        {
+            [System.Runtime.InteropServices.FieldOffset(0)] internal float Single;
+            [System.Runtime.InteropServices.FieldOffset(0)] internal int Int32;
+            [System.Runtime.InteropServices.FieldOffset(0)] internal double Double;
+            [System.Runtime.InteropServices.FieldOffset(0)] internal long Int64;
+        }
+
+        private sealed class WorldBinaryWriter : BinaryWriter
+        {
+            internal WorldBinaryWriter(Stream output) : base(output) { }
+            // This Mono's floating-point overloads allocate BitConverterLE byte arrays.
+            // Integer overloads write the same little-endian bits using the writer's buffer.
+            public override void Write(float value) { base.Write(new WorldNumberBits { Single = value }.Int32); }
+            public override void Write(double value) { base.Write(new WorldNumberBits { Double = value }.Int64); }
+        }
+
         private static void SendWorldStates(IList<WorldSnapshot> states, PID target, bool reliable)
         {
             if (states.Count == 0) return;
             var stream = new MemoryStream();
-            using (var writer = new BinaryWriter(stream))
+            using (var writer = new WorldBinaryWriter(stream))
             {
                 for (var i = 0; i < states.Count; i++)
                 {

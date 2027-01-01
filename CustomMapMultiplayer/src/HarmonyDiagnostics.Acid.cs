@@ -18,9 +18,9 @@ namespace CustomMapMultiplayer
         private const float WorkshopAcidMinVerticalOffset = -2.5f;
         private const float WorkshopAcidMaxVerticalOffset = 10f;
         private static readonly Dictionary<NID, float> PendingWorkshopAcidRequests =
-            new Dictionary<NID, float>();
+            new Dictionary<NID, float>(new WorldIdComparer());
         private static readonly Dictionary<NID, float> LastWorkshopAuthorityAcidAt =
-            new Dictionary<NID, float>();
+            new Dictionary<NID, float>(new WorldIdComparer());
         private static readonly Dictionary<int, WorkshopAcidScanCache> WorkshopAcidScanCacheByHero =
             new Dictionary<int, WorkshopAcidScanCache>();
         private static WorkshopAcidPoolCacheEntry[] _workshopAcidPools =
@@ -32,7 +32,7 @@ namespace CustomMapMultiplayer
         private static readonly HashSet<string> WorkshopAcidAuthorityGateDiagnostics =
             new HashSet<string>(StringComparer.Ordinal);
         private static readonly HashSet<NID> UnresolvedWorkshopAcidApplyDiagnostics =
-            new HashSet<NID>();
+            new HashSet<NID>(new WorldIdComparer());
         private static MethodInfo _nativeCoverInAcidRpcMethod;
 
         private sealed class WorkshopAcidScanCache

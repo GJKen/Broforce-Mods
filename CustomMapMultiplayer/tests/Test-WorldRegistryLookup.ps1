@@ -16,7 +16,7 @@ public struct NID {
  public static bool operator ==(NID a,NID b) { return a.Value==b.Value; }
  public static bool operator !=(NID a,NID b) { return !(a==b); }
  public override bool Equals(object other) { BoxedEquals++;return other is NID && this==(NID)other; }
- public override int GetHashCode() { return Value; }
+ public override int GetHashCode() { return Value & 3; }
 }
 public static class Registry {
  public static List<NID> Removed=new List<NID>();
@@ -42,6 +42,18 @@ namespace CustomMapMultiplayer {
    }
   }
   public static void Main() {
+   var typed=new WorldIdComparer();
+   var dictionary=new Dictionary<NID,int>(typed);
+   var ids=new HashSet<NID>(typed);
+   int collectionBoxes=NID.BoxedEquals;
+   for(int i=-16;i<16;i++){dictionary.Add(new NID(i),i);ids.Add(new NID(i));}
+   for(int i=-16;i<16;i++){
+    int found;Check(dictionary.TryGetValue(new NID(i),out found)&&found==i,"typed dictionary collision lookup");
+    Check(ids.Contains(new NID(i)),"typed set collision lookup");
+    dictionary.Remove(new NID(i));dictionary.Add(new NID(i),i+1);
+    Check(dictionary[new NID(i)]==i+1,"typed dictionary remove and reinsert");
+   }
+   Check(NID.BoxedEquals==collectionBoxes,"typed collections avoid boxed Equals even with hash collisions");
    var harmony=new Harmony("cmm.registry-lookup.regression");
    harmony.Patch(typeof(Registry).GetMethod("GetObject"),null,null,new HarmonyMethod(GetPatchMethod("WorldRegistryLookupTranspiler")),null);
    try {

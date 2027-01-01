@@ -16,7 +16,7 @@ namespace CustomMapMultiplayer
         private static readonly MethodInfo MariachiStart = AccessTools.Method(typeof(Desperabro), "StartSerenading", null, null);
         private static readonly MethodInfo MariachiStop = AccessTools.Method(typeof(Desperabro), "StopSerenading", null, null);
         private static readonly MethodInfo MariachiFinishAudio = AccessTools.Method(typeof(Desperabro), "FinishSerenadingAudio", null, null);
-        private static readonly HashSet<NID> MariachiFinishing = new HashSet<NID>();
+        private static readonly HashSet<NID> MariachiFinishing = new HashSet<NID>(new WorldIdComparer());
         private static Desperabro _mariachiUpdateSource;
 
         private struct MariachiFinishState

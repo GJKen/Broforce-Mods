@@ -12,9 +12,9 @@ namespace CustomMapMultiplayer
     internal static partial class HarmonyDiagnostics
     {
         private static readonly HashSet<NID> SentDemolitionBombDetonations =
-            new HashSet<NID>();
+            new HashSet<NID>(new WorldIdComparer());
         private static readonly HashSet<NID> AppliedDemolitionBombDetonations =
-            new HashSet<NID>();
+            new HashSet<NID>(new WorldIdComparer());
 
         private static void PatchDemolitionBroBombDetonationSynchronization()
         {

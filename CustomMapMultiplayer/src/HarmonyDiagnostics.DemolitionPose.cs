@@ -9,7 +9,7 @@ namespace CustomMapMultiplayer
 {
     internal static partial class HarmonyDiagnostics
     {
-        private static readonly Dictionary<NID, bool> DemolitionHeldBombs = new Dictionary<NID, bool>();
+        private static readonly Dictionary<NID, bool> DemolitionHeldBombs = new Dictionary<NID, bool>(new WorldIdComparer());
         private static readonly FieldInfo DemolitionCurrentBomb = AccessTools.Field(typeof(DemolitionBro), "currentBomb");
         private static readonly FieldInfo DemolitionGunFrame = AccessTools.Field(typeof(TestVanDammeAnim), "gunFrame");
         private static readonly MethodInfo DemolitionUseFire = AccessTools.Method(typeof(DemolitionBro), "UseFire", null, null);

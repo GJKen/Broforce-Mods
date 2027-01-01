@@ -18,7 +18,7 @@ namespace CustomMapMultiplayer
             internal bool Created, Spawned;
         }
 
-        private static readonly Dictionary<NID, WorldWarlockEvent> WorldWarlockEvents = new Dictionary<NID, WorldWarlockEvent>();
+        private static readonly Dictionary<NID, WorldWarlockEvent> WorldWarlockEvents = new Dictionary<NID, WorldWarlockEvent>(new WorldIdComparer());
         private static readonly MethodInfo WorldWarlockSpawnUnit = AccessTools.Method(typeof(WarlockPortal), "SpawnUnit", null, null);
 
         private static void PatchWorldWarlock()

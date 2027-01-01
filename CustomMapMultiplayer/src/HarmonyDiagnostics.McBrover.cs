@@ -12,13 +12,13 @@ namespace CustomMapMultiplayer
     internal static partial class HarmonyDiagnostics
     {
         private static readonly HashSet<NID> SentMcBroverTurkeyDetonations =
-            new HashSet<NID>();
+            new HashSet<NID>(new WorldIdComparer());
         private static readonly HashSet<NID> AppliedMcBroverTurkeyDetonations =
-            new HashSet<NID>();
+            new HashSet<NID>(new WorldIdComparer());
         private static readonly HashSet<NID> AppliedMcBroverTurkeyEffects =
-            new HashSet<NID>();
+            new HashSet<NID>(new WorldIdComparer());
         private static readonly Dictionary<NID, PendingMcBroverTurkeyDetonation> PendingMcBroverTurkeyDetonations =
-            new Dictionary<NID, PendingMcBroverTurkeyDetonation>();
+            new Dictionary<NID, PendingMcBroverTurkeyDetonation>(new WorldIdComparer());
         private const int McBroverTurkeyLookupTimeoutMilliseconds = 2000;
 
         private static void PatchMcBroverTurkeyDetonationSynchronization()

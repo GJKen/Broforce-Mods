@@ -21,7 +21,7 @@ namespace CustomMapMultiplayer
         private static readonly FieldInfo DeflectEffectScale = AccessTools.Field(typeof(EffectsController), "meleeStrikeYScale");
         private static readonly MethodInfo DesperabroAnimateRoll = AccessTools.Method(typeof(Desperabro), "AnimateRolling", null, null);
         private static readonly MethodInfo DesperabroHideGun = AccessTools.Method(typeof(TestVanDammeAnim), "DeactivateGun", null, null);
-        private static readonly Dictionary<NID, DesperabroSlideState> DesperabroSlides = new Dictionary<NID, DesperabroSlideState>();
+        private static readonly Dictionary<NID, DesperabroSlideState> DesperabroSlides = new Dictionary<NID, DesperabroSlideState>(new WorldIdComparer());
         private static readonly Dictionary<int, int> DesperabroEffectReceived = new Dictionary<int, int>();
         private static readonly Dictionary<long, float> DesperabroPredictedEffects = new Dictionary<long, float>();
 

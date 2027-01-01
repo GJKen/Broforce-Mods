@@ -175,7 +175,7 @@ namespace CustomMapMultiplayer
                 using (var stream = new MemoryStream())
                 {
                     using (var zip = new DeflateStream(stream, CompressionMode.Compress, true))
-                    using (var w = new BinaryWriter(zip)) WriteWorldEffect(w, s);
+                    using (var w = new WorldBinaryWriter(zip)) WriteWorldEffect(w, s);
                     global::Networking.Networking.RPC<long, byte[]>(target,
                         new RpcSignature<long, byte[]>(ReceiveWorldPersistentEffectRPC), _worldEpoch, stream.ToArray(), true);
                 }
