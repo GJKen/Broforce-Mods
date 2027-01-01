@@ -440,6 +440,7 @@ namespace EnemyAIEnhancement
 
         internal static void Reset(bool cancelOwnedPlans)
         {
+            EnemyCatalogue.ClearVariantNames();
             WormController.Reset();
             VehicleController.Reset();
             BossController.Reset();

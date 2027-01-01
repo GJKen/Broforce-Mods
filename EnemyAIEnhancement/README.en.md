@@ -2,11 +2,13 @@
 
 > [中文](README.md)
 
+Version 0.24.01 reduces temporary objects in frequent lookups with a typed enemy-ID comparer, indexed settings traversal, and cached variant names cleared on unit destruction or plugin reset.
+
 GR666's attack enhancement provides a rocket launcher warmup setting from 0 to 2 seconds, with a default of 0.2 seconds and a 0.05-second step. It controls the first-shot wait after deployment and preserves the deployment animation and subsequent fire rate. Disabling attack enhancement restores the native 0.5 seconds. Saved values are retained, and resetting this enemy's values restores 0.2 seconds.
 
 During sustained attacks, GR666 compares native walking stops with checked jump landings. When direct escape is blocked, it checks supported intermediate stops in bounded batches and follows them with a normal or high-ground jump. The intermediate stop may remain threatened; the final landing must leave melee reach and reduce risk. It rechecks the route and searches again after blockage, premature stops or failed jumps, logging when a search slice finds no exit. At low health, corpse sliding space ranks retreat options while route and support checks continue to constrain movement. Player death or an idle state ends previous combat inputs. Checked movement bypasses native ledge hops, and planned jumps require route and landing checks. Landing and crushing damage preserve support height. During forced evasion and super jumps, GR666 keeps firing while its target remains visible and the shot lane is valid. Shot checks retain muzzle, trajectory and post-explosion support checks without predicting damage to GR666 itself.
 
-Enemy AI Enhancement is a Broforce mod, version **0.24.00**. It improves enemy target memory, pursuit, positioning, and attack opportunities, with settings saved independently for each supported enemy. Enhanced decisions run on the side that owns the enemy. Movement, weapons, attack phases, and damage continue through native game logic.
+Enemy AI Enhancement is a Broforce mod, version **0.24.01**. It improves enemy target memory, pursuit, positioning, and attack opportunities, with settings saved independently for each supported enemy. Enhanced decisions run on the side that owns the enemy. Movement, weapons, attack phases, and damage continue through native game logic.
 
 The checked Utility Mod “Spawn Enemy” menu has 66 entries: 59 receive AI enhancements, 3 receive health scaling only, and 4 retain native or externally controlled behavior. See [validation notes](docs/VALIDATION.en.md) for the exact implementation scope and evidence limits.
 

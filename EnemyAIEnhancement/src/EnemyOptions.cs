@@ -158,7 +158,8 @@ namespace EnemyAIEnhancement
     internal static class EnemyCatalogue
     {
         internal static readonly List<EnemyDefinition> All = new List<EnemyDefinition>();
-        internal static readonly Dictionary<EnemyId, EnemyDefinition> ById = new Dictionary<EnemyId, EnemyDefinition>();
+        internal static readonly Dictionary<EnemyId, EnemyDefinition> ById = new Dictionary<EnemyId, EnemyDefinition>(EnemyIdComparer.Instance);
+        private static readonly Dictionary<Unit, string> variantNames = new Dictionary<Unit, string>();
         private const Enhancement Ground = Enhancement.Memory | Enhancement.Pursuit | Enhancement.Reaction | Enhancement.Attack;
         private const Enhancement Ranged = Ground | Enhancement.GrenadeAvoidance;
         private const Enhancement Team = Enhancement.Intel | Enhancement.Coordination;
@@ -239,6 +240,22 @@ namespace EnemyAIEnhancement
             All.Add(item); ById.Add(id, item);
         }
 
+        private static string VariantName(Unit unit)
+        {
+            // Prefab variant markers do not change during a unit's lifetime; ownership suffixes are irrelevant.
+            string name;
+            if (!variantNames.TryGetValue(unit, out name)) variantNames.Add(unit, name = unit.name);
+            return name;
+        }
+
+        internal static void Forget(NetworkObject value)
+        {
+            Unit unit = value as Unit;
+            if (!ReferenceEquals(unit, null)) variantNames.Remove(unit);
+        }
+
+        internal static void ClearVariantNames() { variantNames.Clear(); }
+
         internal static EnemyId Identify(Unit unit)
         {
             if (unit == null) return EnemyId.Unsupported;
@@ -254,14 +271,14 @@ namespace EnemyAIEnhancement
                 {
                     case EnemyKind.Trooper:
                         if (mook is MookNinja) return EnemyId.NinjaMook;
-                        string name = mook.name;
+                        string name = VariantName(mook);
                         if (name.IndexOf("Scientist", StringComparison.OrdinalIgnoreCase) >= 0) return EnemyId.ScientistMook;
                         return name.IndexOf("Strong", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.StrongMook : EnemyId.Mook;
-                    case EnemyKind.Suicide: return mook.name.IndexOf("BigGuy", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.SuicideBruiser : EnemyId.SuicideMook;
+                    case EnemyKind.Suicide: return VariantName(mook).IndexOf("BigGuy", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.SuicideBruiser : EnemyId.SuicideMook;
                     case EnemyKind.Bruiser:
-                        if (mook is MookArmouredGuy) return mook.name.IndexOf("Brown", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.BrownMech : EnemyId.Mech;
-                        return mook.name.IndexOf("Strong", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.StrongBruiser : EnemyId.Bruiser;
-                    case EnemyKind.Scout: return mook.name.IndexOf("Treasure", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.TreasureMook : EnemyId.ScoutMook;
+                        if (mook is MookArmouredGuy) return VariantName(mook).IndexOf("Brown", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.BrownMech : EnemyId.Mech;
+                        return VariantName(mook).IndexOf("Strong", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.StrongBruiser : EnemyId.Bruiser;
+                    case EnemyKind.Scout: return VariantName(mook).IndexOf("Treasure", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.TreasureMook : EnemyId.ScoutMook;
                     case EnemyKind.Elite: return EnemyId.EliteBruiser;
                     case EnemyKind.Shield: return EnemyId.RiotShieldMook;
                     case EnemyKind.Jetpack: return EnemyId.JetpackMook;
@@ -285,8 +302,8 @@ namespace EnemyAIEnhancement
                     case EnemyKind.LostSoul: return EnemyId.LostSoul;
                 }
             }
-            if (type == typeof(HellBoneWormMiniboss)) return unit.name.IndexOf("Behind", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.BonewormBehind : EnemyId.Boneworm;
-            if (type == typeof(AlienWormFacehuggerLauncher)) return unit.name.IndexOf("Behind", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.AlienFacehuggerWormBehind : EnemyId.AlienFacehuggerWorm;
+            if (type == typeof(HellBoneWormMiniboss)) return VariantName(unit).IndexOf("Behind", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.BonewormBehind : EnemyId.Boneworm;
+            if (type == typeof(AlienWormFacehuggerLauncher)) return VariantName(unit).IndexOf("Behind", StringComparison.OrdinalIgnoreCase) >= 0 ? EnemyId.AlienFacehuggerWormBehind : EnemyId.AlienFacehuggerWorm;
             if (type == typeof(AlienMinibossSandWorm)) return EnemyId.AlienWorm;
             if (type == typeof(AlienGiantBossSandworm)) return EnemyId.LargeAlienWorm;
             if (type == typeof(SatanMiniboss)) return EnemyId.SatanMiniboss;

@@ -139,11 +139,19 @@ namespace EnemyAIEnhancement
         }
     }
 
+    // Mook.OnDestroy does not call NetworkObject.OnDestroy.
+    [HarmonyPatch(typeof(Mook), "OnDestroy")]
+    internal static class ForgetMookVariantName
+    {
+        private static void Prefix(Mook __instance) { EnemyCatalogue.Forget(__instance); }
+    }
+
     [HarmonyPatch(typeof(NetworkObject), "OnDestroy")]
     internal static class ForgetDestroyedEnemy
     {
         private static void Prefix(NetworkObject __instance)
         {
+            EnemyCatalogue.Forget(__instance);
             WormController.Forget(__instance);
             VehicleController.Forget(__instance);
             BossController.Forget(__instance);

@@ -17,7 +17,7 @@ namespace EnemyAIEnhancement
         public float KopterCloseRetreatDistance = DefaultKopterCloseRetreatDistance;
         public int EnemySettingsVersion;
         public List<EnemyOptions> Enemies = new List<EnemyOptions>();
-        private readonly Dictionary<EnemyId, EnemyOptions> enemyIndex = new Dictionary<EnemyId, EnemyOptions>();
+        private readonly Dictionary<EnemyId, EnemyOptions> enemyIndex = new Dictionary<EnemyId, EnemyOptions>(EnemyIdComparer.Instance);
 
         internal void InitializeEnemies()
         {
@@ -84,8 +84,12 @@ namespace EnemyAIEnhancement
             EnemyDefinition definition; EnemyOptions options;
             if (!EnemyCatalogue.ById.TryGetValue(id, out definition) || !enemyIndex.TryGetValue(id, out options)) return Enhancement.None;
             Enhancement active = definition.Features & ~options.Disabled & features;
-            foreach (EnhancementValue value in options.Values)
+            // Avoid the constrained IDisposable call emitted by the net35 compiler on this Mono runtime.
+            for (int i = 0; i < options.Values.Count; i++)
+            {
+                EnhancementValue value = options.Values[i];
                 if (value.Value <= 0f && (active & value.Feature) != 0 && EnemyTuning.Supports(id, value.Feature)) active &= ~value.Feature;
+            }
             return active;
         }
         private static float NormalizeHealth(float value)
@@ -101,7 +105,11 @@ namespace EnemyAIEnhancement
             if (enemyIndex.Count == 0) InitializeEnemies();
             EnemyOptions options;
             if (enemyIndex.TryGetValue(id, out options))
-                foreach (EnhancementValue value in options.Values) if (value.Feature == feature) return value.Value;
+                for (int i = 0; i < options.Values.Count; i++)
+                {
+                    EnhancementValue value = options.Values[i];
+                    if (value.Feature == feature) return value.Value;
+                }
             return EnemyTuning.Default(id, feature);
         }
         internal float Value(Unit unit, Enhancement feature) { return Value(EnemyCatalogue.Identify(unit), feature); }
