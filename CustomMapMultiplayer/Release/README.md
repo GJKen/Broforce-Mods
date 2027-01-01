@@ -62,9 +62,29 @@ Three-machine basic FRP multiplayer has been verified; four-machine play and pla
 
 See the [FRP setup guide on GitHub (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/docs/NETWORKING.md) for configuration.
 
-## Current Status and Limitations
+## 0.5.19 Release Notes / 更新说明
 
-Version **0.5.18** uses world protocol **35** and adds Workshop missing-map subscription recovery, Steam auto-rejoin, native map-load retries, and improved room-member notices. Steam two-peer verification and its limits are recorded in the [issue record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md). Version 0.5.17's boss-laser impact, visual timing, and eye-reference fixes remain; on 2026-12-06, the user confirmed the red laser and ground impacts worked in gameplay. Recent flesh regeneration and destruction effects, bone worm, boss fire rain, and fireball timing fixes remain. See the [issue record (Chinese)](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes. Both peers need matching versions. Coverage does not include every character, skill, map mechanism, or long-session scenario; compatibility with custom characters is not guaranteed.
+Version **0.5.19**, world protocol **40**. All players need matching versions and builds.
+
+- Restored the offline Workshop cache for FRP Direct. The user confirmed cached-map multiplayer after both normal Steam startup and startup without Steam; this does not verify every cache failure or map combination.
+- Improved Desperabro slide, cross-owner projectile deflection, and performance-effect synchronization. Fixed brief simultaneous expiry of replica dance and linked stun timers; ending snapshots clear them immediately, and interrupted renewals still expire within a bounded time.
+- Restored GR666 resurrection, shields, and resurrection flashes; aligned Mook blind/fear timers and prevented repeated blindness on dead Mooks.
+- Reduced death-notification waiting for ready hero replicas while preserving native ordering for incomplete spawns.
+- Fixed FRP end-of-campaign return and residual input after closing chat. Existing Workshop subscription recovery, Steam auto-rejoin, map-load retries, and member notices remain.
+- Reused world snapshots and decompression buffers, reduced copying before compression, and consolidated repeated state reads. No FPS or GC improvement is claimed.
+
+Desperabro and death notifications have controlled two-peer runtime results over FRP Direct on a LAN. Those results used the repaired sources before the version bump. Version 0.5.19 was rebuilt and checked for source, DLL, and ZIP consistency without another two-peer runtime test. Public-network, high-latency, long-session, all-character, and frame-by-frame visual coverage remain incomplete; runtime state checks do not replace user visual acceptance. Existing boss-laser, flesh terrain, bone worm, boss fire rain, and fireball timeline fixes and user acceptance remain. Heroes retain native projectiles and muzzle flashes. Compatibility with custom characters is not guaranteed. See the [issue records](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/README.en.md) for verification scope.
+
+当前版本 **0.5.19**，世界协议 **40**。所有玩家须使用相同版本与构建。
+
+- 接回 FRP Direct 的 Workshop 离线缓存。用户已确认通过正常 Steam 启动和绕过 Steam 启动均可使用缓存联机；不代表所有缓存异常或地图组合均已验证。
+- 完善 Desperabro 膝滑、跨端弹丸反弹及演奏效果同步，修复副本舞蹈与关联眩晕短暂同时归零；结束快照立即清除状态，停止续传后也会有限归零。
+- 恢复 GR666 复活、护盾与复活白闪同步，对齐 Mook 失明、恐惧计时，并保护死亡 Mook 不被重复施加失明。
+- 减少已就绪英雄副本的死亡通知等待，保留未完成出生对象的原生处理顺序。
+- 修复 FRP 通关返回与聊天关闭后残留输入，保留既有 Workshop 缺图订阅恢复、Steam 自动重入、地图加载重试及成员通知。
+- 复用世界快照和解压缓冲，减少压缩前复制及重复状态读取；未据此宣称 FPS 或 GC 改善。
+
+Desperabro 与死亡通知已有 FRP Direct 内网双端受控实机结果。这些结果来自升级版本号前的修复源码；0.5.19 重新构建后核对源码、DLL 和 ZIP 一致性，未新增双端实机复验。公网、高延迟、长时间、全部角色与逐帧视觉一致性仍未完整覆盖，实机状态检查不代替用户人工视觉验收。既有首领激光、血肉地形、骨虫、首领火雨及火球时间线修复与用户验收继续保留，英雄继续使用原生弹体与原生枪口，不保证自定义角色兼容性。验收边界见[问题索引](https://github.com/GJKen/Broforce-Mods/blob/main/CustomMapMultiplayer/issues/README.md)。
 
 ## Troubleshooting and Support
 

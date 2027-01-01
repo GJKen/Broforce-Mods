@@ -6,7 +6,18 @@ Makes it easier to play Workshop maps together in the Steam version of Broforce,
 
 <a id="current-status"></a>
 
-Version **0.5.18**, world protocol **35**. This release adds Workshop missing-map subscription recovery, Steam auto-rejoin, native map-load retries, and improved room-member notices. Steam two-peer verification and its limits are recorded in the [missing Workshop map issue (Chinese)](issues/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md). Version 0.5.17's boss-laser impact, visual timing, and eye-reference fixes remain; on 2026-12-06, the user confirmed the red laser and ground impacts worked in gameplay. Recent flesh regeneration and destruction effects, bone worm, boss fire rain, and fireball timing fixes remain; see the [issue record (Chinese)](issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes. Both peers need matching versions.
+Version **0.5.19**, world protocol **40**. All players need matching versions and builds.
+
+### 0.5.19 Release Notes
+
+- Restored the offline Workshop cache for FRP Direct. The user confirmed cached-map multiplayer after both normal Steam startup and startup without Steam; this does not verify every cache failure or map combination.
+- Improved Desperabro slide, cross-owner projectile deflection, and performance-effect synchronization. Fixed brief simultaneous expiry of replica dance and linked stun timers; ending snapshots clear them immediately, and interrupted renewals still expire within a bounded time.
+- Restored GR666 resurrection, shields, and resurrection flashes; aligned Mook blind/fear timers and prevented repeated blindness on dead Mooks.
+- Reduced death-notification waiting for ready hero replicas while preserving native ordering for incomplete spawns.
+- Fixed FRP end-of-campaign return and residual input after closing chat. Existing Workshop subscription recovery, Steam auto-rejoin, map-load retries, and member notices remain.
+- Reused world snapshots and decompression buffers, reduced copying before compression, and consolidated repeated state reads. No FPS or GC improvement is claimed.
+
+Desperabro and death notifications have controlled two-peer runtime results over FRP Direct on a LAN; see the [world-state record (Chinese)](issues/ISSUES-2026-11-12-联机世界对象状态对齐.md), [death-notification record (Chinese)](issues/ISSUES-2026-12-30-角色死亡通知延迟.md), and [Workshop record (Chinese)](issues/ISSUES-2026-09-04-Workshop缺图仍进入加载动画.md). Those runtime results used the repaired sources before the version bump. Version 0.5.19 was rebuilt and checked for source, DLL, and ZIP consistency without another two-peer runtime test. Public-network, high-latency, long-session, all-character, and frame-by-frame visual coverage remain incomplete; runtime state checks do not replace user visual acceptance. Existing boss-laser, flesh terrain, bone worm, boss fire rain, and fireball timeline fixes and user acceptance remain; see the [hell-object record (Chinese)](issues/ISSUES-2026-12-06-地狱骨虫血肉块与首领火雨分歧.md). Heroes retain native projectiles and muzzle flashes.
 
 ## Main Features
 

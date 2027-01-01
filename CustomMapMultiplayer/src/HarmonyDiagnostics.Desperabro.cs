@@ -87,6 +87,8 @@ namespace CustomMapMultiplayer
             }
             global::Networking.Networking.UnreliableRPC<long, byte[]>(PID.TargetOthers, true, false,
                 new RpcSignature<long, byte[]>(ReceiveMariachiDanceRPC), _worldEpoch, stream.ToArray());
+            // A 0.2s renewal must not spend another native batch interval queued.
+            _worldHitMessagesPending = true;
             return false;
         }
 

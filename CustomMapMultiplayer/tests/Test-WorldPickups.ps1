@@ -54,6 +54,7 @@ $declarations = @(
     Read-Declaration $worldSource 'private static bool IsWorldReplica('
     Read-Declaration $worldSource 'private static bool WorldMutationPrefix('
     Read-Declaration $worldSource 'private static void WorldBlockRpcPrefix('
+    Read-Declaration $worldSource 'private static TestVanDammeAnim GetWorldHeroDeathTarget('
     Read-Declaration $collectSource 'private static bool AllowWorkshopPickupCollectPrefix('
     Read-Declaration $collectSource 'private static bool IsWorkshopPickupAmmoFull('
     Read-Declaration $worldSource 'private static void WriteWorldId('
@@ -169,6 +170,7 @@ public class BroforceObject:Component {
  public void SetPosition(Vector3 p) { X=p.x; Y=p.y; transform.position=p; }
 }
 public class Unit:BroforceObject {
+ public int playerNum;
  public ActionState actionState;
  public bool IsHero,deathNotificationSent,invulnerable; public int DamageCalls,KnockCalls;
  public DamageObject DirectHit; public int DirectDirection,GibCalls; public bool Fail; public Unit Collateral;

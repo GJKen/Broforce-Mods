@@ -396,6 +396,8 @@ namespace CustomMapMultiplayer
             PatchWorldMethod(AccessTools.Method(typeof(RPCController), "SendRPC", null, null), "WorldBossReplayRpcPrefix", null);
             PatchWorldMethod(typeof(RPCController).GetMethod("CreateRPC", BindingFlags.Public | BindingFlags.Static),
                 "WorldBlockRpcPrefix", null);
+            PatchWorldMethod(AccessTools.Method(typeof(RPCController), "RecieveRPCObject", null, null),
+                "WorldHeroDeathReceivePrefix", null);
             PatchWorldMethod(AccessTools.Method(typeof(Block), "CheckForMine", null, null), "WorldCheckForMinePrefix", null);
             PatchWorldMethod(AccessTools.Method(typeof(Mine), "Explode", null, null), "WorldMineExplosionPrefix", null, null, "WorldMineExplosionFinalizer");
             DiagnosticLog.Info("WORLD_STATE authoritative object state synchronization enabled; protocol=" + WorldProtocol + ".");
@@ -403,6 +405,11 @@ namespace CustomMapMultiplayer
 
         private static void WorldBlockRpcPrefix(ref object targetObject, ref MethodInfo methodInfo, ref object[] parameters, ref bool immediate)
         {
+            if (_worldEpoch != 0 && IsWorldSession())
+            {
+                var hero = GetWorldHeroDeathTarget(targetObject, methodInfo.Name, parameters);
+                if (hero != null && hero.IsMine) _worldHitMessagesPending = true;
+            }
             // A grenade can detonate during Launch. Its native instantiate/setup must
             // execute before the immediate effect/removal events on the same stream.
             if (_worldNetworkGrenadeSpawnDepth > 0) immediate = true;
@@ -431,6 +438,44 @@ namespace CustomMapMultiplayer
                 immediate = true;
                 PreserveWorldMineCountdown(ref targetObject, ref methodInfo, ref parameters);
             }
+        }
+
+        private static TestVanDammeAnim GetWorldHeroDeathTarget(object target, string method, object[] parameters)
+        {
+            var hero = target as TestVanDammeAnim;
+            if (target is HeroController && method == "PlayerHasDiedRPC")
+            {
+                if (parameters == null || parameters.Length != 1 || !(parameters[0] is int)) return null;
+                var slot = (int)parameters[0];
+                if (slot < 0 || slot >= HeroController.players.Length || HeroController.players[slot] == null) return null;
+                hero = HeroController.players[slot].character;
+            }
+            else if (method != "DeathRPC" && method != "QuietDeathRPC") return null;
+            if (hero == null || !hero.IsHero || hero.playerNum < 0 || hero.playerNum >= HeroController.players.Length) return null;
+            var player = HeroController.players[hero.playerNum];
+            return player != null && player.character == hero ? hero : null;
+        }
+
+        private static void WorldHeroDeathReceivePrefix(RPCObject __0)
+        {
+            if (_worldEpoch == 0 || !IsWorldSession() || __0.sessionID != Connect.SessionID ||
+                (__0.methodName != "DeathRPC" && __0.methodName != "QuietDeathRPC" && __0.methodName != "PlayerHasDiedRPC")) return;
+            var rpc = __0 as NonStaticRPCObject;
+            if (rpc == null) return;
+            var target = Registry.GetObject(rpc.targetID);
+            object[] parameters = null;
+            if (target is HeroController && rpc.methodName == "PlayerHasDiedRPC")
+            {
+                // Leave malformed payloads to the native execution/validation path.
+                try { parameters = TypeSerializer.DeserializeParameterList(rpc.parametersasBytes); }
+                catch (Exception) { return; }
+            }
+            var hero = GetWorldHeroDeathTarget(target, rpc.methodName, parameters);
+            // An unregistered/unbound hero still needs its earlier instantiate/setup
+            // messages. Only a ready replica can safely bypass the interpolation clock.
+            if (hero != null && !hero.IsMine && hero.Owner == rpc.messageInfo.Sender &&
+                (rpc.methodName != "PlayerHasDiedRPC" || hero.IsAlive()))
+                rpc.executeImmediately = true;
         }
 
         private static WorldEntry RegisterWorldObject(BroforceObject obj)
@@ -950,6 +995,7 @@ namespace CustomMapMultiplayer
                     entry.Last = state;
                     entry.SentAt = now;
                     (important ? critical : motion).Add(state);
+                    if (state.DancingTime > 0f) _worldHitMessagesPending = true;
                 }
                 else _worldCaptureScratch = state;
                 entry.Dirty = false;
@@ -1231,18 +1277,25 @@ namespace CustomMapMultiplayer
             ReceiveWorldStatesRPC(epoch, DecompressWorldPacket(bytes));
         }
 
+        [ThreadStatic] private static byte[] _worldInflateBlock;
+        [ThreadStatic] private static MemoryStream _worldInflateOutput;
+
         private static byte[] DecompressWorldPacket(byte[] bytes)
         {
             using (var input = new MemoryStream(bytes))
             using (var decompressor = new DeflateStream(input, CompressionMode.Decompress))
-            using (var output = new MemoryStream())
             {
                 // Unity's Mono inflater can stop at input EOF with output still buffered.
                 // Drain buffered output in blocks before decoding individual fields.
-                var buffer = new byte[4096];
+                var buffer = _worldInflateBlock ?? (_worldInflateBlock = new byte[4096]);
+                var output = _worldInflateOutput ?? new MemoryStream(buffer.Length);
+                output.SetLength(0);
                 int count;
                 while ((count = decompressor.Read(buffer, 0, buffer.Length)) > 0)
                     output.Write(buffer, 0, count);
+                // Keep only normal-sized scratch space. The caller owns its exact copy
+                // while a nested effect or state RPC may already be decoding another packet.
+                _worldInflateOutput = output.Capacity <= buffer.Length ? output : null;
                 return output.ToArray();
             }
         }

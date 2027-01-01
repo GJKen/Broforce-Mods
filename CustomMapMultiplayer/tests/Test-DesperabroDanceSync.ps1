@@ -144,6 +144,7 @@ static class HarmonyDiagnostics {
  static readonly MethodInfo MariachiFinishAudio=AccessTools.Method(typeof(Desperabro),"FinishSerenadingAudio");
  static readonly HashSet<NID> MariachiFinishing=new HashSet<NID>();static Desperabro _mariachiUpdateSource;
  static long _worldEpoch=77;static bool session=true;static int checks,_worldApplying;static Unit _worldStatusSource;
+ static bool _worldHitMessagesPending;
  static bool IsWorldSession(){return session;}
  static bool IsWorldObject(BroforceObject obj){return obj!=null&&obj.world;}
  private static void ReceiveWorldStatusRPC(long epoch,byte[] bytes) { }
@@ -208,6 +209,7 @@ static class HarmonyDiagnostics {
    RunUpdate(source);
    Check(Map.NativeCalls==0,"owner Desperabro suppresses its local duplicate Map scan");
    Check(Net.UnreliableSends==1&&Net.Sends==0,"one unreliable source pulse is sent per native 33.4 ms dance tick");
+   Check(_worldHitMessagesPending,"dance pulse requests the existing same-frame batch flush");
    Check(dog.DanceCalls==1&&gun.DanceCalls==1&&soul.DanceCalls==1&&trooper.DanceCalls==1,"source owner applies the pulse only to its own in-range units");
    Check(remoteOwned.DanceCalls==0&&outside.DanceCalls==0&&protectedUnit.DanceCalls==0,"non-owned, out-of-range and invulnerable units are untouched locally");
    Check(dog.QueueClears==1&&!dog.Howling&&!dog.Special&&!dog.UsingSpecial&&dog.CorpseEatingCount==0,"MookDog virtual Dance side effects run on the owner");

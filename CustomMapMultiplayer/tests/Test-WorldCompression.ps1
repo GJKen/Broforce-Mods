@@ -1,9 +1,10 @@
 param()
 $ErrorActionPreference = 'Stop'
 $source = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'src\HarmonyDiagnostics.WorldState.cs')
-$start = $source.IndexOf('private static byte[] DecompressWorldPacket(')
-if ($start -lt 0) { throw 'Missing production decompressor.' }
-$brace = $source.IndexOf('{', $start)
+$start = $source.IndexOf('[ThreadStatic] private static byte[] _worldInflateBlock;')
+$method = $source.IndexOf('private static byte[] DecompressWorldPacket(')
+if ($start -lt 0 -or $method -lt $start) { throw 'Missing production decompressor.' }
+$brace = $source.IndexOf('{', $method)
 $depth = 1
 $end = $brace + 1
 while ($depth -gt 0 -and $end -lt $source.Length) {
@@ -22,9 +23,10 @@ __DECLARATION__
   // Captured from a real Bro Hard effect-removal RPC that failed on Unity Mono.
   var packet=Convert.FromBase64String("Y2dgYGAGYjYgZmQQcstJLM5wSsxLd60oyMkvzszPwyL0H6QBDSTkLXWGsQE=");
   var expected=Convert.FromBase64String("BwAAAAMAAAAGAAAAAQASRmxhc2hCYW5nRXhwbG9zaW9uEkZsYXNoQmFuZ0V4cGxvc2lvbv8DAAAAAAAAAAAAAAAAAAAAAAAAYG6lQwAAAAAAAAAA");
-  if(Convert.ToBase64String(DecompressWorldPacket(packet))!=Convert.ToBase64String(expected))throw new Exception("captured effect payload was truncated");
+  var retained=DecompressWorldPacket(packet);
+  if(Convert.ToBase64String(retained)!=Convert.ToBase64String(expected))throw new Exception("captured effect payload was truncated");
   // Exercise both sides of the block boundary and a multi-block batch.
-  foreach(var length in new[]{1,4095,4096,4097,12539}) {
+  foreach(var length in new[]{1,4095,4096,7,4097,12539,3}) {
    var original=new byte[length];new Random(length).NextBytes(original);
    byte[] compressed;
    using(var output=new MemoryStream()) {
@@ -33,7 +35,8 @@ __DECLARATION__
    }
    if(Convert.ToBase64String(DecompressWorldPacket(compressed))!=Convert.ToBase64String(original))throw new Exception("batch size "+length+" was truncated");
   }
-  Console.WriteLine("PASS: 6 world compression packet and block-boundary checks");
+  if(Convert.ToBase64String(retained)!=Convert.ToBase64String(expected))throw new Exception("previous packet was overwritten");
+  Console.WriteLine("PASS: world compression, block boundaries, short after long and retained packet");
  }
 }
 '@

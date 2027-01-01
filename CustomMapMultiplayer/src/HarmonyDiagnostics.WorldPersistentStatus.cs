@@ -121,10 +121,24 @@ namespace CustomMapMultiplayer
                 WorldRemovedObjects.Contains(s.Inseminator) || WorldRemovedObjects.Contains(s.Inseminator.BaseID);
         }
 
+        private static float ApplyWorldDanceAndStun(TestVanDammeAnim u, WorldSnapshot s, float age)
+        {
+            // Short, continuously renewed dance timers otherwise expire between
+            // 12Hz snapshots after transport and batch jitter. Buffer presentation
+            // by two send ticks; explicit zero states still end it immediately.
+            var danceAge = Mathf.Max(0f, age - WorldSendInterval * 2f * Time.timeScale);
+            var dancing = Mathf.Max(0f, s.DancingTime - danceAge);
+            // Preserve independent stun timing. Only its dance-linked portion
+            // follows the same presentation clock as the dance.
+            WorldStun.SetValue(u, Mathf.Max(0f, Mathf.Max(s.StunTime - age,
+                Mathf.Min(s.StunTime, s.DancingTime) - danceAge)));
+            WorldDancing.SetValue(u, dancing);
+            return dancing;
+        }
+
         private static void ApplyWorldPersistentStatus(TestVanDammeAnim u, WorldSnapshot s, float age)
         {
-            WorldStun.SetValue(u, Mathf.Max(0f, s.StunTime - age));
-            WorldDancing.SetValue(u, Mathf.Max(0f, s.DancingTime - age));
+            var dancing = ApplyWorldDanceAndStun(u, s, age);
             var dancingFrames = (Vector2Int)WorldDancingFrames.GetValue(u);
             if (dancingFrames.x != s.DancingFrameColumn || dancingFrames.y != s.DancingFrameRow)
                 WorldDancingFrames.SetValue(u, new Vector2Int(s.DancingFrameColumn, s.DancingFrameRow));
@@ -132,7 +146,7 @@ namespace CustomMapMultiplayer
             if (dog != null && s.HasDogState)
             {
                 WorldEntry entry;
-                if (s.DancingTime > age && WorldEntries.TryGetValue(u.Nid, out entry) &&
+                if (dancing > 0f && WorldEntries.TryGetValue(u.Nid, out entry) &&
                     (entry.Last == null || entry.Last.DancingTime <= 0f) && dog.enemyAI != null)
                     dog.enemyAI.ClearActionQueue(true);
                 WorldDogHowling.SetValue(dog, s.DogHowling);
