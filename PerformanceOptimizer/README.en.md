@@ -2,7 +2,7 @@
 
 > [中文](README.md)
 
-A visual effects optimization mod for single-player and multiplayer Broforce. It preserves the original blood emission requests and the number of gibs and explosion fragments while reducing temporary memory allocations and individually rendered blood splashes during sustained combat.
+A performance optimization mod for single-player and multiplayer Broforce. It reduces temporary allocations in unit input state and sustained combat effects while preserving original blood emission requests and gib and explosion fragment counts.
 
 ## Installation and First Run
 
@@ -22,7 +22,7 @@ Disabling the mod in Unity Mod Manager restores the original processing.
 
 ## Usage
 
-The mod settings offer System, 简体中文, and English language options. All four optimizations are enabled by default. Use **Enable all optimizations** to toggle them together, or toggle blood particles and trails, impact blood splashes, fragment collisions, and the explosion gib speed fix individually. Changes take effect immediately and are saved automatically. Existing blood splashes finish playing.
+The mod settings offer System, 简体中文, and English language options. All five optimizations are enabled by default. Use **Enable all optimizations** to toggle them together, or toggle blood particles and trails, impact blood splashes, fragment collisions, the explosion gib speed fix, and unit input state optimization individually. Changes take effect immediately and are saved automatically. Existing blood splashes finish playing.
 
 For multiplayer, installation on both the host and joining players is recommended. Blood particles, trails, splashes, and collision queries are optimized locally on each machine. Explosion gib velocities are corrected by the peer processing the explosion, then sent through the game's or Custom Map Multiplayer's existing synchronization messages. If only the receiving peer has this mod installed, the incoming velocities may already be incorrect. Two-peer testing used Custom Map Multiplayer's direct LAN connection.
 
@@ -33,6 +33,8 @@ For multiplayer, installation on both the host and joining players is recommende
 - These thresholds only determine when processing modes change; they do not cap effect counts. Blood stains, damage, and death checks remain handled by the game.
 
 Other mods that rely on a separate `Puff` object for every blood splash may not observe those objects while batching is active. Brief pauses can still occur during garbage collection, scene transitions, or the first allocation of memory for dense effects.
+
+Unit input state optimization reads and writes the 11 `InputBits` flags with bit operations instead of allocating boolean arrays and `BitArray` objects every frame for each unit. Bit ordering and RocketLib input filters are preserved. It operates locally on each peer without changing the network protocol.
 
 ## Local build
 

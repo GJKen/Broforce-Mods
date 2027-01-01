@@ -2,7 +2,7 @@
   "Id": "PerformanceOptimizer",
   "DisplayName": "Performance Optimizer",
   "Author": "GJKen",
-  "Version": "0.3.0",
+  "Version": "0.3.2",
   "AssemblyName": "PerformanceOptimizer.dll",
   "EntryMethod": "PerformanceOptimizer.Plugin.Load"
 }

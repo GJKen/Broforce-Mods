@@ -12,6 +12,7 @@ namespace PerformanceOptimizer
         public bool BloodSplashes = true;
         public bool FragmentCollisions = true;
         public bool ExplosionImpulse = true;
+        public bool InputStatePacking = true;
 
         private static readonly string[] ChineseLabels = { "跟随系统", "简体中文", "English" };
         private static readonly string[] EnglishLabels = { "System", "简体中文", "English" };
@@ -25,10 +26,10 @@ namespace PerformanceOptimizer
             bool changed = selected != Language;
             Language = selected;
             GUILayout.Space(6f);
-            bool all = BloodParticles && BloodSplashes && FragmentCollisions && ExplosionImpulse;
+            bool all = BloodParticles && BloodSplashes && FragmentCollisions && ExplosionImpulse && InputStatePacking;
             if (Toggle(ref all, zh ? "启用全部优化" : "Enable all optimizations"))
             {
-                BloodParticles = BloodSplashes = FragmentCollisions = ExplosionImpulse = all;
+                BloodParticles = BloodSplashes = FragmentCollisions = ExplosionImpulse = InputStatePacking = all;
                 changed = true;
             }
             GUILayout.Space(6f);
@@ -37,6 +38,7 @@ namespace PerformanceOptimizer
             changed |= Toggle(ref BloodSplashes, zh ? "合并绘制密集的落地血花" : "Batch dense blood splashes on impact");
             changed |= Toggle(ref FragmentCollisions, zh ? "优化残肢和碎片碰撞检测" : "Optimize gib and debris collision checks");
             changed |= Toggle(ref ExplosionImpulse, zh ? "修复爆炸时残肢向上飞得过快的问题" : "Fix excessive upward gib speed in explosions");
+            changed |= Toggle(ref InputStatePacking, zh ? "减少单位输入状态的临时内存分配" : "Reduce temporary allocations in unit input state");
             return changed;
         }
 
