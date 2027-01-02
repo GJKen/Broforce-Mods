@@ -69,7 +69,17 @@ namespace JotabroMod
 
         protected override void PressHighFiveMelee(bool forceHighFive)
         {
-            if (!HasMookPickup) base.PressHighFiveMelee(forceHighFive);
+            if (HasMookPickup) return;
+            if (!forceHighFive)
+            {
+                base.PressHighFiveMelee(false);
+                return;
+            }
+            // Neo drops forceHighFive and starts another knife attack. Keep
+            // the native hold timer, but finish its request with a high five.
+            if (health <= 0 || MustIgnoreHighFiveMeleePress() || doingMelee || airdashTime > 0f) return;
+            SetGestureAnimation(GestureElement.Gestures.None);
+            StartHighFive();
         }
 
         protected override void FindNearbyMook()

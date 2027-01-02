@@ -24,6 +24,7 @@ Use the action bindings configured in the game.
 | Hold fire continuously for 0.25 seconds each time | Request Star Platinum's barrage; a hidden stand must also appear over 0.1 seconds |
 | Release fire | Stop stand damage immediately; fade out after 5 seconds of inactivity |
 | Melee / knife | Native melee and hold-to-throw behavior |
+| Hold knife for more than 1.5 seconds | Toggle the stand once; continuing to hold enters high five on the native timer. Release knife to rearm |
 | Special | Start time stop, consuming 1 charge; the default configuration is 3, with spawn ammo determined by the map and mode |
 | Release and press special again while your own time-stop movement permit is valid | End the shared time stop early without consuming another charge |
 | During your time-stop movement phase, press melee + flex near an eligible target | Pick up the enemy directly, in either button order, without waiting for the native throw hold |
@@ -39,9 +40,11 @@ These are base values. Actual health loss still depends on game mode, armor, inv
 
 Tapping fire on a zipline keeps Jotabro attached and plays a dedicated attack animation. Holding fire can still summon the stand. Melee, special actions, detaching, or incapacitation ends this attack.
 
-Melee alone and flex alone retain their existing behavior. Switching to flex or another gesture during melee first ends melee, then starts the gesture, preventing a lingering melee state from leaving Jotabro suspended in the air. Holding melee near an enemy that the original game allows you to throw still throws it. Time-stop carrying uses the combination below.
+Tapping melee and using flex alone retain their existing behavior. Switching to flex or another gesture during melee first ends melee, then starts the gesture, preventing a lingering melee state from leaving Jotabro suspended in the air. Holding melee near an enemy that the original game allows you to throw still throws it. Time-stop carrying uses the combination below.
 
 ## Star Platinum: summoning, pursuit, and barrage
+
+Holding knife for more than 1.5 seconds manually summons or dismisses the stand. Holding flex at the same time or carrying an enemy resets this timer. Manual summoning retains the five-second idle fade. If fire is held during a toggle, release it before holding again to request another barrage.
 
 Hold fire to summon the stand; it starts its barrage after fully appearing. Releasing fire while able to act, or an interruption by melee, special startup, carrying, or incapacitation, resets the hold timer. Starting another barrage requires a fresh continuous 0.25-second hold even when the stand is already visible. Pausing or freezing Jotabro also pauses the hold timer and normal appearance/fade timers; processing resumes with the current input state. Summoning during fade-out reverses into appearance from the current transition progress.
 

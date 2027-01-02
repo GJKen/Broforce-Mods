@@ -54,7 +54,7 @@ namespace JotabroMod
             material.mainTexture.filterMode = FilterMode.Point;
             material.mainTexture.wrapMode = TextureWrapMode.Clamp;
             renderer.sharedMaterial = material;
-            offset = new Vector2(-10f * owner.Direction, 6f);
+            offset = new Vector2(-10f * owner.Direction, 4f);
             previousOwnerPosition = new Vector2(owner.X, owner.Y);
             Step(0f, false, offset, owner.Direction, 0, -1, false);
         }

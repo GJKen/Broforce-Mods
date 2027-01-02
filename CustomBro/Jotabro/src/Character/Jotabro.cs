@@ -147,7 +147,11 @@ namespace JotabroMod
             StepMookPickup();
             if (stand != null && PauseController.pauseStatus == PauseStatus.UnPaused &&
                 Time.timeScale > 0f && TimeStopController.CanMove(this))
-                stand.Step(t, fire, health > 0 && !usingSpecial && !doingMelee && !HasMookPickup && !IsIncapacitated());
+            {
+                bool canControlStand = health > 0 && !usingSpecial && !HasMookPickup && !IsIncapacitated();
+                stand.Step(t, fire, canControlStand && !doingMelee, highFive,
+                    canControlStand && !buttonGesture);
+            }
             // RunFiring can replace the arm frame after RunGun. Pair the final
             // visible pose without changing native punch timing or damage.
             if (t > 0f && health > 0 && !doingMelee && !HasMookPickup &&

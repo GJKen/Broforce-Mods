@@ -21,6 +21,7 @@ namespace JotabroMod
         private int remoteFacing = 1;
         private int fistFacing;
         private bool dying;
+        private bool waitForFireRelease;
         internal bool SuppressNativeAttack { get; private set; }
 
         internal StarPlatinum(Jotabro character, Renderer arms)
@@ -37,7 +38,7 @@ namespace JotabroMod
             return PunchCombat.StandTarget(owner, Origin, StandAttackState.Range, TimeStopController.Active);
         }
 
-        internal void Step(float seconds, bool held, bool allowed)
+        internal void Step(float seconds, bool held, bool allowed, bool knifeHeld, bool toggleAllowed)
         {
             if (owner.health <= 0 || owner.actionState == ActionState.Dead) { Die(); return; }
             if (dying) return;
@@ -45,7 +46,10 @@ namespace JotabroMod
             bool summon = false;
             if (local)
             {
-                summon = state.UpdateHold(seconds, held, allowed);
+                if (!held) waitForFireRelease = false;
+                bool toggled = presence.UpdateKnifeHold(seconds, knifeHeld, toggleAllowed);
+                if (toggled) waitForFireRelease = held;
+                summon = state.UpdateHold(seconds, held, allowed && !waitForFireRelease && !toggled);
                 presence.Advance(seconds, summon, held && allowed);
             }
             else presence.AdvanceTransition(seconds);
@@ -54,7 +58,7 @@ namespace JotabroMod
                 allowed && held && (remoteAttack || presence.Phase == StandPhase.Appearing);
             bool audible = owner.SetStandBarrage(barrageRequested, SuppressNativeAttack);
             bool hitDue = state.Animate(seconds, barrageRequested && audible);
-            Vector2 destination = new Vector2(-owner.Direction * 10f, 6f);
+            Vector2 destination = new Vector2(-owner.Direction * 10f, 4f);
             int facing = owner.Direction;
             if (!local && state.Attacking)
             {

@@ -40,6 +40,8 @@ Copy the DLL, both JSON files, the campaign, all images, mappings/timings, audio
 
 ## Package contents
 
+Hold knife for more than **1.5 seconds** to summon or dismiss the stand, once per hold. Release knife to rearm. Continuing to hold enters high five on the native timer, fixing repeated knife attacks inherited from Neo's hold handling. Fire-based summoning and the five-second idle fade remain. The timer resets while flex is held or an enemy is being carried. If fire is held during a toggle, release and hold it again to resume the barrage. Compilation and controlled state tests passed; in-game behavior remains unverified.
+
 The character folder contains **29 runtime files**:
 
 | Location | Required files |

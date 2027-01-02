@@ -15,6 +15,7 @@ namespace JotabroMod
         private Vector3 originalLivesPosition;
         private Vector3 originalNamePosition;
         private Vector3 originalFuelPosition;
+        private Vector3[] originalIconPositions;
 
         internal void Initialize(Jotabro character)
         {
@@ -47,6 +48,9 @@ namespace JotabroMod
                 originalLivesPosition = hud.livesText.transform.localPosition;
                 originalNamePosition = hud.nameText.transform.localPosition;
                 originalFuelPosition = hud.fuelSprite.transform.localPosition;
+                originalIconPositions = new Vector3[hud.grenadeIcons.Length];
+                for (int i = 0; i < hud.grenadeIcons.Length; i++)
+                    originalIconPositions[i] = hud.grenadeIcons[i].transform.localPosition;
             }
             SpriteSM portrait = hud.secondAvatar;
             if (!portrait.gameObject.activeSelf || portrait.GetComponent<Renderer>().sharedMaterial != material)
@@ -74,6 +78,7 @@ namespace JotabroMod
             Vector3 livesPosition = hud.livesText.transform.localPosition;
             livesPosition.x = textX;
             hud.livesText.transform.localPosition = livesPosition;
+            AlignSpecialIcons();
             Vector3 namePosition = hud.nameText.transform.localPosition;
             namePosition.x = textX;
             hud.nameText.transform.localPosition = namePosition;
@@ -94,6 +99,24 @@ namespace JotabroMod
             }
         }
 
+        private void AlignSpecialIcons()
+        {
+            // Include BroMaker's mesh offset and the icon's actual anchor/scale.
+            // Local mesh bounds remain usable when zero ammo hides every icon.
+            SpriteSM first = hud.grenadeIcons[0];
+            Bounds bounds = first.GetComponent<MeshFilter>().sharedMesh.bounds;
+            float a = first.transform.TransformPoint(new Vector3(bounds.min.x, 0f, 0f)).x;
+            float b = first.transform.TransformPoint(new Vector3(bounds.max.x, 0f, 0f)).x;
+            float edge = hud.direction > 0 ? Mathf.Min(a, b) : Mathf.Max(a, b);
+            float shift = hud.livesText.transform.position.x - edge;
+            foreach (SpriteSM icon in hud.grenadeIcons)
+            {
+                Vector3 position = icon.transform.position;
+                position.x += shift;
+                icon.transform.position = position;
+            }
+        }
+
         internal void Release()
         {
             if (hud != null && hud.secondAvatar != null)
@@ -110,10 +133,13 @@ namespace JotabroMod
                     hud.livesText.transform.localPosition = originalLivesPosition;
                     hud.nameText.transform.localPosition = originalNamePosition;
                     hud.fuelSprite.transform.localPosition = originalFuelPosition;
+                    for (int i = 0; i < hud.grenadeIcons.Length; i++)
+                        hud.grenadeIcons[i].transform.localPosition = originalIconPositions[i];
                 }
             }
             hud = null;
             originalMaterial = null;
+            originalIconPositions = null;
         }
 
         private void OnDestroy() { Release(); }
