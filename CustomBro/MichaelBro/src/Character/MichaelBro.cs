@@ -74,6 +74,13 @@ namespace MichaelBroMod
             StartHighFive();
         }
 
+        protected override void StartHighFive()
+        {
+            // Update adds t after input; discard the previous animation's clock.
+            counter = -t;
+            base.StartHighFive();
+        }
+
         protected override void Jump(bool wallJump)
         {
             // Neo's high-five jump checks this flag directly, bypassing canAirdash.

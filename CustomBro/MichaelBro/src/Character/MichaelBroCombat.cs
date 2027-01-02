@@ -99,6 +99,13 @@ namespace MichaelBroMod
                 }
         }
 
+        protected override void StartMelee()
+        {
+            // A new melee replaces high five, including an unfinished release.
+            holdingHighFive = releasingHighFive = false;
+            base.StartMelee();
+        }
+
         protected override void StartKnifeMelee()
         {
             // BroBase selects Knife instead of ThrowingKnife when standing on an animal.
