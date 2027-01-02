@@ -1,0 +1,21 @@
+{
+  "name": "Pantybro",
+  "characterPreset": "Pantybro",
+  "unlockConfig": { "method": "AlwaysUnlocked" },
+  "cutscene": {
+    "heading": "Pantybro",
+    "subtitle1": "Heaven's Arsenal",
+    "playCutsceneOnFirstSpawn": false,
+    "isAnimated": false
+  },
+  "parameters": {
+    "Avatar": "avatar.png",
+    "SpecialIcons": "special.png",
+    "SpecialIconOffset": { "x": 3, "y": 0 },
+    "SpecialIconSpacing": 5
+  },
+  "beforeAwake": { "originalSpecialAmmo": 3, "fireRate": 0.18 },
+  "afterAwake": {},
+  "beforeStart": {},
+  "afterStart": {}
+}

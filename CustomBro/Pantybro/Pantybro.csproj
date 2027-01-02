@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>PantybroMod</RootNamespace>
+    <AssemblyName>Pantybro</AssemblyName>
+    <TargetFrameworkVersion>v3.5</TargetFrameworkVersion>
+    <OutputPath>_Mod\</OutputPath>
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <Import Project="LocalBroforcePath.props" Condition="Exists('LocalBroforcePath.props')" />
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="Assembly-CSharp"><HintPath>$(BroforceManagedPath)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="BroMakerLib"><HintPath>$(BroMakerLibPath)</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityModManager"><HintPath>$(UnityModManagerPath)\UnityModManager.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(UnityModManagerPath)\0Harmony.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="RocketLib"><HintPath>$(RocketLibPath)</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(BroforceManagedPath)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(BroforceManagedPath)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(BroforceManagedPath)\UnityEngine.AudioModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(BroforceManagedPath)\UnityEngine.PhysicsModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.AnimationModule"><HintPath>$(BroforceManagedPath)\UnityEngine.AnimationModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.ParticlesLegacyModule"><HintPath>$(BroforceManagedPath)\UnityEngine.ParticlesLegacyModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(BroforceManagedPath)\UnityEngine.ParticleSystemModule.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="src\Pantybro.cs" />
+    <Compile Include="src\Animation.cs" />
+    <Compile Include="src\Artwork.cs" />
+    <Compile Include="src\Arsenal.cs" />
+    <Compile Include="src\ArsenalArt.cs" />
+    <Compile Include="src\LightBolt.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

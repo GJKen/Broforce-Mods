@@ -1,0 +1,9 @@
+{
+  "Name": "Pantybro",
+  "Version": "0.1.0",
+  "BroMakerVersion": "2.6.2",
+  "Author": "GJKen",
+  "HasHarmonyPatch": false,
+  "CustomBros": ["Pantybro.json"],
+  "Assemblies": ["Pantybro.dll"]
+}
