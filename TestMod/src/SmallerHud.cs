@@ -120,16 +120,60 @@ namespace TestMod
         [HarmonyPatch(typeof(PlayerHUD), "SetSpacing")]
         private static class HudSpacingPatch
         {
-            private static void Prefix(PlayerHUD __instance, int ___playerNum)
+            private static void Prefix(PlayerHUD __instance, int ___playerNum, out int __state)
             {
+                __state = __instance.direction;
                 if (_smallerHudController != null && _smallerHudController.IsTracked(__instance))
                     HudLayout.Prepare(__instance, HudLayout.GetDirection(___playerNum));
             }
 
-            private static void Postfix(PlayerHUD __instance, int ___playerNum)
+            private static void Postfix(PlayerHUD __instance, int ___playerNum, int __state)
             {
                 if (_smallerHudController != null && _smallerHudController.IsTracked(__instance))
+                {
                     HudLayout.Finish(__instance, ___playerNum);
+                    HudLayout.MirrorIconOffsets(__instance, __state);
+                }
+            }
+        }
+
+        [HarmonyPatch]
+        private static class HudIconDirectionPatch
+        {
+            private static IEnumerable<MethodBase> TargetMethods()
+            {
+                yield return typeof(PlayerHUD).GetMethod("SetGrenadeOffset", BindingFlags.Instance | BindingFlags.NonPublic);
+                var broMaker = AccessTools.TypeByName("BroMakerLib.BroMakerUtilities");
+                if (broMaker != null)
+                    foreach (var method in AccessTools.GetDeclaredMethods(broMaker))
+                        if (method.Name == "SetSpecialMaterials") yield return method;
+            }
+
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            {
+                var resolve = typeof(HudIconDirectionPatch).GetMethod("ResolveParity", BindingFlags.Static | BindingFlags.NonPublic);
+                var replacements = 0;
+                foreach (var instruction in instructions)
+                {
+                    // These setters use playerNum % 2 solely to sign mesh offsets.
+                    if (instruction.opcode == OpCodes.Rem)
+                    {
+                        instruction.opcode = OpCodes.Call;
+                        instruction.operand = resolve;
+                        replacements++;
+                    }
+                    yield return instruction;
+                }
+                if (replacements != 1)
+                    throw new InvalidOperationException("HUD icon patch expected one player-number parity check.");
+            }
+
+            private static int ResolveParity(int playerNumber, int divisor)
+            {
+                var player = HeroController.players[playerNumber];
+                if (_smallerHudController != null && player != null && _smallerHudController.IsTracked(player.hud))
+                    return player.hud.direction > 0 ? 0 : 1;
+                return playerNumber % divisor;
             }
         }
 
@@ -290,6 +334,17 @@ namespace TestMod
             hud.direction = direction;
             // Native SetSpacing expects an unsigned background width before selecting a side.
             hud.textBackground.SetSize(Mathf.Abs(hud.textBackground.width), hud.textBackground.height);
+        }
+
+        internal static void MirrorIconOffsets(PlayerHUD hud, int previousDirection)
+        {
+            if (previousDirection == hud.direction) return;
+            foreach (var icon in hud.grenadeIcons)
+            {
+                var offset = icon.offset;
+                offset.x = -offset.x;
+                icon.SetOffset(offset);
+            }
         }
 
         internal static void Finish(PlayerHUD hud, int playerNumber)

@@ -15,6 +15,8 @@
 
 启用后立即应用，切关、新玩家加入和游戏重新定位 HUD 后继续生效。关闭功能或停用 Mod 时恢复原大小、位置和排列。The Boondock Bros 等双头像按缩放比例保留原有间距。
 
+切换排列方向时，技能图标的网格偏移随 HUD 一起翻转，保留角色定义的偏移符号和额外间距。原生及 BroMaker 重新加载技能图标时也使用当前 HUD 方向；关闭 HUD 调整后恢复原版方向。该兼容逻辑由 TestMod 负责，各角色只维护自己的头像与图标布局。
+
 功能参考 [Gorzontrok/SmallerHUD](https://github.com/Gorzontrok/Mods-Broforce/tree/main/SmallerHUD)，缩放和恢复逻辑由 TestMod 重新实现。
 
 ## 头像闲置闪烁
