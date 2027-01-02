@@ -36,6 +36,7 @@ Copy the DLL, both JSON files, all images, mappings and four WAV files together.
 | --- | --- |
 | Fire / hold | An initial slash followed by looping combos; four sweeps per combo, each dealing 8 base damage to at most three enemies; releasing finishes the current action |
 | Melee / knife | Throw a chef knife for 6 base damage on the ground, in the air or on ropes; animal platforms such as pigs use native knife animation and hits |
+| Hold melee / knife for more than 1.5 seconds | Enter the native high-five hold after the current melee action finishes; release to lower the hand |
 | Special | Spend one charge for six seconds of Slaughter; default capacity is three, with starting charges and refills following the game mode |
 | During Slaughter | Movement is 35% faster, attacks are 50% faster and knockback is reduced; damage remains 8 per slash and 6 per knife; each marked kill adds one second once per target, with stacking allowed |
 

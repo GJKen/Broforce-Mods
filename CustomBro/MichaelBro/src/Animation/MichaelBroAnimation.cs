@@ -86,6 +86,15 @@ namespace MichaelBroMod
         protected override void AnimateKnifeMelee()
         { base.AnimateKnifeMelee(); }
 
+        protected override void AnimateHighFiveHold()
+        {
+            int pose = Mathf.Clamp(frame, 0, 1);
+            base.AnimateHighFiveHold();
+            // The third source pose belongs to release, not the waiting loop.
+            if (holdingHighFive)
+                sprite.SetLowerLeftPixel((17 + pose) * spritePixelWidth, spritePixelHeight);
+        }
+
         protected override void AnimateHanging()
         {
             if (doingMelee && !throwingHeldObject) AnimateCustomMelee();

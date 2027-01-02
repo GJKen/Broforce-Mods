@@ -8,6 +8,10 @@ This guide covers build commands, code responsibilities and validation limits. C
 
 ## Layout and dependencies
 
+High-five hold displays source frames 1–2; release displays frames 3–6. Native bubble timing and high-five checks remain active, and a successful check keeps the native release pose. Body/arm editor previews use the runtime layers and offsets but are excluded from export. Inspect both previews and runtime assets instead of inferring a complete character from the body frame alone. Compilation, controlled pose tests and source-to-atlas pixel checks for all 328 body/arm mappings passed; in-game behavior remains for the user to verify.
+
+`PressHighFiveMelee` handles the native forced high-five request after a hold longer than 1.5 seconds, avoiding Neo's discarded flag and repeated knife throws. Short presses retain the existing melee path. The request waits for an active melee to finish and respects death, native action restrictions and dash state. Controlled input regressions cover short presses, a six-second hold and those blocked states, with the original repeated-throw failure reproduced; live input still requires user verification.
+
 | Location | Responsibility |
 | --- | --- |
 | `src/Character/` | Lifecycle, Neo settings, knife attacks and knockback |

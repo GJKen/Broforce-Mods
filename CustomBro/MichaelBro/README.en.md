@@ -14,6 +14,7 @@ The supplied reference artwork is in `../角色参考/sprites/`. Artist attribut
 | --- | --- |
 | Fire / hold | An initial 0.36-second slash, then looping combos; four sweeps per combo, each dealing 8 base damage to at most three enemies |
 | Melee / knife | Throw a chef knife for 6 base damage; animal platforms such as pigs use native knife animation and hits |
+| Hold melee / knife for more than 1.5 seconds | Enter the native high-five hold after the current melee action finishes; release to lower the hand |
 | Special | Spend one charge for six seconds of Slaughter, marking and panicking enemies currently on screen; default capacity is three charges |
 | During Slaughter | The hero remains normally visible and detectable, with a dark blood-red outer silhouette, pulsing on cast and flashing for about 0.45 seconds per marked kill; swings deal 8, thrown knives 6, movement is 35% faster and attacks 50% faster (about 0.24 seconds per swing), knockback is reduced; each marked kill adds 1 second |
 

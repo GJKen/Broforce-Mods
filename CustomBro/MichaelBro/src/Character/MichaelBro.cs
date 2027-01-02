@@ -61,6 +61,19 @@ namespace MichaelBroMod
             base.SetGestureAnimation(gesture);
         }
 
+        protected override void PressHighFiveMelee(bool forceHighFive)
+        {
+            if (!forceHighFive)
+            {
+                base.PressHighFiveMelee(false);
+                return;
+            }
+            // Neo drops the native long-hold request and starts another melee.
+            if (health <= 0 || MustIgnoreHighFiveMeleePress() || doingMelee || airdashTime > 0f) return;
+            SetGestureAnimation(GestureElement.Gestures.None);
+            StartHighFive();
+        }
+
         protected override void Jump(bool wallJump)
         {
             // Neo's high-five jump checks this flag directly, bypassing canAirdash.

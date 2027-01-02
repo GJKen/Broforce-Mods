@@ -43,7 +43,7 @@ The 768×320 `sprite-patch.png` stores 220 unique body poses for 251 runtime slo
 | Action | Unique source poses | Runtime mapping |
 | --- | --- | --- |
 | Idle | 1 | Body 0, 3 and 24 share one pose |
-| High five | 6 | New-style high five reads body 17–22; 16/23 are compatibility poses unused by this configuration |
+| High five | 6 | Raise/hold uses frames 1–2 (body 17–18); release uses frames 3–6 (body 19–22). Compatibility cells 16/23 remain unused |
 | Jump | 4 | Body 64–75 repeats each pose in three slots |
 | Roll | 13 | Body 51–63; compatibility 332–339 shares existing poses |
 | Ladder slide / single-arm hang | 1 / 1 | Body 168–170 / 171–173 |
